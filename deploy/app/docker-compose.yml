@@ -2,7 +2,7 @@
 # Variables dans /opt/memes/.env (DATABASE_URL, INVITE_CODE, IMAGE)
 services:
   memes:
-    image: ${IMAGE:-ghcr.io/OWNER/memes:latest}
+    image: ${IMAGE:-ghcr.io/lsblk2exa/gougoumeme:latest}
     container_name: memes
     restart: unless-stopped
     env_file: .env
