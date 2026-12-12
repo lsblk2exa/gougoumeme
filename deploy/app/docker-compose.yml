@@ -1,8 +1,10 @@
 # Sur le CT app (serveurlust) : /opt/memes/docker-compose.yml
-# Variables dans /opt/memes/.env (DATABASE_URL, INVITE_CODE, IMAGE)
+# Le code est cloné dans /opt/memes/repo par le hook de déploiement.
+# Variables dans /opt/memes/.env (DATABASE_URL, INVITE_CODE)
 services:
   memes:
-    image: ${IMAGE:-ghcr.io/lsblk2exa/gougoumeme:latest}
+    build: ./repo/app
+    image: gougoumeme:latest
     container_name: memes
     restart: unless-stopped
     env_file: .env

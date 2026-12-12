@@ -1,34 +1,115 @@
 #!/usr/bin/env python3
-"""Webhook de déploiement appelé par GitHub Actions.
+"""Webhook de déploiement appelé par GitHub Actions — sans secret partagé.
 
-POST /_deploy  body JSON {"ts": <epoch>, "sha": "..."}
-Header X-Signature: sha256=<hmac_sha256(DEPLOY_SECRET, body)>
+L'Action envoie son jeton OIDC GitHub (Authorization: Bearer <jwt>).
+Le hook vérifie la signature RS256 avec les clés publiques de GitHub et
+exige repository == REPO, ref == refs/heads/main, event == push|workflow_dispatch.
+Puis : git fetch + checkout du sha, docker compose build + up -d.
 
-Si la signature est bonne et récente (< 5 min), lance
-`docker compose pull && docker compose up -d` dans /opt/memes.
+Stdlib uniquement (vérif RSA PKCS#1 v1.5 faite à la main).
 """
+import base64
 import hashlib
-import hmac
 import json
 import os
 import subprocess
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SECRET = open(os.environ.get("DEPLOY_SECRET_FILE", "/opt/memes/deploy.secret"), "rb").read().strip()
+REPO = os.environ.get("REPO", "lsblk2exa/gougoumeme")
+AUDIENCE = os.environ.get("AUDIENCE", "gougoumeme-deploy")
+ISSUER = "https://token.actions.githubusercontent.com"
+JWKS_URL = ISSUER + "/.well-known/jwks"
 WORKDIR = os.environ.get("MEMES_DIR", "/opt/memes")
+SRC = os.path.join(WORKDIR, "repo")
 LOCK = threading.Lock()
-SEEN = set()
+SEEN = {}
+_jwks = {"at": 0, "keys": {}}
+
+# DigestInfo DER prefix pour SHA-256 (RFC 8017)
+SHA256_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
 
 
-def deploy():
-    cmds = [["docker", "compose", "pull"], ["docker", "compose", "up", "-d", "--remove-orphans"], ["docker", "image", "prune", "-f"]]
+def b64u(s):
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def jwks(kid):
+    if kid not in _jwks["keys"] or time.time() - _jwks["at"] > 3600:
+        with urllib.request.urlopen(JWKS_URL, timeout=10) as r:
+            data = json.load(r)
+        _jwks["keys"] = {
+            k["kid"]: (int.from_bytes(b64u(k["n"]), "big"), int.from_bytes(b64u(k["e"]), "big"))
+            for k in data["keys"]
+            if k.get("kty") == "RSA"
+        }
+        _jwks["at"] = time.time()
+    return _jwks["keys"].get(kid)
+
+
+def verify_jwt(token, keyfn=jwks):
+    h64, p64, s64 = token.split(".")
+    header = json.loads(b64u(h64))
+    if header.get("alg") != "RS256":
+        raise ValueError("alg")
+    key = keyfn(header.get("kid"))
+    if not key:
+        raise ValueError("kid inconnu")
+    n, e = key
+    k = (n.bit_length() + 7) // 8
+    sig = int.from_bytes(b64u(s64), "big")
+    if sig >= n:
+        raise ValueError("signature")
+    em = pow(sig, e, n).to_bytes(k, "big")
+    digest = hashlib.sha256(f"{h64}.{p64}".encode()).digest()
+    expected = b"\x00\x01" + b"\xff" * (k - 3 - len(SHA256_PREFIX) - 32) + b"\x00" + SHA256_PREFIX + digest
+    if em != expected:
+        raise ValueError("signature")
+    claims = json.loads(b64u(p64))
+    now = time.time()
+    if claims.get("exp", 0) < now or claims.get("nbf", 0) > now + 60:
+        raise ValueError("expiré")
+    return claims
+
+
+def check_claims(c):
+    aud = c.get("aud")
+    if c.get("iss") != ISSUER:
+        return "iss"
+    if aud != AUDIENCE and not (isinstance(aud, list) and AUDIENCE in aud):
+        return "aud"
+    if c.get("repository") != REPO:
+        return "repository"
+    if c.get("ref") != "refs/heads/main":
+        return "ref"
+    if c.get("event_name") not in ("push", "workflow_dispatch"):
+        return "event"
+    return None
+
+
+def run(cmd, cwd):
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=900)
+    return p.returncode, f"$ {' '.join(cmd)}\n{p.stdout}{p.stderr}"
+
+
+def deploy(sha):
     out = []
-    for c in cmds:
-        p = subprocess.run(c, cwd=WORKDIR, capture_output=True, text=True, timeout=600)
-        out.append(f"$ {' '.join(c)}\n{p.stdout}{p.stderr}")
-        if p.returncode != 0:
+    steps = []
+    if not os.path.isdir(os.path.join(SRC, ".git")):
+        steps.append((["git", "clone", "-q", f"https://github.com/{REPO}.git", SRC], WORKDIR))
+    steps += [
+        (["git", "fetch", "-q", "origin", "main"], SRC),
+        (["git", "checkout", "-q", "--detach", sha], SRC),
+        (["docker", "compose", "build", "--pull"], WORKDIR),
+        (["docker", "compose", "up", "-d", "--remove-orphans"], WORKDIR),
+        (["docker", "image", "prune", "-f"], WORKDIR),
+    ]
+    for cmd, cwd in steps:
+        code, log = run(cmd, cwd)
+        out.append(log)
+        if code != 0:
             return False, "\n".join(out)
     return True, "\n".join(out)
 
@@ -45,33 +126,37 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/_deploy":
             return self._send(404, "not found")
-        n = int(self.headers.get("Content-Length") or 0)
-        if n <= 0 or n > 4096:
-            return self._send(400, "bad body")
-        body = self.rfile.read(n)
-        sig = self.headers.get("X-Signature", "")
-        good = "sha256=" + hmac.new(SECRET, body, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(sig, good):
-            return self._send(403, "bad signature")
+        auth = self.headers.get("Authorization", "")
+        if not auth.startswith("Bearer "):
+            return self._send(401, "missing token")
         try:
-            data = json.loads(body)
-            ts = int(data["ts"])
-        except Exception:
-            return self._send(400, "bad json")
-        if abs(time.time() - ts) > 300 or sig in SEEN:
-            return self._send(403, "expired or replayed")
-        SEEN.add(sig)
+            claims = verify_jwt(auth[7:].strip())
+        except Exception as e:
+            return self._send(403, f"bad token ({e})")
+        bad = check_claims(claims)
+        if bad:
+            return self._send(403, f"claim refusé: {bad}")
+        jti = claims.get("jti")
+        now = time.time()
+        for k in [k for k, v in SEEN.items() if v < now]:
+            del SEEN[k]
+        if jti in SEEN:
+            return self._send(403, "replay")
+        SEEN[jti] = claims.get("exp", now + 600)
+        sha = claims.get("sha", "")
+        if len(sha) != 40 or not all(ch in "0123456789abcdef" for ch in sha):
+            return self._send(400, "bad sha")
         if not LOCK.acquire(blocking=False):
             return self._send(409, "deploy already running")
         try:
-            ok, log = deploy()
+            ok, log = deploy(sha)
         finally:
             LOCK.release()
-        print(f"deploy sha={data.get('sha')} ok={ok}", flush=True)
+        print(f"deploy sha={sha} run={claims.get('run_id')} ok={ok}", flush=True)
         self._send(200 if ok else 500, log[-4000:])
 
     def log_message(self, fmt, *args):
-        print("%s - %s" % (self.address_string(), fmt % args), flush=True)
+        print("%s - %s" % (self.headers.get("X-Forwarded-For", self.address_string()), fmt % args), flush=True)
 
 
 if __name__ == "__main__":
