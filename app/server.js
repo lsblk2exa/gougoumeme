@@ -343,6 +343,13 @@ app.get('/healthz', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// index.html avec version des assets (cache-busting à chaque démarrage/déploiement)
+const fs = require('fs');
+const ASSET_V = Date.now().toString(36);
+const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8').replaceAll('__V__', ASSET_V);
+const sendIndex = (req, res) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(INDEX_HTML);
+app.get(['/', '/index.html'], sendIndex);
+
 app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), { maxAge: '30d' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
 
