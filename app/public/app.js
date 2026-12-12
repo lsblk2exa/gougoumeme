@@ -101,6 +101,7 @@ function renderAllTemplates() {
     const img = el('img', { src: t.url, alt: t.name, loading: 'lazy' });
     const label = el('div', { className: 'name', textContent: t.name });
     const card = el('div', { className: 'tcard', title: 'Utiliser ce template' }, img, label);
+    card.dataset.title = t.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24) + '.jpg';
     if (t.source === 'custom') card.append(el('span', { className: 'badge', textContent: 'perso' }));
     card.addEventListener('click', () => {
       showView('create');
@@ -445,6 +446,7 @@ function card(m) {
     $('#lightbox').classList.remove('hidden');
   });
   const c = el('div', { className: 'card' }, img, meta);
+  c.dataset.title = `meme_${m.id}.jpg`;
   return c;
 }
 
@@ -728,7 +730,11 @@ function renderResults(r) {
   const list = end && r.best ? [{ ...r.best, best: true }] : r.results || [];
   $('#gr-memes').replaceChildren(
     ...list.map((e) =>
-      el('figure', { className: 'rmeme' }, el('img', { src: `/m/${e.memeId}`, alt: '' }), el('figcaption', { textContent: `${e.best ? 'Meme de la partie : ' : ''}${e.name} · ${e.points} pts` }))
+      (() => {
+        const f = el('figure', { className: 'rmeme' }, el('img', { src: `/m/${e.memeId}`, alt: '' }), el('figcaption', { textContent: `${e.best ? 'Meme de la partie : ' : ''}${e.name} · ${e.points} pts` }));
+        f.dataset.title = e.best ? 'best_meme.jpg' : `meme_${e.memeId}.jpg`;
+        return f;
+      })()
     )
   );
   const isHost = r.hostId === myId;

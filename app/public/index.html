@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>gougoumeme</title>
   <link rel="icon" href="data:,">
+  <link rel="preload" href="/fonts/PixelifySans.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/style.css?v=__V__">
 </head>
 <body>
   <!-- ===== Connexion ===== -->
   <section id="auth-view" class="view hidden">
-    <div class="auth-card">
+    <div class="auth-card" data-title="bienvenue.exe">
       <h1>gougoumeme</h1>
       <p class="muted">Choisis ton pseudo pour commencer.</p>
       <form id="auth-form" autocomplete="on">
@@ -37,7 +38,7 @@
 
     <!-- Créer -->
     <main id="create-panel" class="panel hidden">
-      <aside class="templates">
+      <aside class="templates" data-title="templates.exe">
         <div class="row">
           <input id="tpl-search" placeholder="Chercher un template…">
           <label class="button">Importer une image<input id="upload" type="file" accept="image/*" hidden></label>
@@ -46,14 +47,14 @@
       </aside>
 
       <section class="editor">
-        <div id="canvas-wrap" class="canvas-wrap">
+        <div id="canvas-wrap" class="canvas-wrap" data-title="meme.png">
           <p id="canvas-empty" class="muted">Choisis un template ou importe une image</p>
           <canvas id="canvas" class="hidden"></canvas>
         </div>
         <p class="muted small">Astuce : glisse les textes directement sur l'image.</p>
       </section>
 
-      <aside class="controls">
+      <aside class="controls" data-title="textes.exe">
         <input id="title" placeholder="Titre du meme (optionnel)" maxlength="140">
         <div id="boxes"></div>
         <button id="add-box" class="ghost">Ajouter un texte</button>
@@ -70,7 +71,7 @@
     <main id="play-panel" class="panel">
       <!-- accueil -->
       <section id="play-home" class="play-step">
-        <div class="play-hero glass">
+        <div class="play-hero" data-title="partie.exe">
           <h2 class="chrome-text">Partie entre potes</h2>
           <p class="muted">Chacun reçoit un template au hasard, fait son meme avant la fin du chrono, puis tout le monde note.</p>
           <button id="room-create" class="primary big">Créer un salon</button>
@@ -84,7 +85,7 @@
 
       <!-- lobby -->
       <section id="play-lobby" class="play-step hidden">
-        <div class="lobby glass">
+        <div class="lobby" data-title="salon.exe">
           <div class="lobby-head">
             <div>
               <div class="muted small">Code du salon</div>
@@ -114,25 +115,25 @@
 
       <!-- manche : création -->
       <section id="play-create" class="play-step hidden">
-        <div class="game-bar glass">
+        <div class="game-bar">
           <span id="gc-round" class="pill"></span>
           <span id="gc-tpl" class="tpl-name"></span>
           <span id="gc-timer" class="timer"></span>
           <button id="gc-reroll">Reroll</button>
           <button id="gc-submit" class="primary">Valider mon meme</button>
         </div>
-        <div id="gc-wait" class="wait glass hidden"></div>
+        <div id="gc-wait" class="wait hidden" data-title="attente.exe"></div>
         <div id="gc-slot" class="game-editor"></div>
       </section>
 
       <!-- vote -->
       <section id="play-vote" class="play-step hidden">
-        <div class="game-bar glass">
+        <div class="game-bar">
           <span id="gv-round" class="pill"></span>
           <span id="gv-count" class="tpl-name"></span>
           <span id="gv-timer" class="timer"></span>
         </div>
-        <div class="vote-stage glass">
+        <div class="vote-stage" data-title="vote.exe">
           <img id="gv-img" alt="meme">
           <div id="gv-reveal" class="reveal hidden"></div>
           <div id="gv-buttons" class="vote-buttons"></div>
@@ -142,7 +143,7 @@
 
       <!-- résultats de manche / fin -->
       <section id="play-results" class="play-step hidden">
-        <div class="results glass">
+        <div class="results" data-title="resultats.exe">
           <h2 id="gr-title" class="chrome-text"></h2>
           <div id="gr-podium" class="podium"></div>
           <div id="gr-memes" class="result-memes"></div>
