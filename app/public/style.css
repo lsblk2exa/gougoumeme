@@ -99,6 +99,16 @@ input[type=range] { padding: 0; }
 .check { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
 .check input { width: auto; }
 
+/* ---- tous les templates ---- */
+#templates-panel { padding: 16px; }
+#all-count { white-space: nowrap; }
+.all-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.tcard { position: relative; background: var(--card); border-radius: var(--radius); overflow: hidden; cursor: pointer; border: 2px solid transparent; }
+.tcard:hover { border-color: var(--accent); }
+.tcard img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #000; }
+.tcard .name { padding: 6px 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcard .badge { position: absolute; left: 4px; top: 4px; font-size: 11px; background: var(--accent); color: #111; border-radius: 4px; padding: 0 5px; }
+
 /* ---- gallery ---- */
 #gallery-panel { padding: 16px; }
 .gallery-bar { max-width: 480px; margin-bottom: 14px; }

@@ -27,6 +27,7 @@
       <span class="logo">gougoumeme</span>
       <nav>
         <button class="nav active" data-nav="create">Créer</button>
+        <button class="nav" data-nav="templates">Templates</button>
         <button class="nav" data-nav="gallery">Galerie</button>
         <button class="nav" data-nav="mine">Mes memes</button>
       </nav>
@@ -62,6 +63,15 @@
         <label class="check"><input type="checkbox" id="save-tpl"> Garder l'image importée comme template partagé</label>
         <p id="save-msg" class="small"></p>
       </aside>
+    </main>
+
+    <!-- Tous les templates -->
+    <main id="templates-panel" class="panel hidden">
+      <div class="row gallery-bar">
+        <input id="all-search" placeholder="Chercher un template…">
+        <span id="all-count" class="muted small"></span>
+      </div>
+      <div id="all-grid" class="all-grid"></div>
     </main>
 
     <!-- Galerie -->

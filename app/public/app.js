@@ -61,18 +61,19 @@ async function boot() {
 
 // ===================== NAV =====================
 let galleryMode = 'gallery';
-document.querySelectorAll('[data-nav]').forEach((b) =>
-  b.addEventListener('click', () => {
-    document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('active', x === b));
-    const v = b.dataset.nav;
-    $('#create-panel').classList.toggle('hidden', v !== 'create');
-    $('#gallery-panel').classList.toggle('hidden', v === 'create');
-    if (v !== 'create') {
-      galleryMode = v;
-      loadGallery(true);
-    }
-  })
-);
+function showView(v) {
+  document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('active', x.dataset.nav === v));
+  $('#create-panel').classList.toggle('hidden', v !== 'create');
+  $('#templates-panel').classList.toggle('hidden', v !== 'templates');
+  $('#gallery-panel').classList.toggle('hidden', v !== 'gallery' && v !== 'mine');
+  if (v === 'templates') renderAllTemplates();
+  if (v === 'gallery' || v === 'mine') {
+    galleryMode = v;
+    loadGallery(true);
+  }
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.nav)));
 
 // ===================== TEMPLATES =====================
 let templates = [];
@@ -83,7 +84,30 @@ async function loadTemplates() {
     templates = [];
   }
   renderTemplates();
+  if (!$('#templates-panel').classList.contains('hidden')) renderAllTemplates();
 }
+
+function renderAllTemplates() {
+  const q = $('#all-search').value.trim().toLowerCase();
+  const grid = $('#all-grid');
+  grid.replaceChildren();
+  let n = 0;
+  for (const t of templates) {
+    if (q && !t.name.toLowerCase().includes(q)) continue;
+    n++;
+    const img = el('img', { src: t.url, alt: t.name, loading: 'lazy' });
+    const label = el('div', { className: 'name', textContent: t.name });
+    const card = el('div', { className: 'tcard', title: 'Utiliser ce template' }, img, label);
+    if (t.source === 'custom') card.append(el('span', { className: 'badge', textContent: 'perso' }));
+    card.addEventListener('click', () => {
+      showView('create');
+      loadImage(t.url, t.name, null);
+    });
+    grid.append(card);
+  }
+  $('#all-count').textContent = `${n} template${n > 1 ? 's' : ''}`;
+}
+$('#all-search').addEventListener('input', renderAllTemplates);
 
 function renderTemplates() {
   const q = $('#tpl-search').value.trim().toLowerCase();
