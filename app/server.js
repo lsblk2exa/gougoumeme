@@ -343,7 +343,8 @@ app.get('/healthz', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), { maxAge: '30d' }));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
 
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Image trop lourde.' });
