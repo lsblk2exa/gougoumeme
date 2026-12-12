@@ -1,11 +1,9 @@
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
-const bcrypt = require('bcryptjs');
 const { pool, migrate } = require('./db');
 
 const PORT = Number(process.env.PORT || 3000);
-const INVITE_CODE = process.env.INVITE_CODE || '';
 const SESSION_DAYS = 30;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const COOKIE = 'sid';
@@ -14,7 +12,6 @@ if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL manquant');
   process.exit(1);
 }
-if (!INVITE_CODE) console.warn('INVITE_CODE vide : les inscriptions sont fermées.');
 
 const app = express();
 app.set('trust proxy', true);
@@ -115,45 +112,22 @@ async function openSession(req, res, userId) {
   setSessionCookie(req, res, token, SESSION_DAYS * 86400);
 }
 
-app.post(
-  '/api/register',
-  rateLimit(10, 15 * 60 * 1000),
-  wrap(async (req, res) => {
-    const { username, password, invite } = req.body || {};
-    if (!INVITE_CODE) return res.status(403).json({ error: 'Inscriptions fermées.' });
-    const a = Buffer.from(sha256(String(invite || '')));
-    const b = Buffer.from(sha256(INVITE_CODE));
-    if (!crypto.timingSafeEqual(a, b)) return res.status(403).json({ error: "Code d'invitation invalide." });
-    if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username || ''))
-      return res.status(400).json({ error: 'Pseudo : 3 à 24 caractères (lettres, chiffres, _ . -).' });
-    if (typeof password !== 'string' || password.length < 8 || password.length > 200)
-      return res.status(400).json({ error: 'Mot de passe : 8 caractères minimum.' });
-    const hash = await bcrypt.hash(password, 12);
-    const { rows: c } = await pool.query('SELECT count(*)::int AS n FROM users');
-    try {
-      const { rows } = await pool.query(
-        'INSERT INTO users (username, password_hash, is_admin) VALUES ($1, $2, $3) RETURNING id',
-        [username, hash, c[0].n === 0]
-      );
-      await openSession(req, res, rows[0].id);
-      res.json({ ok: true });
-    } catch (e) {
-      if (e.code === '23505') return res.status(409).json({ error: 'Pseudo déjà pris.' });
-      throw e;
-    }
-  })
-);
-
+// Pas de compte : juste un pseudo. Pseudo existant = on reprend ses memes.
 app.post(
   '/api/login',
-  rateLimit(10, 15 * 60 * 1000),
+  rateLimit(30, 15 * 60 * 1000),
   wrap(async (req, res) => {
-    const { username, password } = req.body || {};
-    const { rows } = await pool.query('SELECT id, password_hash FROM users WHERE lower(username) = lower($1)', [
-      String(username || ''),
-    ]);
-    const ok = rows[0] && (await bcrypt.compare(String(password || ''), rows[0].password_hash));
-    if (!ok) return res.status(401).json({ error: 'Pseudo ou mot de passe incorrect.' });
+    const username = String(req.body?.username || '').trim();
+    if (!/^[\p{L}\p{N}_.\- ]{2,24}$/u.test(username))
+      return res.status(400).json({ error: 'Pseudo : 2 à 24 caractères (lettres, chiffres, espace, _ . -).' });
+    let { rows } = await pool.query('SELECT id FROM users WHERE lower(username) = lower($1)', [username]);
+    if (!rows[0]) {
+      ({ rows } = await pool.query(
+        `INSERT INTO users (username) VALUES ($1)
+         ON CONFLICT (username) DO UPDATE SET username = EXCLUDED.username RETURNING id`,
+        [username]
+      ));
+    }
     await openSession(req, res, rows[0].id);
     res.json({ ok: true });
   })
@@ -170,20 +144,6 @@ app.post(
 );
 
 app.get('/api/me', auth, (req, res) => res.json(req.user));
-
-app.post(
-  '/api/password',
-  auth,
-  wrap(async (req, res) => {
-    const { current, next: nw } = req.body || {};
-    if (typeof nw !== 'string' || nw.length < 8) return res.status(400).json({ error: 'Nouveau mot de passe : 8 caractères minimum.' });
-    const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
-    if (!(await bcrypt.compare(String(current || ''), rows[0].password_hash)))
-      return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
-    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await bcrypt.hash(nw, 12), req.user.id]);
-    res.json({ ok: true });
-  })
-);
 
 // ---------- templates ----------
 let imgflipCache = { at: 0, data: [] };

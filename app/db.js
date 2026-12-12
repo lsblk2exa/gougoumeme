@@ -10,7 +10,7 @@ const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS users (
      id SERIAL PRIMARY KEY,
      username TEXT NOT NULL UNIQUE,
-     password_hash TEXT NOT NULL,
+     password_hash TEXT,
      is_admin BOOLEAN NOT NULL DEFAULT FALSE,
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
@@ -38,6 +38,7 @@ const MIGRATIONS = [
      user_id INT REFERENCES users(id) ON DELETE SET NULL,
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`,
   `CREATE INDEX IF NOT EXISTS memes_created_idx ON memes (id DESC)`,
   `CREATE TABLE IF NOT EXISTS likes (
      meme_id INT NOT NULL REFERENCES memes(id) ON DELETE CASCADE,

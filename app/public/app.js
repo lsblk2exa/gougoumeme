@@ -22,29 +22,12 @@ async function api(path, opts = {}) {
 let me = null;
 
 // ===================== AUTH =====================
-let authMode = 'login';
-document.querySelectorAll('[data-auth-tab]').forEach((b) =>
-  b.addEventListener('click', () => {
-    authMode = b.dataset.authTab;
-    document.querySelectorAll('[data-auth-tab]').forEach((x) => x.classList.toggle('active', x === b));
-    const f = $('#auth-form');
-    f.invite.classList.toggle('hidden', authMode !== 'register');
-    f.invite.required = authMode === 'register';
-    f.password.autocomplete = authMode === 'register' ? 'new-password' : 'current-password';
-    $('#auth-submit').textContent = authMode === 'register' ? 'Créer mon compte' : 'Se connecter';
-    $('#auth-error').textContent = '';
-  })
-);
-
 $('#auth-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
   $('#auth-error').textContent = '';
   try {
-    await api(authMode === 'register' ? '/api/register' : '/api/login', {
-      method: 'POST',
-      body: { username: f.username.value.trim(), password: f.password.value, invite: f.invite.value.trim() },
-    });
+    await api('/api/login', { method: 'POST', body: { username: f.username.value.trim() } });
     f.reset();
     await boot();
   } catch (err) {
@@ -69,7 +52,7 @@ async function boot() {
   } catch {
     return showAuth();
   }
-  $('#me').textContent = me.username + (me.is_admin ? ' 👑' : '');
+  $('#me').textContent = me.username;
   $('#auth-view').classList.add('hidden');
   $('#app-view').classList.remove('hidden');
   loadTemplates();
@@ -113,7 +96,7 @@ function renderTemplates() {
     if (t.source === 'custom') {
       div.append(el('span', { className: 'badge', textContent: 'perso' }));
       if (me && (me.is_admin || t.author === me.username)) {
-        const del = el('button', { className: 'del', textContent: '✕', title: 'Supprimer ce template' });
+        const del = el('button', { className: 'del', textContent: 'Suppr.', title: 'Supprimer ce template' });
         del.addEventListener('click', async (e) => {
           e.stopPropagation();
           if (!confirm(`Supprimer le template « ${t.name} » ?`)) return;
@@ -278,7 +261,7 @@ function renderBoxes() {
       upper.textContent = b.upper ? 'AA' : 'Aa';
       draw();
     });
-    const del = el('button', { textContent: '🗑', title: 'Supprimer ce texte' });
+    const del = el('button', { textContent: 'Suppr.', title: 'Supprimer ce texte' });
     del.addEventListener('click', () => {
       boxes.splice(i, 1);
       renderBoxes();
@@ -355,9 +338,9 @@ $('#save').addEventListener('click', async () => {
         height: canvas.height,
       },
     });
-    msg.textContent = `✅ Meme #${r.id} sauvegardé dans la galerie !`;
+    msg.textContent = `Meme #${r.id} sauvegardé dans la galerie.`;
   } catch (err) {
-    msg.textContent = '❌ ' + err.message;
+    msg.textContent = 'Erreur : ' + err.message;
   } finally {
     btn.disabled = false;
   }
@@ -410,16 +393,16 @@ function card(m) {
     el('div', { className: 't', textContent: m.title || m.template_name || `Meme #${m.id}` }),
     el('div', { className: 'a', textContent: `${m.author || '?'} · ${date}` })
   );
-  const like = el('button', { className: 'like' + (m.liked ? ' on' : ''), textContent: `♥ ${m.likes}` });
+  const like = el('button', { className: 'like' + (m.liked ? ' on' : ''), textContent: `J'aime ${m.likes}` });
   like.addEventListener('click', async () => {
     const r = await api(`/api/memes/${m.id}/like`, { method: 'POST' });
-    like.textContent = `♥ ${r.likes}`;
+    like.textContent = `J'aime ${r.likes}`;
     like.classList.toggle('on', r.liked);
   });
-  const dl = el('a', { className: 'button', href: `/m/${m.id}?dl=1`, textContent: '⬇️', title: 'Télécharger' });
+  const dl = el('a', { className: 'button', href: `/m/${m.id}?dl=1`, textContent: 'Télécharger' });
   const meta = el('div', { className: 'meta' }, info, like, dl);
   if (me && (me.is_admin || m.user_id === me.id)) {
-    const del = el('button', { textContent: '🗑', title: 'Supprimer' });
+    const del = el('button', { textContent: 'Supprimer' });
     del.addEventListener('click', async () => {
       if (!confirm('Supprimer ce meme ?')) return;
       await api(`/api/memes/${m.id}`, { method: 'DELETE' });
