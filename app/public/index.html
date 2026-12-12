@@ -26,7 +26,8 @@
     <header class="topbar">
       <span class="logo">gougoumeme</span>
       <nav>
-        <button class="nav active" data-nav="create">Créer</button>
+        <button class="nav active" data-nav="play">Jouer</button>
+        <button class="nav" data-nav="create">Studio libre</button>
         <button class="nav" data-nav="templates">Templates</button>
         <button class="nav" data-nav="gallery">Galerie</button>
         <button class="nav" data-nav="mine">Mes memes</button>
@@ -35,7 +36,7 @@
     </header>
 
     <!-- Créer -->
-    <main id="create-panel" class="panel">
+    <main id="create-panel" class="panel hidden">
       <aside class="templates">
         <div class="row">
           <input id="tpl-search" placeholder="Chercher un template…">
@@ -63,6 +64,98 @@
         <label class="check"><input type="checkbox" id="save-tpl"> Garder l'image importée comme template partagé</label>
         <p id="save-msg" class="small"></p>
       </aside>
+    </main>
+
+    <!-- Jouer -->
+    <main id="play-panel" class="panel">
+      <!-- accueil -->
+      <section id="play-home" class="play-step">
+        <div class="play-hero glass">
+          <h2 class="chrome-text">Partie entre potes</h2>
+          <p class="muted">Chacun reçoit un template au hasard, fait son meme avant la fin du chrono, puis tout le monde note.</p>
+          <button id="room-create" class="primary big">Créer un salon</button>
+          <div class="row join-row">
+            <input id="room-code" placeholder="CODE" maxlength="4" autocomplete="off">
+            <button id="room-join">Rejoindre</button>
+          </div>
+          <p id="play-error" class="error"></p>
+        </div>
+      </section>
+
+      <!-- lobby -->
+      <section id="play-lobby" class="play-step hidden">
+        <div class="lobby glass">
+          <div class="lobby-head">
+            <div>
+              <div class="muted small">Code du salon</div>
+              <div id="lobby-code" class="room-code chrome-text"></div>
+            </div>
+            <button id="copy-link" class="ghost">Copier le lien</button>
+          </div>
+          <div class="lobby-cols">
+            <div>
+              <h3>Joueurs</h3>
+              <ul id="lobby-players" class="players"></ul>
+            </div>
+            <div>
+              <h3>Réglages</h3>
+              <label class="setting">Manches <select id="set-rounds"></select></label>
+              <label class="setting">Temps par meme <select id="set-time"></select></label>
+              <label class="setting">Rerolls par manche <select id="set-rerolls"></select></label>
+              <p id="lobby-hint" class="muted small"></p>
+            </div>
+          </div>
+          <div class="row lobby-actions">
+            <button id="room-start" class="primary big">Lancer la partie</button>
+            <button id="room-leave" class="ghost">Quitter le salon</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- manche : création -->
+      <section id="play-create" class="play-step hidden">
+        <div class="game-bar glass">
+          <span id="gc-round" class="pill"></span>
+          <span id="gc-tpl" class="tpl-name"></span>
+          <span id="gc-timer" class="timer"></span>
+          <button id="gc-reroll">Reroll</button>
+          <button id="gc-submit" class="primary">Valider mon meme</button>
+        </div>
+        <div id="gc-wait" class="wait glass hidden"></div>
+        <div id="gc-slot" class="game-editor"></div>
+      </section>
+
+      <!-- vote -->
+      <section id="play-vote" class="play-step hidden">
+        <div class="game-bar glass">
+          <span id="gv-round" class="pill"></span>
+          <span id="gv-count" class="tpl-name"></span>
+          <span id="gv-timer" class="timer"></span>
+        </div>
+        <div class="vote-stage glass">
+          <img id="gv-img" alt="meme">
+          <div id="gv-reveal" class="reveal hidden"></div>
+          <div id="gv-buttons" class="vote-buttons"></div>
+          <p id="gv-msg" class="muted"></p>
+        </div>
+      </section>
+
+      <!-- résultats de manche / fin -->
+      <section id="play-results" class="play-step hidden">
+        <div class="results glass">
+          <h2 id="gr-title" class="chrome-text"></h2>
+          <div id="gr-podium" class="podium"></div>
+          <div id="gr-memes" class="result-memes"></div>
+          <h3>Classement</h3>
+          <ol id="gr-scores" class="scores"></ol>
+          <p id="gr-next" class="muted"></p>
+          <div id="gr-actions" class="row lobby-actions hidden">
+            <button id="room-again" class="primary big">Rejouer</button>
+            <button id="room-back" class="ghost">Retour au salon</button>
+            <button id="room-quit" class="ghost">Quitter</button>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Tous les templates -->

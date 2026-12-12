@@ -87,18 +87,22 @@ function rateLimit(max, windowMs) {
 setInterval(() => hits.clear(), 60 * 60 * 1000).unref();
 
 // ---------- auth ----------
+async function userFromCookie(header) {
+  const token = parseCookies(header)[COOKIE];
+  if (!token) return null;
+  const { rows } = await pool.query(
+    `SELECT u.id, u.username, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = $1 AND s.expires_at > now()`,
+    [sha256(token)]
+  );
+  return rows[0] || null;
+}
+
 const auth = wrap(async (req, res, next) => {
-  const token = parseCookies(req.headers.cookie)[COOKIE];
-  if (token) {
-    const { rows } = await pool.query(
-      `SELECT u.id, u.username, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = $1 AND s.expires_at > now()`,
-      [sha256(token)]
-    );
-    if (rows[0]) {
-      req.user = rows[0];
-      return next();
-    }
+  const user = await userFromCookie(req.headers.cookie);
+  if (user) {
+    req.user = user;
+    return next();
   }
   res.status(401).json({ error: 'Non connecté' });
 });
@@ -148,10 +152,7 @@ app.get('/api/me', auth, (req, res) => res.json(req.user));
 // ---------- templates ----------
 let imgflipCache = { at: 0, data: [] };
 let memegenCache = { at: 0, data: [] };
-app.get(
-  '/api/templates',
-  auth,
-  wrap(async (req, res) => {
+async function getTemplates() {
     if (Date.now() - imgflipCache.at > 24 * 3600 * 1000) {
       try {
         const r = await fetch('https://api.imgflip.com/get_memes', { signal: AbortSignal.timeout(8000) });
@@ -195,8 +196,13 @@ app.get(
     const custom = rows.map((t) => ({ source: 'custom', ...t, url: `/t/${t.id}` }));
     const seen = new Set(imgflipCache.data.map((m) => m.name.toLowerCase()));
     const extra = memegenCache.data.filter((m) => !seen.has(m.name.toLowerCase()));
-    res.json([...custom, ...imgflipCache.data, ...extra]);
-  })
+  return [...custom, ...imgflipCache.data, ...extra];
+}
+
+app.get(
+  '/api/templates',
+  auth,
+  wrap(async (req, res) => res.json(await getTemplates()))
 );
 
 // proxy imgflip/memegen pour pouvoir dessiner sur le canvas sans le "tainter"
@@ -276,26 +282,34 @@ app.get(
   })
 );
 
+async function saveMeme(userId, body, title) {
+  const img = decodeImage(body?.data);
+  if (!img) throw new Error('Image invalide (8 Mo max).');
+  const { rows } = await pool.query(
+    `INSERT INTO memes (title, template_name, mime, image, width, height, user_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+    [
+      String(title ?? body?.title ?? '').slice(0, 140),
+      String(body?.template_name || '').slice(0, 140),
+      img.mime,
+      img.buf,
+      toInt(body?.width),
+      toInt(body?.height),
+      userId,
+    ]
+  );
+  return rows[0].id;
+}
+
 app.post(
   '/api/memes',
   auth,
   wrap(async (req, res) => {
-    const img = decodeImage(req.body?.data);
-    if (!img) return res.status(400).json({ error: 'Image invalide (8 Mo max).' });
-    const { rows } = await pool.query(
-      `INSERT INTO memes (title, template_name, mime, image, width, height, user_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [
-        String(req.body?.title || '').slice(0, 140),
-        String(req.body?.template_name || '').slice(0, 140),
-        img.mime,
-        img.buf,
-        toInt(req.body?.width),
-        toInt(req.body?.height),
-        req.user.id,
-      ]
-    );
-    res.json({ id: rows[0].id });
+    try {
+      res.json({ id: await saveMeme(req.user.id, req.body) });
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
   })
 );
 
@@ -360,7 +374,10 @@ app.use((err, req, res, next) => {
 });
 
 migrate()
-  .then(() => app.listen(PORT, () => console.log(`memes écoute sur :${PORT}`)))
+  .then(() => {
+    const server = app.listen(PORT, () => console.log(`memes écoute sur :${PORT}`));
+    require('./game')(server, { userFromCookie, getTemplates, saveMeme });
+  })
   .catch((e) => {
     console.error('Migration impossible', e);
     process.exit(1);

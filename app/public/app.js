@@ -42,6 +42,7 @@ $('#logout').addEventListener('click', async () => {
 
 function showAuth() {
   me = null;
+  if (ws) ws.close();
   $('#app-view').classList.add('hidden');
   $('#auth-view').classList.remove('hidden');
 }
@@ -56,6 +57,7 @@ async function boot() {
   $('#auth-view').classList.add('hidden');
   $('#app-view').classList.remove('hidden');
   loadTemplates();
+  connectGame();
   if (!document.fonts.check('40px Anton')) document.fonts.load('40px Anton').then(draw);
 }
 
@@ -63,6 +65,7 @@ async function boot() {
 let galleryMode = 'gallery';
 function showView(v) {
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('active', x.dataset.nav === v));
+  $('#play-panel').classList.toggle('hidden', v !== 'play');
   $('#create-panel').classList.toggle('hidden', v !== 'create');
   $('#templates-panel').classList.toggle('hidden', v !== 'templates');
   $('#gallery-panel').classList.toggle('hidden', v !== 'gallery' && v !== 'mine');
@@ -174,7 +177,7 @@ let boxes = [];
 
 const newBox = (text, y) => ({ text, x: 0.5, y, size: 0.09, color: '#ffffff', stroke: '#000000', upper: true });
 
-function loadImage(src, name, uploaded) {
+function loadImage(src, name, uploaded, onReady) {
   const img = new Image();
   img.onload = () => {
     image = img;
@@ -193,6 +196,7 @@ function loadImage(src, name, uploaded) {
     $('#save-msg').textContent = '';
     renderBoxes();
     draw();
+    if (onReady) onReady();
   };
   img.onerror = () => alert("Impossible de charger l'image.");
   img.src = src;
@@ -457,5 +461,295 @@ $('#lightbox').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') $('#lightbox').classList.add('hidden');
 });
+
+
+// ===================== JEU (salons) =====================
+let ws = null;
+let wsRetry = 0;
+let room = null;
+let myId = null;
+let endAt = 0;
+let myTpl = null;
+let myRerolls = 0;
+let submitted = false;
+let myVote = null;
+let lastVoteIndex = -1;
+let lastRound = -1;
+
+const SCORE_LABELS = ['Nul', 'Bof', 'Ok', 'Drôle', 'Légendaire'];
+
+function connectGame() {
+  if (ws && ws.readyState <= 1) return;
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => (wsRetry = 0);
+  ws.onmessage = (ev) => onGameMessage(JSON.parse(ev.data));
+  ws.onclose = () => {
+    if (!me) return;
+    setTimeout(connectGame, Math.min(5000, 500 * 2 ** wsRetry++));
+  };
+}
+const send = (msg) => ws && ws.readyState === 1 && ws.send(JSON.stringify(msg));
+
+function onGameMessage(m) {
+  if (m.t === 'hello') {
+    myId = m.you;
+    const want = m.room || sessionStorage.getItem('room') || new URLSearchParams(location.search).get('room');
+    if (want) send({ t: 'join', code: want });
+    else renderRoom(null);
+  } else if (m.t === 'state') {
+    myId = m.you;
+    renderRoom(m.room);
+  } else if (m.t === 'template') {
+    myTpl = m.tpl;
+    myRerolls = m.rerolls;
+    submitted = false;
+    boxes = [];
+    loadImage(m.tpl.url, m.tpl.name, null, updateCreateBar);
+    updateCreateBar();
+  } else if (m.t === 'timeup') {
+    submitMeme();
+  } else if (m.t === 'submitted') {
+    submitted = true;
+    updateCreateBar();
+  } else if (m.t === 'error') {
+    $('#play-error').textContent = m.msg;
+    if (/introuvable/.test(m.msg)) {
+      sessionStorage.removeItem('room');
+      history.replaceState(null, '', location.pathname);
+      renderRoom(null);
+    } else alert(m.msg);
+  }
+}
+
+function showStep(id) {
+  document.querySelectorAll('.play-step').forEach((s) => s.classList.toggle('hidden', s.id !== id));
+  // l'éditeur vit dans le jeu pendant la phase de création
+  const inGame = id === 'play-create';
+  document.body.classList.toggle('game-mode', inGame);
+  const editor = document.querySelector('.editor');
+  const controls = document.querySelector('.controls');
+  const target = inGame ? $('#gc-slot') : $('#create-panel');
+  if (editor.parentElement !== target) {
+    target.append(editor, controls);
+    if (!inGame) {
+      boxes = [];
+      image = null;
+      canvas.classList.add('hidden');
+      $('#canvas-empty').classList.remove('hidden');
+      $('#boxes').replaceChildren();
+    }
+  }
+}
+
+function renderRoom(r) {
+  room = r;
+  if (!r) {
+    sessionStorage.removeItem('room');
+    return showStep('play-home');
+  }
+  sessionStorage.setItem('room', r.code);
+  if (new URLSearchParams(location.search).get('room') !== r.code) history.replaceState(null, '', `?room=${r.code}`);
+  $('#play-error').textContent = '';
+  if (r.remaining != null) endAt = Date.now() + r.remaining;
+  else endAt = 0;
+  // si on était ailleurs (studio, galerie), on revient sur le jeu quand une partie démarre
+  if (r.phase !== 'lobby' && r.phase !== 'end' && $('#play-panel').classList.contains('hidden')) showView('play');
+
+  const meP = r.players.find((p) => p.id === myId);
+  const spectator = meP && !meP.playing && r.phase !== 'lobby';
+  if (r.phase === 'lobby') renderLobby(r);
+  else if ((r.phase === 'create' || r.phase === 'collect') && !spectator) renderCreate(r);
+  else if (r.phase === 'create' || r.phase === 'collect') renderWaitSpectator(r);
+  else if (r.phase === 'vote' || r.phase === 'reveal') renderVote(r);
+  else renderResults(r);
+}
+
+// ---------- lobby ----------
+function fillSelect(sel, values, current, fmt) {
+  if (!sel.options.length) for (const v of values) sel.append(el('option', { value: v, textContent: fmt(v) }));
+  sel.value = String(current);
+}
+function renderLobby(r) {
+  showStep('play-lobby');
+  lastRound = -1;
+  $('#lobby-code').textContent = r.code;
+  const isHost = r.hostId === myId;
+  const ul = $('#lobby-players');
+  ul.replaceChildren(
+    ...r.players.map((p) =>
+      el('li', { className: p.id === myId ? 'me' : '' }, el('span', { textContent: p.name }), p.id === r.hostId ? el('span', { className: 'badge', textContent: 'hôte' }) : '')
+    )
+  );
+  fillSelect($('#set-rounds'), [1, 2, 3, 4, 5, 6, 8, 10], r.settings.rounds, (v) => `${v}`);
+  fillSelect($('#set-time'), [30, 45, 60, 90, 120, 180], r.settings.time, (v) => `${v} s`);
+  fillSelect($('#set-rerolls'), [0, 1, 2, 3, 5], r.settings.rerolls, (v) => `${v}`);
+  for (const id of ['#set-rounds', '#set-time', '#set-rerolls']) $(id).disabled = !isHost;
+  $('#room-start').classList.toggle('hidden', !isHost);
+  $('#room-start').disabled = r.players.length < 2;
+  $('#lobby-hint').textContent = isHost
+    ? r.players.length < 2
+      ? 'Envoie le code ou le lien à tes potes : il faut au moins 2 joueurs.'
+      : 'Tout le monde est là ? Lance la partie.'
+    : "En attente de l'hôte…";
+}
+for (const id of ['#set-rounds', '#set-time', '#set-rerolls'])
+  $(id).addEventListener('change', () =>
+    send({ t: 'settings', rounds: $('#set-rounds').value, time: $('#set-time').value, rerolls: $('#set-rerolls').value })
+  );
+$('#room-create').addEventListener('click', () => send({ t: 'create' }));
+$('#room-join').addEventListener('click', () => {
+  const code = $('#room-code').value.trim().toUpperCase();
+  if (code.length === 4) send({ t: 'join', code });
+  else $('#play-error').textContent = 'Le code fait 4 lettres.';
+});
+$('#room-code').addEventListener('keydown', (e) => e.key === 'Enter' && $('#room-join').click());
+$('#room-start').addEventListener('click', () => send({ t: 'start' }));
+const leaveRoom = () => {
+  send({ t: 'leave' });
+  renderRoom(null);
+  history.replaceState(null, '', location.pathname);
+};
+$('#room-leave').addEventListener('click', leaveRoom);
+$('#room-quit').addEventListener('click', leaveRoom);
+$('#room-again').addEventListener('click', () => send({ t: 'start' }));
+$('#room-back').addEventListener('click', () => send({ t: 'lobby' }));
+$('#copy-link').addEventListener('click', async () => {
+  const link = `${location.origin}/?room=${room.code}`;
+  try {
+    await navigator.clipboard.writeText(link);
+    $('#copy-link').textContent = 'Lien copié';
+  } catch {
+    prompt('Copie ce lien :', link);
+  }
+  setTimeout(() => ($('#copy-link').textContent = 'Copier le lien'), 2000);
+});
+
+// ---------- création ----------
+function renderCreate(r) {
+  showStep('play-create');
+  if (r.round !== lastRound) {
+    lastRound = r.round;
+    submitted = false;
+  }
+  $('#gc-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
+  updateCreateBar();
+}
+function updateCreateBar() {
+  if (!room) return;
+  $('#gc-tpl').textContent = myTpl ? myTpl.name : '';
+  $('#gc-reroll').textContent = `Reroll (${myRerolls})`;
+  $('#gc-reroll').disabled = submitted || myRerolls <= 0 || room.phase !== 'create';
+  $('#gc-submit').disabled = submitted || !image;
+  const done = room.players.filter((p) => p.playing && p.submitted).length;
+  const total = room.players.filter((p) => p.playing && p.connected).length;
+  $('#gc-wait').classList.toggle('hidden', !submitted);
+  $('#gc-wait').textContent = `Meme envoyé. En attente des autres (${done}/${total})…`;
+  $('#gc-slot').classList.toggle('hidden', submitted);
+}
+function submitMeme() {
+  if (submitted || !image || !room) return;
+  submitted = true;
+  updateCreateBar();
+  send({ t: 'submit', data: canvas.toDataURL('image/jpeg', 0.85), width: canvas.width, height: canvas.height, template_name: tplName });
+}
+$('#gc-submit').addEventListener('click', submitMeme);
+$('#gc-reroll').addEventListener('click', () => {
+  if (myRerolls > 0 && !submitted) send({ t: 'reroll' });
+});
+function renderWaitSpectator(r) {
+  showStep('play-create');
+  $('#gc-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
+  $('#gc-wait').classList.remove('hidden');
+  $('#gc-wait').textContent = 'Partie en cours : tu joues à la prochaine manche.';
+  $('#gc-slot').classList.add('hidden');
+  $('#gc-reroll').disabled = true;
+  $('#gc-submit').disabled = true;
+}
+
+// ---------- vote ----------
+function renderVote(r) {
+  showStep('play-vote');
+  const v = r.vote;
+  if (v.index !== lastVoteIndex) {
+    lastVoteIndex = v.index;
+    myVote = null;
+    $('#gv-img').src = `/m/${v.memeId}`;
+  }
+  $('#gv-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
+  $('#gv-count').textContent = `Meme ${v.index + 1}/${v.total}`;
+  const revealed = r.phase === 'reveal';
+  const mine = v.mine;
+  const reveal = $('#gv-reveal');
+  reveal.classList.toggle('hidden', !revealed);
+  if (revealed) reveal.textContent = `${v.authorName} · ${v.points} point${v.points > 1 ? 's' : ''}`;
+
+  const btns = $('#gv-buttons');
+  btns.replaceChildren();
+  const meP = r.players.find((p) => p.id === myId);
+  const canVote = !revealed && !mine && meP && meP.playing && myVote == null;
+  if (!revealed) {
+    SCORE_LABELS.forEach((label, i) => {
+      const b = el('button', { className: 'vote-btn' + (myVote === i + 1 ? ' on' : ''), textContent: `${i + 1} · ${label}` });
+      b.disabled = !canVote;
+      b.addEventListener('click', () => {
+        myVote = i + 1;
+        send({ t: 'vote', index: v.index, score: i + 1 });
+        renderVote(room);
+      });
+      btns.append(b);
+    });
+  }
+  $('#gv-msg').textContent = revealed
+    ? mine
+      ? 'Ton meme !'
+      : ''
+    : mine
+      ? `C'est ton meme, les autres votent (${v.votes}/${v.voters})…`
+      : myVote
+        ? `Vote enregistré (${v.votes}/${v.voters})`
+        : `Note ce meme (${v.votes}/${v.voters} votes)`;
+}
+
+// ---------- résultats ----------
+function renderResults(r) {
+  showStep('play-results');
+  const end = r.phase === 'end';
+  $('#gr-title').textContent = end ? 'Fin de la partie' : `Résultats de la manche ${r.round}`;
+  const sorted = [...r.players].sort((a, b) => b.score - a.score);
+  $('#gr-scores').replaceChildren(...sorted.map((p) => el('li', { className: p.id === myId ? 'me' : '' }, el('span', { textContent: p.name }), el('b', { textContent: `${p.score} pts` }))));
+  const podium = $('#gr-podium');
+  podium.replaceChildren();
+  podium.classList.toggle('hidden', !end);
+  if (end) {
+    sorted.slice(0, 3).forEach((p, i) =>
+      podium.append(el('div', { className: `step step-${i + 1}` }, el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pts` }), el('div', { className: 'pplace', textContent: `${i + 1}` })))
+    );
+  }
+  const list = end && r.best ? [{ ...r.best, best: true }] : r.results || [];
+  $('#gr-memes').replaceChildren(
+    ...list.map((e) =>
+      el('figure', { className: 'rmeme' }, el('img', { src: `/m/${e.memeId}`, alt: '' }), el('figcaption', { textContent: `${e.best ? 'Meme de la partie : ' : ''}${e.name} · ${e.points} pts` }))
+    )
+  );
+  const isHost = r.hostId === myId;
+  $('#gr-actions').classList.toggle('hidden', !end);
+  $('#room-again').classList.toggle('hidden', !isHost);
+  $('#room-back').classList.toggle('hidden', !isHost);
+  $('#gr-next').textContent = end ? (isHost ? '' : "L'hôte peut relancer une partie.") : r.round >= r.settings.rounds ? 'Podium dans quelques secondes…' : 'Manche suivante dans quelques secondes…';
+}
+
+// ---------- chrono ----------
+setInterval(() => {
+  if (!endAt) {
+    $('#gc-timer').textContent = '';
+    $('#gv-timer').textContent = '';
+    return;
+  }
+  const s = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+  const txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('#gc-timer').textContent = txt;
+  $('#gv-timer').textContent = txt;
+  $('#gc-timer').classList.toggle('urgent', s <= 10);
+}, 250);
 
 boot();
