@@ -147,6 +147,7 @@ app.get('/api/me', auth, (req, res) => res.json(req.user));
 
 // ---------- templates ----------
 let imgflipCache = { at: 0, data: [] };
+let memegenCache = { at: 0, data: [] };
 app.get(
   '/api/templates',
   auth,
@@ -171,16 +172,35 @@ app.get(
         console.warn('imgflip indisponible:', e.message);
       }
     }
+    if (Date.now() - memegenCache.at > 24 * 3600 * 1000) {
+      try {
+        const r = await fetch('https://api.memegen.link/templates/', { signal: AbortSignal.timeout(8000) });
+        const j = await r.json();
+        if (Array.isArray(j)) {
+          memegenCache = {
+            at: Date.now(),
+            data: j
+              .filter((m) => typeof m.blank === 'string' && m.blank.startsWith('https://api.memegen.link/'))
+              .map((m) => ({ source: 'memegen', name: m.name, url: `/api/proxy?u=${encodeURIComponent(m.blank)}` })),
+          };
+        }
+      } catch (e) {
+        console.warn('memegen indisponible:', e.message);
+      }
+    }
     const { rows } = await pool.query(
       `SELECT t.id, t.name, t.width, t.height, u.username AS author
        FROM templates t LEFT JOIN users u ON u.id = t.user_id ORDER BY t.id DESC`
     );
     const custom = rows.map((t) => ({ source: 'custom', ...t, url: `/t/${t.id}` }));
-    res.json([...custom, ...imgflipCache.data]);
+    const seen = new Set(imgflipCache.data.map((m) => m.name.toLowerCase()));
+    const extra = memegenCache.data.filter((m) => !seen.has(m.name.toLowerCase()));
+    res.json([...custom, ...imgflipCache.data, ...extra]);
   })
 );
 
-// proxy imgflip pour pouvoir dessiner sur le canvas sans le "tainter"
+// proxy imgflip/memegen pour pouvoir dessiner sur le canvas sans le "tainter"
+const PROXY_HOSTS = new Set(['i.imgflip.com', 'api.memegen.link']);
 const proxyCache = new Map();
 app.get(
   '/api/proxy',
@@ -192,14 +212,14 @@ app.get(
     } catch {
       return res.status(400).end();
     }
-    if (u.protocol !== 'https:' || u.hostname !== 'i.imgflip.com') return res.status(400).end();
+    if (u.protocol !== 'https:' || !PROXY_HOSTS.has(u.hostname)) return res.status(400).end();
     let hit = proxyCache.get(u.href);
     if (!hit) {
       const r = await fetch(u.href, { signal: AbortSignal.timeout(10000) });
       const type = r.headers.get('content-type') || '';
       if (!r.ok || !type.startsWith('image/')) return res.status(502).end();
       hit = { type, buf: Buffer.from(await r.arrayBuffer()) };
-      if (proxyCache.size > 200) proxyCache.clear();
+      if (proxyCache.size > 400) proxyCache.clear();
       proxyCache.set(u.href, hit);
     }
     res.set({ 'Content-Type': hit.type, 'Cache-Control': 'private, max-age=604800' }).send(hit.buf);
