@@ -1,0 +1,14 @@
+# Sur le CT app (serveurlust) : /opt/memes/docker-compose.yml
+# Variables dans /opt/memes/.env (DATABASE_URL, INVITE_CODE, IMAGE)
+services:
+  memes:
+    image: ${IMAGE:-ghcr.io/OWNER/memes:latest}
+    container_name: memes
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "3000:3000"
+    mem_limit: 384m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
