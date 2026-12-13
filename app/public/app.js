@@ -544,7 +544,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!drag) {
     const h = hitHandle(p);
     const over = !h && boxes.some((b) => b._rect && p.x >= b._rect.x0 && p.x <= b._rect.x1 && p.y >= b._rect.y0 && p.y <= b._rect.y1);
-    canvas.style.cursor = h ? h.cur : over ? 'move' : '';
+    canvas.style.cursor = h ? h.cur : over ? 'var(--cur-hover)' : '';
     return;
   }
   if (drag.mode === 'resize') {
@@ -784,6 +784,7 @@ function showStep(id) {
 
 function renderRoom(r) {
   room = r;
+  if (!r || (r.phase !== 'create' && r.phase !== 'collect')) Mascot.setPressure(false);
   if (!r) {
     sessionStorage.removeItem('room');
     return showStep('play-home');
@@ -884,6 +885,10 @@ function updateCreateBar() {
   $('#gc-submit').disabled = submitted || !image;
   const done = room.players.filter((p) => p.playing && p.submitted).length;
   const total = room.players.filter((p) => p.playing && p.connected).length;
+  const meP = room.players.find((p) => p.id === myId);
+  const others = room.players.filter((p) => p.id !== myId && p.playing && p.connected);
+  const last = (room.phase === 'create' || room.phase === 'collect') && meP && meP.playing && !submitted && others.length > 0 && others.every((p) => p.submitted);
+  Mascot.setPressure(!!last);
   $('#gc-wait').classList.toggle('hidden', !submitted);
   $('#gc-wait').textContent = `Meme envoyé. En attente des autres (${done}/${total})…`;
   $('#gc-slot').classList.remove('hidden');

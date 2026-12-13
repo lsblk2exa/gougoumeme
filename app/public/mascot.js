@@ -30,6 +30,7 @@
     panic: ['KHSKKSSSSSSKKSHK', 'KHSKWSSSSSSKWSHK', 'KHSKKSSSSSSKKSHK'],
     right: ['KHSSEESSSSSSEEHK', 'KHSSEWSSSSSSEWHK', 'KHSSEESSSSSSEEHK'],
     left: ['KHEESSSSSSEESSHK', 'KHEWSSSSSSEWSSHK', 'KHEESSSSSSEESSHK'],
+    angry: ['KHSKKSSSSSSKKSHK', 'KHSSEESSSSEESSHK', 'KHSSEESSSSEESSHK'],
     dizzy: ['KHSKSKSSSSKSKSHK', 'KHSSKSSSSSSKSSHK', 'KHSKSKSSSSKSKSHK'],
   };
   // accessoires : [dx, dy, lignes] relatifs à la tête
@@ -58,8 +59,15 @@
   ];
   const BASE = { K: '#2a1e4a', S: '#ffe4d6', b: '#ff9ec2', M: '#c2466b', W: '#ffffff', Y: '#fff35c', D: '#6a5cf0', d: '#4a3cc8', C: '#ffffff', F: '#9b5a2a', G: '#dff8ff', s: '#ffd36b' };
 
-  const preset = PRESETS[Math.floor(Math.random() * PRESETS.length)];
-  const pal = { ...BASE, ...preset };
+  const mainIdx = Math.floor(Math.random() * PRESETS.length);
+  let preset = PRESETS[mainIdx];
+  let pal = { ...BASE, ...preset };
+  function withPreset(p, fn) {
+    const sp = preset, sl = pal;
+    preset = p;
+    pal = { ...BASE, ...p };
+    try { return fn(); } finally { preset = sp; pal = sl; }
+  }
 
   function plot(ctx, x, y, rows, s) {
     rows.forEach((row, j) => {
@@ -98,6 +106,17 @@
   const root = document.documentElement;
   root.style.setProperty('--cur', `url("${cursorURL('open')}") 0 0, auto`);
   root.style.setProperty('--cur-hover', `url("${cursorURL('happy')}") 0 0, pointer`);
+  // curseur texte : barre en I + la fille qui écrit
+  const IBEAM = ['KKKKKKK', 'KWWKWWK', 'KKKWKKK', '..KWK..', '..KWK..', '..KWK..', '..KWK..', '..KWK..', '..KWK..', 'KKKWKKK', 'KWWKWWK', 'KKKKKKK'];
+  (() => {
+    const c = document.createElement('canvas');
+    const s = 2;
+    c.width = c.height = 24 * s;
+    const ctx = c.getContext('2d');
+    drawGirl(ctx, 6, 8, s, 'right');
+    plot(ctx, 0, 0, IBEAM, s);
+    root.style.setProperty('--cur-text', `url("${c.toDataURL('image/png')}") 7 12, text`);
+  })();
 
   // ---------- fille + sablier (chrono) ----------
   const BODY = [
@@ -305,5 +324,72 @@
     return { tick, st };
   }
 
-  window.Mascot = { preset: preset.name, drawTimer, createStage };
+
+  // ---------- la "presseuse" : surgit des bords quand tu es le dernier ----------
+  const MSGS = ['Grouille !', 'On t\'attend...', 'Tic tac tic tac', 'Valide ton meme !', 'T\'es lent là', 'Allez allez allez', 'Ça vient ?', 'Plus que toi !!', 'Dépêche !!!', 'Le chrono tourne...'];
+  function peekSprite() {
+    const others = PRESETS.filter((_, i) => i !== mainIdx);
+    const p = others[Math.floor(Math.random() * others.length)];
+    return withPreset(p, () => {
+      const c = document.createElement('canvas');
+      c.width = 26; c.height = 30;
+      const ctx = c.getContext('2d');
+      plot(ctx, 5, 20, BODY.slice(0, 9), 1);
+      drawGirl(ctx, 5, 6, 1, 'angry');
+      // bras levés, poings serrés
+      plot(ctx, 1, 14, ['KK', 'KSK', 'KSK', '.KS', '..K'], 1);
+      plot(ctx, 22, 14, ['.KK', 'KSK', 'KSK', 'SK.', 'K..'], 1);
+      // veine de colère
+      plot(ctx, 17, 6, ['D.D', '.D.', 'D.D'], 1);
+      return c.toDataURL('image/png');
+    });
+  }
+  let peekTimer = null;
+  let peekEls = null;
+  function popOnce() {
+    const [wrap, inner, img, bubble] = peekEls;
+    img.src = peekSprite();
+    const W = innerWidth, H = innerHeight;
+    const edge = ['bottom', 'left', 'right', 'top', 'bottom'][Math.floor(Math.random() * 5)];
+    const t = 0.2 + Math.random() * 0.6;
+    let x, y, rot, bx, by;
+    if (edge === 'bottom') { x = W * t; y = H; rot = 0; bx = x; by = H - 190; }
+    if (edge === 'top') { x = W * t; y = 0; rot = 180; bx = x; by = 175; }
+    if (edge === 'left') { x = 0; y = H * t; rot = 90; bx = 220; by = y; }
+    if (edge === 'right') { x = W; y = H * t; rot = -90; bx = W - 220; by = y; }
+    wrap.style.left = `${x}px`;
+    wrap.style.top = `${y}px`;
+    wrap.style.transform = `translate(-50%, -100%) rotate(${rot}deg)`;
+    bubble.textContent = MSGS[Math.floor(Math.random() * MSGS.length)];
+    bubble.style.left = `${Math.max(90, Math.min(W - 90, bx))}px`;
+    bubble.style.top = `${Math.max(40, Math.min(H - 40, by))}px`;
+    inner.classList.remove('in');
+    bubble.classList.remove('in');
+    void inner.offsetWidth;
+    inner.classList.add('in');
+    bubble.classList.add('in');
+    setTimeout(() => { inner.classList.remove('in'); bubble.classList.remove('in'); }, 2100);
+  }
+  function setPressure(on) {
+    if (on && !peekEls) {
+      const wrap = document.createElement('div'); wrap.className = 'peek';
+      const inner = document.createElement('div'); inner.className = 'peek-inner';
+      const img = new Image(); img.alt = '';
+      const bubble = document.createElement('div'); bubble.className = 'peek-bubble';
+      inner.append(img); wrap.append(inner);
+      document.body.append(wrap, bubble);
+      peekEls = [wrap, inner, img, bubble];
+    }
+    if (on && !peekTimer) {
+      popOnce();
+      peekTimer = setInterval(popOnce, 2900);
+    } else if (!on && peekTimer) {
+      clearInterval(peekTimer);
+      peekTimer = null;
+      peekEls[1].classList.remove('in');
+      peekEls[3].classList.remove('in');
+    }
+  }
+
+  window.Mascot = { preset: preset.name, drawTimer, createStage, setPressure };
 })();
