@@ -176,7 +176,20 @@ let tplName = '';
 let uploadedData = null;
 let boxes = [];
 
-const newBox = (text, y) => ({ text, x: 0.5, y, size: 0.09, color: '#ffffff', stroke: '#000000', upper: true });
+const FONTS = [
+  { id: 'Anton', label: 'Impact (classique)' },
+  { id: 'Bangers', label: 'Bangers (BD)' },
+  { id: 'Comic Neue', label: 'Comic' },
+  { id: 'Permanent Marker', label: 'Marqueur' },
+  { id: 'Oswald', label: 'Oswald' },
+  { id: 'Lobster', label: 'Lobster' },
+  { id: 'Rubik Mono One', label: 'Rubik Mono' },
+  { id: 'Pixelify Sans', label: 'Pixel' },
+  { id: 'Press Start 2P', label: 'Arcade' },
+  { id: 'Creepster', label: 'Horreur' },
+  { id: 'Arial', label: 'Arial' },
+];
+const newBox = (text, y) => ({ text, x: 0.5, y, size: 0.09, color: '#ffffff', stroke: '#000000', upper: true, font: 'Anton' });
 
 function loadImage(src, name, uploaded, onReady) {
   const img = new Image();
@@ -238,7 +251,7 @@ function draw(guides = true) {
   ctx.lineJoin = 'round';
   for (const b of boxes) {
     const px = Math.max(10, Math.round(b.size * W));
-    ctx.font = `${px}px Anton, Impact, 'Arial Black', sans-serif`;
+    ctx.font = `${px}px "${b.font || 'Anton'}", Impact, 'Arial Black', sans-serif`;
     const text = b.upper ? b.text.toUpperCase() : b.text;
     const lines = text.trim() ? wrapLines(text, W * 0.94) : [];
     const lh = px * 1.12;
@@ -319,7 +332,7 @@ function closePop() {
   openPop = null;
 }
 document.addEventListener('pointerdown', (e) => {
-  if (openPop && !openPop.contains(e.target) && !e.target.closest('.cswatch')) closePop();
+  if (openPop && !openPop.contains(e.target) && !e.target.closest('.cswatch, .fontbtn')) closePop();
 });
 document.addEventListener('keydown', (e) => e.key === 'Escape' && closePop());
 function colorPicker(value, label, onChange) {
@@ -368,6 +381,42 @@ function colorPicker(value, label, onChange) {
   return btn;
 }
 
+function fontPicker(b) {
+  const label = () => FONTS.find((f) => f.id === b.font)?.label || b.font;
+  const btn = el('button', { type: 'button', className: 'fontbtn cswatch-like', title: 'Police' });
+  const refresh = () => {
+    btn.textContent = `Police : ${label()}`;
+    btn.style.fontFamily = `"${b.font}", sans-serif`;
+  };
+  refresh();
+  btn.addEventListener('click', () => {
+    if (openPop && openPop._owner === btn) return closePop();
+    closePop();
+    const pop = el('div', { className: 'cpop fpop' });
+    pop._owner = btn;
+    pop.dataset.title = 'police.exe';
+    for (const f of FONTS) {
+      const o = el('button', { type: 'button', className: 'fopt' + (f.id === b.font ? ' on' : ''), textContent: f.label });
+      o.style.fontFamily = `"${f.id}", sans-serif`;
+      o.addEventListener('click', () => {
+        b.font = f.id;
+        refresh();
+        closePop();
+        draw();
+        document.fonts.load(`40px "${f.id}"`).then(() => draw());
+      });
+      pop.append(o);
+    }
+    document.body.append(pop);
+    const r = btn.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + window.scrollX))}px`;
+    pop.style.top = `${r.bottom + window.scrollY + 6}px`;
+    openPop = pop;
+  });
+  return btn;
+}
+
 function renderBoxes() {
   const wrap = $('#boxes');
   wrap.replaceChildren();
@@ -405,6 +454,7 @@ function renderBoxes() {
       b.stroke = v;
       draw();
     });
+    const font = fontPicker(b);
     const upper = el('button', { textContent: b.upper ? 'AA' : 'Aa', title: 'Majuscules' });
     upper.addEventListener('click', () => {
       b.upper = !b.upper;
@@ -417,7 +467,7 @@ function renderBoxes() {
       renderBoxes();
       draw();
     });
-    wrap.append(el('div', { className: 'box' }, ta, el('div', { className: 'opts' }, size, color, stroke, upper, del)));
+    wrap.append(el('div', { className: 'box' }, ta, font, el('div', { className: 'opts' }, size, color, stroke, upper, del)));
   });
 }
 
