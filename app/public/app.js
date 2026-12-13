@@ -238,6 +238,25 @@ function wrapLines(text, maxWidth) {
 }
 
 let activeBox = null;
+const handleSize = () => Math.max(10, Math.round(canvas.width / 45));
+function handlePoints(b) {
+  const r = b._rect;
+  const my = (r.y0 + r.y1) / 2;
+  return [
+    [r.x0, r.y0, 'nwse-resize'], [r.x1, r.y0, 'nesw-resize'], [r.x0, r.y1, 'nesw-resize'], [r.x1, r.y1, 'nwse-resize'],
+    [r.x0, my, 'ew-resize'], [r.x1, my, 'ew-resize'],
+  ];
+}
+function hitHandle(p) {
+  const tol = handleSize() * 0.9;
+  for (let i = boxes.length - 1; i >= 0; i--) {
+    if (!boxes[i]._rect) continue;
+    for (const [hx, hy, cur] of handlePoints(boxes[i])) {
+      if (Math.abs(p.x - hx) <= tol && Math.abs(p.y - hy) <= tol) return { b: boxes[i], side: cur === 'ew-resize', cur };
+    }
+  }
+  return null;
+}
 let caretOn = true;
 
 function draw(guides = true) {
@@ -285,6 +304,18 @@ function draw(guides = true) {
     ctx.lineDashOffset = lw * 3.5;
     ctx.strokeStyle = active ? '#ff8fe0' : 'rgba(255,255,255,0.9)';
     ctx.strokeRect(b._rect.x0, b._rect.y0, hw * 2, hh * 2);
+    ctx.restore();
+    // poignées de redimensionnement (coins + côtés)
+    const hs = handleSize();
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.lineWidth = Math.max(2, hs / 5);
+    for (const [hx, hy] of handlePoints(b)) {
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = active ? '#ff8fe0' : '#6a5cf0';
+      ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+      ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+    }
     ctx.restore();
     if (!lines.length) {
       ctx.save();
@@ -441,7 +472,8 @@ function renderBoxes() {
         }
       }, 150);
     });
-    const size = el('input', { type: 'range', min: 3, max: 25, step: 0.5, value: b.size * 100, title: 'Taille' });
+    const size = el('input', { type: 'range', min: 2, max: 30, step: 0.5, value: b.size * 100, title: 'Taille' });
+    b._size = size;
     size.addEventListener('input', () => {
       b.size = size.value / 100;
       draw();
@@ -487,6 +519,16 @@ function canvasPoint(e) {
 }
 canvas.addEventListener('pointerdown', (e) => {
   const p = canvasPoint(e);
+  const h = hitHandle(p);
+  if (h) {
+    const cx = h.b.x * canvas.width;
+    const cy = h.b.y * canvas.height;
+    const d = h.side ? Math.abs(p.x - cx) : Math.hypot(p.x - cx, p.y - cy);
+    drag = { mode: 'resize', b: h.b, side: h.side, startSize: h.b.size, startD: Math.max(4, d), moved: true };
+    activeBox = h.b;
+    canvas.setPointerCapture(e.pointerId);
+    return;
+  }
   for (let i = boxes.length - 1; i >= 0; i--) {
     const r = boxes[i]._rect;
     if (r && p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) {
@@ -498,8 +540,22 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!drag) return;
   const p = canvasPoint(e);
+  if (!drag) {
+    const h = hitHandle(p);
+    const over = !h && boxes.some((b) => b._rect && p.x >= b._rect.x0 && p.x <= b._rect.x1 && p.y >= b._rect.y0 && p.y <= b._rect.y1);
+    canvas.style.cursor = h ? h.cur : over ? 'move' : '';
+    return;
+  }
+  if (drag.mode === 'resize') {
+    const cx = drag.b.x * canvas.width;
+    const cy = drag.b.y * canvas.height;
+    const d = drag.side ? Math.abs(p.x - cx) : Math.hypot(p.x - cx, p.y - cy);
+    drag.b.size = Math.min(0.3, Math.max(0.02, (drag.startSize * d) / drag.startD));
+    if (drag.b._size) drag.b._size.value = drag.b.size * 100;
+    draw();
+    return;
+  }
   if (Math.abs(p.x - drag.sx) + Math.abs(p.y - drag.sy) > 6) drag.moved = true;
   drag.b.x = Math.min(1, Math.max(0, (p.x - drag.dx) / canvas.width));
   drag.b.y = Math.min(1, Math.max(0, (p.y - drag.dy) / canvas.height));
@@ -732,6 +788,7 @@ function renderRoom(r) {
   sessionStorage.setItem('room', r.code);
   if (new URLSearchParams(location.search).get('room') !== r.code) history.replaceState(null, '', `?room=${r.code}`);
   $('#play-error').textContent = '';
+  if (r.remaining != null) trackPhase(r);
   if (r.remaining != null) endAt = Date.now() + r.remaining;
   else endAt = 0;
   // si on était ailleurs (studio, galerie), on revient sur le jeu quand une partie démarre
@@ -924,7 +981,23 @@ function renderResults(r) {
   $('#gr-next').textContent = end ? (isHost ? '' : "L'hôte peut relancer une partie.") : r.round >= r.settings.rounds ? 'Podium dans quelques secondes…' : 'Manche suivante dans quelques secondes…';
 }
 
-// ---------- chrono ----------
+// ---------- chrono + fille au sablier ----------
+let phaseKey = '';
+let phaseTotal = 1;
+function trackPhase(r) {
+  const key = `${r.code}:${r.phase}:${r.round}:${r.vote ? r.vote.index : ''}`;
+  if (key !== phaseKey) {
+    phaseKey = key;
+    phaseTotal = Math.max(1, r.remaining || 1);
+  }
+}
+function animGirls() {
+  const frac = endAt ? Math.max(0, endAt - Date.now()) / phaseTotal : 0;
+  const urgent = endAt && endAt - Date.now() < 10000 && endAt > Date.now();
+  for (const c of document.querySelectorAll('.timer-girl')) if (c.offsetParent) Mascot.drawTimer(c, frac, performance.now(), urgent);
+  requestAnimationFrame(animGirls);
+}
+requestAnimationFrame(animGirls);
 setInterval(() => {
   if (!endAt) {
     $('#gc-timer').textContent = '';

@@ -33,6 +33,11 @@
 }
 
 * { box-sizing: border-box; border-radius: 0 !important; }
+/* curseurs anime girl (générés au hasard par mascot.js) */
+html, body { cursor: var(--cur, auto); }
+button, .button, a, label, select, .tpl, .tcard, .card img, .cchip, .fopt, .cswatch, input[type=color], input[type=range], input[type=checkbox] { cursor: var(--cur-hover, pointer) !important; }
+button:disabled { cursor: var(--cur, not-allowed) !important; }
+#canvas { cursor: var(--cur, grab); }
 html, body { margin: 0; min-height: 100%; }
 body {
   color: var(--ink);
@@ -170,7 +175,7 @@ input[type=checkbox] { width: auto; accent-color: var(--pink); }
 .editor { display: flex; flex-direction: column; align-items: center; }
 .canvas-wrap { width: 100%; min-height: 400px; display: grid; place-items: center; }
 #canvas-empty { font-family: 'Silkscreen', monospace; font-size: 14px; text-align: center; }
-#canvas { max-width: 100%; max-height: calc(100vh - 190px); touch-action: none; cursor: grab; border: 2px solid var(--edge); image-rendering: auto; }
+#canvas { max-width: 100%; max-height: calc(100vh - 190px); touch-action: none; border: 2px solid var(--edge); image-rendering: auto; }
 #canvas.dragging { cursor: grabbing; }
 
 .controls { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 84px; }
@@ -320,3 +325,7 @@ body.game-mode #save-msg { display: none !important; }
 .fopt { text-align: left; font-weight: 400; font-size: 18px; padding: 6px 10px; box-shadow: none; border: 2px solid transparent; background: var(--win-2); }
 .fopt:hover:not(:disabled) { border-color: var(--pink); background: #fff; }
 .fopt.on { border-color: var(--neon); background: #fff; }
+
+/* ---------- fille au sablier ---------- */
+.timer-girl { width: 66px; height: 108px; image-rendering: pixelated; margin: -4px 0; filter: drop-shadow(2px 2px 0 rgba(124, 255, 79, 0.35)); }
+.game-bar { overflow: visible; }
