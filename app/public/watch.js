@@ -5,10 +5,12 @@
 // 1. On recale notre horloge sur celle du serveur (ping/pong façon NTP : on garde l'échantillon
 //    au plus petit aller-retour, le plus fiable).
 // 2. On en déduit la position attendue à chaque instant.
-// 3. Toutes les 250 ms on compare avec le lecteur :
-//    - moins de 0,07 s d'écart : rien ;
-//    - jusqu'à 1 s : on accélère / ralentit de quelques % jusqu'à recoller (invisible à l'écran) ;
-//    - au-delà : saut direct, avec une petite avance apprise (le temps que le lecteur met à repartir).
+// 3. Toutes les 250 ms on compare avec le lecteur (écart lissé sur 2 s), en restant souple pour ne
+//    jamais faire hoqueter la vidéo :
+//    - petit écart (< 0,4 s sur YouTube) : on ne touche à rien ;
+//    - écart moyen : vitesse ×1,05 (ou ×0,95) d'un coup jusqu'à recoller, puis retour à ×1 ;
+//    - gros écart (> 2,5 s) : un saut, puis de plus en plus rarement si le lecteur n'arrive pas à suivre ;
+//    - jamais de correction pendant un chargement ou une pub (le lecteur n'avance pas).
 // SponsorBlock : le serveur saute les sponsors pour tout le salon d'un coup (voir app/watch.js).
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -40,10 +42,17 @@
   }
 
   // seuils de synchro (secondes)
-  const HARD = 1.0;
-  const SOFT = 0.07;
-  const SOFT_OFF = 0.02;
-  const MAX_NUDGE = 0.1;
+  // seuils de synchro (secondes) : start = on commence à rattraper, stop = c'est bon, seek = on saute
+  const TUNE = {
+    yt: { start: 0.4, stop: 0.12, seek: 2.5 },
+    file: { start: 0.25, stop: 0.08, seek: 1.5 },
+  };
+  const COOLDOWN_MIN = 5000;
+  const COOLDOWN_MAX = 60000;
+  const median = (a) => {
+    const b = [...a].sort((x, y) => x - y);
+    return b[b.length >> 1];
+  };
   const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   // catégories SponsorBlock (couleurs officielles de l'extension)
   const SB = {
@@ -75,11 +84,13 @@
     player: null,
     playerKey: null,
     curRate: 1,
-    nudging: false,
-    lastSeekAt: 0,
-    seekTimes: [],
+    lastSeekAt: -1e9,
+    placed: false,
+    failSeeks: 0,
+    slow: false,
+    lastStallAt: -1e9,
     seekCheck: 0,
-    seekLead: { yt: clamp(Number(savedLead.yt) || 0.25, 0, 2.5), file: clamp(Number(savedLead.file) || 0.05, 0, 2.5) },
+    seekLead: { yt: clamp(Number(savedLead.yt) || 0.25, 0, 1), file: clamp(Number(savedLead.file) || 0.05, 0, 1) },
     pausedAligned: null,
     playAskedAt: 0,
     drift: null,
@@ -87,6 +98,14 @@
     statusSentAt: 0,
     blocked: false,
     forceSeek: false,
+    samples: [],
+    nudge: 0,
+    nudgeAt: 0,
+    cooldown: COOLDOWN_MIN,
+    lastSyncSeek: -1e9,
+    okSince: 0,
+    graceUntil: 0,
+    prog: null,
     segKey: '',
     skipUuid: null,
     skipSeq: null,
@@ -367,9 +386,16 @@
     S.player = null;
     S.playerKey = key;
     S.curRate = 1;
-    S.nudging = false;
+    S.nudge = 0;
+    S.cooldown = COOLDOWN_MIN;
+    S.lastSyncSeek = -1e9;
+    S.placed = false;
+    S.failSeeks = 0;
+    S.slow = false;
+    S.lastStallAt = -1e9;
+    resetSync();
     S.seekCheck = 0;
-    S.lastSeekAt = 0;
+    S.lastSeekAt = -1e9;
     S.playAskedAt = 0;
     S.pausedAligned = null;
     S.drift = null;
@@ -405,14 +431,22 @@
     S.player.rate(q);
     log('rate', q);
   }
-  // saut de resynchro, avec un frein si le lecteur n'arrive pas à suivre (pub, réseau lent)
+  // saut de resynchro
   function syncSeek(target, now) {
-    S.seekTimes = S.seekTimes.filter((x) => now - x < 10000);
-    if (S.seekTimes.length >= 3 && now - S.seekTimes[S.seekTimes.length - 1] < 4000) return;
-    S.seekTimes.push(now);
     log('sync-seek', +target.toFixed(2), +(S.player.time() - target).toFixed(2));
+    setRate(S.room.rate);
+    S.nudge = 0;
     S.player.seek(target);
     S.lastSeekAt = now;
+    S.seekCheck = now;
+    S.samples = [];
+    S.graceUntil = now + 2500;
+  }
+  // on repart sur une base propre (nouvelle vidéo, lecture, saut d'un pote…)
+  function resetSync(now = performance.now()) {
+    S.samples = [];
+    S.graceUntil = now + 2000;
+    S.prog = null;
   }
   // Lecture automatique : sans clic préalable sur la page, les navigateurs bloquent le son.
   // On démarre alors en muet (toujours autorisé) pour rester synchro, et le premier clic rend le son.
@@ -479,7 +513,8 @@
       S.wantSince = 0;
       if (st === 1 || st === 3) p.pause();
       setRate(r.rate);
-      S.nudging = false;
+      S.nudge = 0;
+      resetSync(now);
       const key = `${r.seq}:${r.pos}`;
       if (p.started && st !== 3 && Math.abs(cur - exp) > 0.25 && S.pausedAligned !== key) {
         S.pausedAligned = key;
@@ -512,8 +547,16 @@
         } else showUnlock();
       }
       if (now - S.playAskedAt >= 1500) {
-        if (!p.started || Math.abs(cur - exp) > 0.4) p.seek(exp + (p.started ? S.seekLead[p.kind] : 0));
-        S.lastSeekAt = now;
+        // on ne se replace que si c'est vraiment loin (sinon on relance simplement la lecture)
+        // (et toujours la première fois, en arrivant en cours de vidéo)
+        const off = Math.abs(cur - exp);
+        const far = off > TUNE[p.kind].seek;
+        if (!p.started || (!S.placed && off > 0.4) || (far && now - S.lastSeekAt > 4000)) {
+          p.seek(exp + (p.started ? S.seekLead[p.kind] : 0));
+          S.lastSeekAt = now;
+        }
+        if (p.started) S.placed = true;
+        resetSync(now);
       }
       tryPlay(now);
       S.drift = null;
@@ -521,56 +564,99 @@
     }
     hideUnlock();
     S.wantSince = 0;
-    const drift = cur - exp;
-    S.drift = drift;
-    if (st === 3) {
-      // chargement qui s'éternise alors qu'on est très en retard : on saute directement au bon endroit
-      if (!S.bufSince) S.bufSince = now;
-      if (drift < -2 * HARD && now - S.bufSince > 2500 && now - S.lastSeekAt > 3000) {
-        syncSeek(exp + S.seekLead[p.kind], now);
-        S.bufSince = now;
+    const T = TUNE[p.kind];
+    // le lecteur avance-t-il vraiment ? (pendant une pub YouTube ou un chargement, non : on attend)
+    if (!S.prog || Math.abs(cur - S.prog.t) > 0.05) S.prog = { t: cur, at: now };
+    if (st === 3 || now - S.prog.at > 1200) {
+      S.samples = [];
+      S.drift = cur - exp;
+      S.lastStallAt = now;
+      if (S.nudge > 0) {
+        // on accélérait : inutile si la connexion ne suit déjà pas
+        S.nudge = 0;
+        setRate(r.rate);
       }
       return setStatus('buffer');
     }
-    S.bufSince = 0;
+    const raw = cur - exp;
 
+    // saut demandé (pote ou SponsorBlock) : on y va tout de suite
+    if (S.forceSeek) {
+      S.forceSeek = false;
+      if (Math.abs(raw) > 0.3) {
+        syncSeek(exp + S.seekLead[p.kind], now);
+        return setStatus('play');
+      }
+    }
     // après un saut : on mesure le retard restant pour ajuster l'avance des prochains sauts
-    if (S.seekCheck && now - S.seekCheck > 700) {
-      if (Math.abs(drift) < 3) {
-        S.seekLead[p.kind] = clamp(S.seekLead[p.kind] - drift * 0.7, 0, 2.5);
+    if (S.seekCheck && now - S.seekCheck > 1500) {
+      const stalled = S.lastStallAt > S.seekCheck; // le lecteur a dû recharger après le saut
+      // le saut n'a servi à rien (connexion trop lente pour suivre) : au bout de 2 fois on arrête de sauter
+      if (Math.abs(raw) > T.seek || (stalled && raw < -1)) {
+        if (++S.failSeeks >= 2 && !S.slow) {
+          S.slow = true;
+          log('slow-mode', +raw.toFixed(1));
+        }
+      } else S.failSeeks = 0;
+      // apprentissage de l'avance à prendre en sautant (seulement sur un saut propre, sans rechargement)
+      if (!stalled && Math.abs(raw) < 1.5) {
+        S.seekLead[p.kind] = clamp(S.seekLead[p.kind] - raw * 0.5, 0, 1);
         try {
           localStorage.setItem('w-lead', JSON.stringify(S.seekLead));
         } catch {}
       }
       S.seekCheck = 0;
     }
-    if (now - S.lastSeekAt < 1200) return setStatus('play');
-
-    const ad = Math.abs(drift);
-    if (S.forceSeek && ad > 0.3) {
-      // saut demandé (pote ou SponsorBlock) : on y va tout de suite, sans rattrapage progressif
-      S.forceSeek = false;
-      setRate(r.rate);
-      S.nudging = false;
-      syncSeek(exp + S.seekLead[p.kind], now);
-      S.seekCheck = now;
+    if (now < S.graceUntil) {
+      S.drift = raw;
       return setStatus('play');
     }
-    S.forceSeek = false;
-    if (ad > HARD) {
-      setRate(r.rate);
-      S.nudging = false;
+
+    // écart lissé sur ~2 s : on ne réagit pas aux à-coups de mesure
+    S.samples.push(raw);
+    if (S.samples.length > 8) S.samples.shift();
+    if (S.samples.length < 4) return setStatus('play');
+    const d = median(S.samples);
+    const ad = Math.abs(d);
+    S.drift = d;
+
+    // de retour dans les clous depuis un moment : on réautorise des sauts rapprochés
+    if (ad < T.stop) {
+      if (!S.okSince) S.okSince = now;
+      if (now - S.okSince > 15000) {
+        S.cooldown = COOLDOWN_MIN;
+        S.failSeeks = 0;
+        S.slow = false;
+      }
+    } else S.okSince = 0;
+
+    // connexion lente : on retente un saut de temps en temps seulement si ça ne charge plus depuis 20 s
+    const seekOk = S.slow ? now - S.lastStallAt > 20000 && now - S.lastSyncSeek > 60000 : now - S.lastSyncSeek >= S.cooldown;
+    if (ad > T.seek && seekOk) {
+      // gros écart : un saut, et le suivant sera autorisé de plus en plus tard si ça ne suffit pas
+      S.lastSyncSeek = now;
+      S.cooldown = Math.min(COOLDOWN_MAX, S.cooldown * 2);
       syncSeek(exp + S.seekLead[p.kind], now);
-      S.seekCheck = now;
-    } else if (ad > SOFT || (S.nudging && ad > SOFT_OFF)) {
-      // rattrapage doux : quelques % plus vite ou plus lent
-      const k = Math.min(MAX_NUDGE, 0.015 + ad * 0.15);
-      setRate(r.rate * (drift > 0 ? 1 - k : 1 + k));
-      S.nudging = true;
-    } else if (S.nudging) {
-      setRate(r.rate);
-      S.nudging = false;
-    } else setRate(r.rate);
+      return setStatus('play');
+    }
+
+    // rattrapage par la vitesse : un seul changement par épisode (pas de micro-réglages)
+    // (on n'accélère pas si le lecteur vient de charger ou est très en retard : ça le ferait recharger)
+    const canSpeed = now - S.lastStallAt > 8000 && ad <= T.seek && !S.slow;
+    let want = S.nudge;
+    if (!S.nudge) {
+      if (ad > T.start) want = -Math.sign(d) * (ad > 1 ? 0.1 : 0.05);
+    } else if (ad < T.stop || Math.sign(d) === Math.sign(S.nudge)) {
+      want = 0; // recollé (ou on a dépassé) : vitesse normale
+    } else if (ad > 1 && Math.abs(S.nudge) < 0.1 && now - S.nudgeAt > 4000) {
+      want = Math.sign(S.nudge) * 0.1; // ça ne suffit pas : un cran de plus
+    }
+    if (want > 0 && !canSpeed) want = 0;
+    if (want !== S.nudge) {
+      S.nudge = want;
+      S.nudgeAt = now;
+      setRate(r.rate * (1 + want));
+    }
     return setStatus('play');
   }
   setInterval(() => {
@@ -786,14 +872,18 @@
       if (S.offset == null) txt = 'connexion…';
       else if (S.status === 'play') {
         const d = S.drift ?? 0;
-        if (Math.abs(d) <= 0.1) {
-          txt = `synchro ±${Math.abs(d).toFixed(2)} s`;
-          cls = 'ok';
-        } else if (Math.abs(d) <= HARD) {
-          txt = `rattrapage ${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s`;
+        const sign = d > 0 ? '+' : '−';
+        if (S.slow && Math.abs(d) > TUNE[S.player?.kind || 'yt'].start) {
+          txt = `connexion lente ${sign}${Math.abs(d).toFixed(1)} s`;
           cls = 'mid';
+        } else if (S.nudge) {
+          txt = `rattrapage ${sign}${Math.abs(d).toFixed(1)} s`;
+          cls = 'mid';
+        } else if (Math.abs(d) <= TUNE[S.player?.kind || 'yt'].start) {
+          txt = `synchro ±${Math.abs(d).toFixed(1)} s`;
+          cls = 'ok';
         } else {
-          txt = 'resynchro…';
+          txt = `décalé ${sign}${Math.abs(d).toFixed(1)} s`;
           cls = 'mid';
         }
       } else
@@ -859,7 +949,7 @@
         let cls;
         if (m.st === 'play') {
           const d = m.drift;
-          if (d == null || Math.abs(d) <= 0.3) {
+          if (d == null || Math.abs(d) <= 0.5) {
             label = 'synchro';
             cls = 'ok';
           } else {
@@ -940,10 +1030,11 @@
     const mine = meta.uid != null && meta.uid === meId();
     if (meta.act && !mine) {
       // action d'un pote (ou de SponsorBlock) : on réagit tout de suite
-      S.lastSeekAt = 0;
+      S.lastSeekAt = -1e9;
       S.playAskedAt = 0;
       S.seekCheck = 0;
       if (['seek', 'skip', 'unskip'].includes(meta.act)) S.forceSeek = true;
+      if (['play', 'pause', 'seek', 'skip', 'unskip', 'rate', 'load', 'next', 'auto'].includes(meta.act)) resetSync();
       if (meta.act === 'skip') showSkip(meta);
       else if (meta.by) toastAct(meta);
     }
@@ -1098,6 +1189,18 @@
     }
   });
 
+  // clic sur l'indicateur de synchro : on se recale tout de suite à la main
+  $('#w-sync').addEventListener('click', () => {
+    const p = S.player;
+    const r = S.room;
+    if (!p?.ready || !r?.cur) return;
+    S.cooldown = COOLDOWN_MIN;
+    S.failSeeks = 0;
+    S.slow = false;
+    if (r.playing && serverNow() >= r.at) syncSeek(expectedPos() + (p.started ? S.seekLead[p.kind] : 0), performance.now());
+    else p.seek(expectedPos());
+    toast('Resynchronisé');
+  });
   $('#w-pp').addEventListener('click', togglePlay);
   $('#w-nextb').addEventListener('click', () => send({ t: 'w:next' }));
   $('#w-next').addEventListener('click', () => send({ t: 'w:next' }));
