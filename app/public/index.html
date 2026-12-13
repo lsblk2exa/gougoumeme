@@ -27,16 +27,19 @@
   <section id="app-view" class="view hidden">
     <header class="topbar">
       <span class="logo">gougoumeme</span>
-      <nav>
-        <button class="nav active" data-nav="play">Jouer</button>
-        <button class="nav" data-nav="create">Studio libre</button>
-        <button class="nav" data-nav="templates">Templates</button>
-        <button class="nav" data-nav="gallery">Galerie</button>
-        <button class="nav" data-nav="mine">Mes memes</button>
-        <button class="nav hidden" data-nav="admin" id="nav-admin">Admin</button>
+      <nav class="tabs">
+        <button class="nav active" data-tab="jeu">Jeu</button>
+        <button class="nav" data-tab="memes">Memes</button>
+        <button class="nav" data-tab="watch">Watch2gether</button>
+        <button class="nav hidden" data-tab="admin" id="nav-admin">Admin</button>
       </nav>
       <span class="user"><span id="me"></span> <button id="logout" class="ghost">Changer de pseudo</button></span>
     </header>
+    <nav id="subnav" class="subnav hidden">
+      <button class="sub" data-view="gallery">Galerie</button>
+      <button class="sub" data-view="templates">Templates</button>
+      <button class="sub" data-view="create">Studio libre</button>
+    </nav>
 
     <!-- Créer -->
     <main id="create-panel" class="panel hidden">
@@ -162,6 +165,92 @@
       </section>
     </main>
 
+    <!-- Watch2gether -->
+    <main id="watch-panel" class="panel hidden">
+      <section id="watch-home">
+        <div class="play-hero" data-title="watch2gether.exe">
+          <h2 class="chrome-text">Watch2gether</h2>
+          <p class="muted">Regardez des vidéos YouTube (ou un lien direct .mp4) en même temps, synchronisées entre vous, avec une file d'attente et un chat.</p>
+          <button id="w-create" class="primary big">Créer un salon</button>
+          <div class="row join-row">
+            <input id="w-code" placeholder="CODE" maxlength="4" autocomplete="off">
+            <button id="w-join">Rejoindre</button>
+          </div>
+          <p id="w-error" class="error"></p>
+        </div>
+        <div class="win w-rooms-win" data-title="salons_ouverts.exe">
+          <ul id="w-rooms" class="w-rooms"></ul>
+          <p id="w-rooms-empty" class="muted small">Aucun salon ouvert pour l'instant.</p>
+        </div>
+      </section>
+
+      <section id="watch-room" class="w-layout hidden">
+        <div class="w-main">
+          <div class="win w-player-win" data-title="lecteur.exe">
+            <div id="w-box" class="w-box">
+              <div class="w-stage">
+                <div id="w-player" class="w-player"></div>
+                <div id="w-shield" class="w-shield" title="Clic : lecture / pause · double-clic : plein écran"></div>
+                <div id="w-empty" class="w-empty">Colle un lien ou cherche une vidéo juste en dessous.</div>
+                <div id="w-err" class="w-err hidden"></div>
+                <button id="w-unlock" class="primary big w-unlock hidden">Cliquer pour lancer la vidéo</button>
+                <button id="w-sound" class="w-sound hidden">Activer le son</button>
+                <div id="w-toast" class="w-toast"></div>
+              </div>
+              <div class="w-controls">
+                <button id="w-pp" class="w-ico i-play" title="Lecture (espace)" aria-label="Lecture"></button>
+                <button id="w-nextb" class="w-ico i-next" title="Vidéo suivante" aria-label="Vidéo suivante"></button>
+                <span id="w-time" class="w-time">0:00 / 0:00</span>
+                <input id="w-seek" class="w-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position">
+                <span id="w-sync" class="w-sync"></span>
+                <select id="w-rate" class="w-rate" aria-label="Vitesse" title="Vitesse (pour tout le monde)"></select>
+                <button id="w-mute" class="w-ico i-vol" title="Couper le son (m)" aria-label="Son"></button>
+                <input id="w-vol" class="w-vol" type="range" min="0" max="100" value="80" aria-label="Volume">
+                <button id="w-fs" class="w-ico i-fs" title="Plein écran (f)" aria-label="Plein écran"></button>
+              </div>
+            </div>
+          </div>
+          <div class="win w-add" data-title="ajouter_une_video.exe">
+            <form id="w-form" class="row w-form">
+              <input id="w-url" placeholder="Lien YouTube ou .mp4, ou recherche YouTube…" autocomplete="off" maxlength="2000">
+              <button type="submit" class="primary">Lire</button>
+              <button type="button" id="w-queue-btn">+ File</button>
+            </form>
+            <p class="muted small">Un lien lance la vidéo (Lire) ou l'ajoute à la file (+ File). Du texte lance une recherche YouTube.</p>
+            <div id="w-results" class="w-results hidden"></div>
+          </div>
+        </div>
+        <aside class="w-side">
+          <div class="win" data-title="salon.exe">
+            <div class="w-head">
+              <div>
+                <div class="muted small">Code du salon</div>
+                <div id="w-room-code" class="room-code chrome-text w-code"></div>
+              </div>
+              <div class="w-head-btns">
+                <button id="w-copy" class="ghost">Copier le lien</button>
+                <button id="w-leave" class="ghost">Quitter</button>
+              </div>
+            </div>
+            <ul id="w-members" class="players w-members"></ul>
+          </div>
+          <div class="win" data-title="file_attente.exe">
+            <div id="w-now" class="w-now"></div>
+            <ol id="w-queue" class="w-queue"></ol>
+            <p id="w-queue-empty" class="muted small">La file est vide.</p>
+            <button id="w-next" class="ghost">Passer à la suivante</button>
+          </div>
+          <div class="win w-chat" data-title="chat.exe">
+            <div id="w-chat-log" class="w-chat-log"></div>
+            <form id="w-chat-form" class="row">
+              <input id="w-chat-in" maxlength="400" placeholder="Message…" autocomplete="off">
+              <button class="primary">Envoyer</button>
+            </form>
+          </div>
+        </aside>
+      </section>
+    </main>
+
     <!-- Tous les templates -->
     <main id="templates-panel" class="panel hidden">
       <div class="row gallery-bar">
@@ -197,6 +286,7 @@
     <!-- Galerie -->
     <main id="gallery-panel" class="panel hidden">
       <div class="row gallery-bar">
+        <div class="seg"><button class="seg-btn active" data-gal="gallery">Tous</button><button class="seg-btn" data-gal="mine">Les miens</button></div>
         <input id="gal-search" placeholder="Chercher (titre, template, pseudo)…">
       </div>
       <div id="gallery" class="gallery"></div>
@@ -218,5 +308,6 @@
   <a class="credits-link" href="/credits.html" target="_blank" rel="noopener">crédits</a>
   <script src="/mascot.js?v=__V__"></script>
   <script src="/app.js?v=__V__"></script>
+  <script src="/watch.js?v=__V__"></script>
 </body>
 </html>

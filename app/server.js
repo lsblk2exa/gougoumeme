@@ -3,6 +3,10 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const { pool, migrate } = require('./db');
+const setupRealtime = require('./realtime');
+const createGame = require('./game');
+const createWatch = require('./watch');
+const { searchYouTube } = createWatch;
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_DAYS = 30;
@@ -44,8 +48,11 @@ app.use((req, res, next) => {
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    // YouTube autorisé uniquement pour le lecteur du Watch2gether (iframe + script de l'API IFrame)
     'Content-Security-Policy':
-      "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; script-src 'self'; " +
+      "default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com; style-src 'self'; font-src 'self'; " +
+      "script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; " +
+      "media-src 'self' https: blob:; " +
       `connect-src 'self' wss://${PUBLIC_HOST}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`,
   });
   // http -> https (la requête arrive en http depuis Cloudflare)
@@ -452,6 +459,23 @@ const authOrHome = wrap(async (req, res, next) => {
 app.get('/m/:id', authOrHome, serveImage('memes'));
 app.get('/t/:id', authOrHome, serveImage('templates'));
 
+// recherche YouTube pour le Watch2gether
+app.get(
+  '/api/watch/search',
+  auth,
+  rateLimit(60, 10 * 60 * 1000),
+  wrap(async (req, res) => {
+    const q = String(req.query.q || '').trim().slice(0, 100);
+    if (q.length < 2) return res.json([]);
+    try {
+      res.json(await searchYouTube(q));
+    } catch (e) {
+      console.error('recherche YouTube', e.message);
+      res.status(502).json({ error: 'Recherche YouTube indisponible : colle directement un lien.' });
+    }
+  })
+);
+
 app.get('/healthz', wrap(async (req, res) => {
   await pool.query('SELECT 1');
   res.json({ ok: true });
@@ -491,7 +515,9 @@ app.use((err, req, res, next) => {
 migrate()
   .then(() => {
     const server = app.listen(PORT, () => console.log(`memes écoute sur :${PORT}`));
-    require('./game')(server, { userFromCookie, getTemplates, saveMeme, PUBLIC_HOST, PROD });
+    const rt = setupRealtime(server, { userFromCookie, PUBLIC_HOST, PROD });
+    rt.use(createWatch({ sendTo: rt.sendTo, sendWs: rt.sendWs }));
+    rt.use(createGame({ sendTo: rt.sendTo, getTemplates, saveMeme }));
   })
   .catch((e) => {
     console.error('Migration impossible', e);

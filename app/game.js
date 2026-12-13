@@ -1,8 +1,6 @@
 // Salons de jeu façon "Make It Meme" : chacun reçoit un template au hasard,
 // a X secondes pour faire son meme (avec quelques rerolls), puis tout le monde
 // note les memes des autres. Etat en mémoire, temps réel via WebSocket.
-const { WebSocketServer } = require('ws');
-
 const VOTE_MS = 15000;
 const REVEAL_MS = 4000;
 const RESULTS_MS = 9000;
@@ -22,19 +20,10 @@ const shuffle = (a) => {
   return a;
 };
 
-module.exports = function setupGame(server, { userFromCookie, getTemplates, saveMeme, PUBLIC_HOST, PROD }) {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 10 * 1024 * 1024 });
+// Le transport (WebSocket) est géré par realtime.js : ce module ne fait que la logique de jeu.
+module.exports = function createGame({ sendTo, getTemplates, saveMeme }) {
   const rooms = new Map(); // code -> room
-  const sockets = new Map(); // userId -> Set<ws>
   const userRoom = new Map(); // userId -> code
-
-  // ---------- envoi ----------
-  const sendTo = (userId, msg) => {
-    const s = sockets.get(userId);
-    if (!s) return;
-    const data = JSON.stringify(msg);
-    for (const ws of s) if (ws.readyState === 1) ws.send(data);
-  };
 
   function publicState(room) {
     const now = Date.now();
@@ -351,80 +340,28 @@ module.exports = function setupGame(server, { userFromCookie, getTemplates, save
     }
   }
 
-  // ---------- WebSocket ----------
-  server.on('upgrade', async (req, socket, head) => {
-    if (!req.url.startsWith('/ws')) return socket.destroy();
-    // anti cross-site WebSocket hijacking
-    const origin = req.headers.origin || '';
-    const okOrigin = origin === `https://${PUBLIC_HOST}` || (!PROD && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin));
-    if (!okOrigin) {
-      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
-      return socket.destroy();
-    }
-    let user;
-    try {
-      user = await userFromCookie(req.headers.cookie);
-    } catch {
-      user = null;
-    }
-    if (!user) {
-      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-      return socket.destroy();
-    }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      if (!sockets.has(user.id)) sockets.set(user.id, new Set());
-      sockets.get(user.id).add(ws);
-      ws.isAlive = true;
-      ws.on('pong', () => (ws.isAlive = true));
-      ws.budget = 40;
-      ws.on('message', (raw) => {
-        // anti-flood : ~20 messages/s max par connexion
-        const now = Date.now();
-        ws.budget = Math.min(40, ws.budget + ((now - (ws.lastMsg || now)) / 1000) * 20);
-        ws.lastMsg = now;
-        if (--ws.budget < 0) return;
-        let msg;
-        try {
-          msg = JSON.parse(raw);
-        } catch {
-          return;
-        }
-        onMessage(user, msg).catch((e) => console.error('game', e));
-      });
-      ws.on('close', () => {
-        const set = sockets.get(user.id);
-        set?.delete(ws);
-        if (set && set.size === 0) {
-          sockets.delete(user.id);
-          const room = rooms.get(userRoom.get(user.id));
-          if (!room) return;
-          if (room.phase === 'lobby' || room.phase === 'end') return leave(user.id);
-          const p = room.players.get(user.id);
-          if (p) p.connected = false;
-          if ([...room.players.values()].every((x) => !x.connected)) {
-            clearTimer(room);
-            for (const id of room.players.keys()) userRoom.delete(id);
-            rooms.delete(room.code);
-            return;
-          }
-          if (room.hostId === user.id) room.hostId = [...room.players.values()].find((x) => x.connected).id;
-          checkProgress(room);
-          broadcast(room);
-        }
-      });
+  // ---------- connexions ----------
+  return {
+    onOpen(user, ws) {
       ws.send(JSON.stringify({ t: 'hello', you: user.id, room: userRoom.get(user.id) || null }));
-    });
-  });
-
-  // keepalive (Cloudflare coupe les WS inactives ~100 s)
-  setInterval(() => {
-    for (const ws of wss.clients) {
-      if (!ws.isAlive) {
-        ws.terminate();
-        continue;
+    },
+    onMessage,
+    onClose(user, ws, last) {
+      if (!last) return;
+      const room = rooms.get(userRoom.get(user.id));
+      if (!room) return;
+      if (room.phase === 'lobby' || room.phase === 'end') return leave(user.id);
+      const p = room.players.get(user.id);
+      if (p) p.connected = false;
+      if ([...room.players.values()].every((x) => !x.connected)) {
+        clearTimer(room);
+        for (const id of room.players.keys()) userRoom.delete(id);
+        rooms.delete(room.code);
+        return;
       }
-      ws.isAlive = false;
-      ws.ping();
-    }
-  }, 30000).unref();
+      if (room.hostId === user.id) room.hostId = [...room.players.values()].find((x) => x.connected).id;
+      checkProgress(room);
+      broadcast(room);
+    },
+  };
 };

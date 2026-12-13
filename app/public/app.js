@@ -42,6 +42,7 @@ $('#logout').addEventListener('click', async () => {
 
 function showAuth() {
   me = null;
+  if (window.Watch) Watch.reset();
   if (ws) ws.close();
   $('#app-view').classList.add('hidden');
   $('#auth-view').classList.remove('hidden');
@@ -56,7 +57,11 @@ async function boot() {
   $('#me').textContent = me.username;
   const adminUrl = document.body.dataset.admin === '1';
   $('#nav-admin').classList.toggle('hidden', !adminUrl);
+  const params = new URLSearchParams(location.search);
   if (adminUrl) showView('admin');
+  else if (params.get('watch')) showView('watch');
+  else if (params.get('room')) showView('play');
+  else showView(HASH_VIEW[location.hash.slice(1)] || 'play');
   $('#auth-view').classList.add('hidden');
   $('#app-view').classList.remove('hidden');
   loadTemplates();
@@ -65,23 +70,67 @@ async function boot() {
 }
 
 // ===================== NAV =====================
+// 3 onglets : Jeu / Memes (Galerie, Templates, Studio libre) / Watch2gether (+ Admin caché)
 let galleryMode = 'gallery';
+let lastMemesView = 'gallery';
+const VIEW_TAB = { play: 'jeu', gallery: 'memes', templates: 'memes', create: 'memes', watch: 'watch', admin: 'admin' };
+const VIEW_HASH = { play: 'jeu', gallery: 'galerie', templates: 'templates', create: 'studio', watch: 'watch' };
+const HASH_VIEW = { jeu: 'play', galerie: 'gallery', memes: 'gallery', templates: 'templates', studio: 'create', watch: 'watch' };
+
+// modifie un paramètre de l'URL sans toucher au reste (chemin, autres paramètres, #onglet)
+function setUrlParam(key, value) {
+  const u = new URL(location.href);
+  if (value) u.searchParams.set(key, value);
+  else u.searchParams.delete(key);
+  history.replaceState(null, '', u.pathname + u.search + u.hash);
+}
+
 function showView(v) {
-  document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('active', x.dataset.nav === v));
+  if (v === 'mine') {
+    galleryMode = 'mine';
+    v = 'gallery';
+  }
+  if (!VIEW_TAB[v]) v = 'play';
+  const tab = VIEW_TAB[v];
+  if (tab === 'memes') lastMemesView = v;
+  document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+  document.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('active', x.dataset.view === v));
+  $('#subnav').classList.toggle('hidden', tab !== 'memes');
   $('#play-panel').classList.toggle('hidden', v !== 'play');
   $('#create-panel').classList.toggle('hidden', v !== 'create');
   $('#templates-panel').classList.toggle('hidden', v !== 'templates');
-  $('#gallery-panel').classList.toggle('hidden', v !== 'gallery' && v !== 'mine');
+  $('#gallery-panel').classList.toggle('hidden', v !== 'gallery');
   $('#admin-panel').classList.toggle('hidden', v !== 'admin');
+  $('#watch-panel').classList.toggle('hidden', v !== 'watch');
+  document.body.dataset.tab = tab;
   if (v === 'admin') openAdmin();
   if (v === 'templates') renderAllTemplates();
-  if (v === 'gallery' || v === 'mine') {
-    galleryMode = v;
+  if (v === 'gallery') {
+    document.querySelectorAll('[data-gal]').forEach((b) => b.classList.toggle('active', b.dataset.gal === galleryMode));
     loadGallery(true);
   }
+  if (window.Watch) v === 'watch' ? Watch.show() : Watch.hide();
+  const h = VIEW_HASH[v];
+  if (h && location.hash !== `#${h}`) history.replaceState(null, '', `${location.pathname}${location.search}#${h}`);
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.nav)));
+document.querySelectorAll('[data-tab]').forEach((b) =>
+  b.addEventListener('click', () => {
+    const t = b.dataset.tab;
+    showView(t === 'jeu' ? 'play' : t === 'memes' ? lastMemesView : t);
+  })
+);
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+document.querySelectorAll('[data-gal]').forEach((b) =>
+  b.addEventListener('click', () => {
+    galleryMode = b.dataset.gal;
+    showView('gallery');
+  })
+);
+window.addEventListener('hashchange', () => {
+  const v = HASH_VIEW[location.hash.slice(1)];
+  if (v && me && document.body.dataset.admin !== '1') showView(v);
+});
 
 // ===================== TEMPLATES =====================
 let templates = [];
@@ -725,13 +774,19 @@ function connectGame() {
   if (ws && ws.readyState <= 1) return;
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => (wsRetry = 0);
-  ws.onmessage = (ev) => onGameMessage(JSON.parse(ev.data));
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    // messages du Watch2gether (même connexion que le jeu)
+    if (typeof m.t === 'string' && m.t.startsWith('w:')) return window.Watch && Watch.onMessage(m);
+    onGameMessage(m);
+  };
   ws.onclose = () => {
     if (!me) return;
     setTimeout(connectGame, Math.min(5000, 500 * 2 ** wsRetry++));
   };
 }
 const send = (msg) => ws && ws.readyState === 1 && ws.send(JSON.stringify(msg));
+window.wsSend = send;
 
 function onGameMessage(m) {
   if (m.t === 'hello') {
@@ -739,6 +794,7 @@ function onGameMessage(m) {
     const want = m.room || sessionStorage.getItem('room') || new URLSearchParams(location.search).get('room');
     if (want) send({ t: 'join', code: want });
     else renderRoom(null);
+    if (window.Watch) Watch.onHello();
   } else if (m.t === 'state') {
     myId = m.you;
     renderRoom(m.room);
@@ -758,7 +814,7 @@ function onGameMessage(m) {
     $('#play-error').textContent = m.msg;
     if (/introuvable/.test(m.msg)) {
       sessionStorage.removeItem('room');
-      history.replaceState(null, '', location.pathname);
+      setUrlParam('room', null);
       renderRoom(null);
     } else alert(m.msg);
   }
@@ -794,7 +850,7 @@ function renderRoom(r) {
     return showStep('play-home');
   }
   sessionStorage.setItem('room', r.code);
-  if (new URLSearchParams(location.search).get('room') !== r.code) history.replaceState(null, '', `?room=${r.code}`);
+  if (new URLSearchParams(location.search).get('room') !== r.code) setUrlParam('room', r.code);
   $('#play-error').textContent = '';
   if (r.remaining != null) trackPhase(r);
   if (r.remaining != null) endAt = Date.now() + r.remaining;
@@ -854,7 +910,7 @@ $('#room-start').addEventListener('click', () => send({ t: 'start' }));
 const leaveRoom = () => {
   send({ t: 'leave' });
   renderRoom(null);
-  history.replaceState(null, '', location.pathname);
+  setUrlParam('room', null);
 };
 $('#room-leave').addEventListener('click', leaveRoom);
 $('#room-quit').addEventListener('click', leaveRoom);
