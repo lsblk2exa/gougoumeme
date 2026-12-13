@@ -40,6 +40,7 @@ app.use((req, res, next) => {
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'same-origin',
     'Strict-Transport-Security': 'max-age=31536000',
+    'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet, noimageindex',
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
