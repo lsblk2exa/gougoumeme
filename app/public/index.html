@@ -118,12 +118,12 @@
         <div class="game-bar">
           <span id="gc-round" class="pill"></span>
           <span id="gc-tpl" class="tpl-name"></span>
-          <canvas class="timer-girl" width="66" height="108"></canvas><span id="gc-timer" class="timer"></span>
+          <span id="gc-timer" class="timer"></span>
           <button id="gc-reroll">Reroll</button>
           <button id="gc-submit" class="primary">Valider mon meme</button>
         </div>
         <div id="gc-wait" class="wait hidden" data-title="attente.exe"></div>
-        <div id="gc-slot" class="game-editor"></div>
+        <div id="gc-slot" class="game-editor"><div id="gc-side" class="side-col"><div class="girl-free"><canvas class="girl-stage"></canvas></div></div></div>
       </section>
 
       <!-- vote -->
@@ -131,7 +131,7 @@
         <div class="game-bar">
           <span id="gv-round" class="pill"></span>
           <span id="gv-count" class="tpl-name"></span>
-          <canvas class="timer-girl" width="66" height="108"></canvas><span id="gv-timer" class="timer"></span>
+          <span id="gv-timer" class="timer"></span>
         </div>
         <div class="vote-stage" data-title="vote.exe">
           <img id="gv-img" alt="meme">
@@ -139,6 +139,7 @@
           <div id="gv-buttons" class="vote-buttons"></div>
           <p id="gv-msg" class="muted"></p>
         </div>
+        <div class="vote-girl"><div class="girl-free"><canvas class="girl-stage"></canvas></div></div>
       </section>
 
       <!-- résultats de manche / fin -->

@@ -28,6 +28,9 @@
     happy: ['KHSSSSSSSSSSSSHK', 'KHSKESSSSSSEKSHK', 'KHSSSSSSSSSSSSHK'],
     blink: ['KHSSSSSSSSSSSSHK', 'KHSKKSSSSSSKKSHK', 'KHSSSSSSSSSSSSHK'],
     panic: ['KHSKKSSSSSSKKSHK', 'KHSKWSSSSSSKWSHK', 'KHSKKSSSSSSKKSHK'],
+    right: ['KHSSEESSSSSSEEHK', 'KHSSEWSSSSSSEWHK', 'KHSSEESSSSSSEEHK'],
+    left: ['KHEESSSSSSEESSHK', 'KHEWSSSSSSEWSSHK', 'KHEESSSSSSEESSHK'],
+    dizzy: ['KHSKSKSSSSKSKSHK', 'KHSSKSSSSSSKSSHK', 'KHSKSKSSSSKSKSHK'],
   };
   // accessoires : [dx, dy, lignes] relatifs à la tête
   const ACC = {
@@ -165,5 +168,142 @@
     plot(ctx, ox + 12, 26 + bob, ['SK', 'SK'], s);
   }
 
-  window.Mascot = { preset: preset.name, drawTimer };
+
+  // ---------- scène : elle se balade avec le sablier ----------
+  const LEGS = {
+    stand: ['....KSK..KSK....', '....KKK..KKK....'],
+    a: ['...KSK....KSK...', '...KKK....KKK...'],
+    b: ['.....KSKKSK.....', '.....KKKKKK.....'],
+  };
+  const SW = 24, SH = 40, FX = 12, FY = 33; // sprite + point des pieds
+  const cache = new Map();
+  function sprite(eyes, leg, carry, sand, flip, headDx) {
+    const key = [eyes, leg, carry, sand, flip, headDx].join('|');
+    if (cache.has(key)) return cache.get(key);
+    if (cache.size > 300) cache.clear();
+    const c = document.createElement('canvas');
+    c.width = SW; c.height = SH;
+    const ctx = c.getContext('2d');
+    const body = BODY.slice(0, 9).concat(LEGS[leg]);
+    plot(ctx, 4, 22, body, 1);
+    drawGirl(ctx, 4 + headDx, 6, 1, eyes);
+    if (carry) {
+      drawHourglass(ctx, 7, 19, 1, sand, 0, flip);
+      plot(ctx, 6, 25, ['KS', 'KS'], 1);
+      plot(ctx, 16, 25, ['SK', 'SK'], 1);
+    } else {
+      plot(ctx, 3, 25, ['KS', 'KS'], 1);
+      plot(ctx, 19, 25, ['SK', 'SK'], 1);
+    }
+    cache.set(key, c);
+    return c;
+  }
+  function hourglassSprite(sand, flip) {
+    const key = `hg|${sand}|${flip}`;
+    if (cache.has(key)) return cache.get(key);
+    const c = document.createElement('canvas');
+    c.width = 10; c.height = 14;
+    drawHourglass(c.getContext('2d'), 0, 0, 1, sand, 0, flip);
+    cache.set(key, c);
+    return c;
+  }
+
+  function createStage(canvas) {
+    const S = 3;
+    const buf = document.createElement('canvas');
+    const st = { x: 30, dir: 1, mode: 'walk', t: 0, next: 3000 + Math.random() * 4000, look: 'open', angle: 0, hg: null, walkT: 0 };
+    function resize() {
+      const w = Math.max(60, Math.floor(canvas.clientWidth / S));
+      const h = 46;
+      if (buf.width !== w) { buf.width = w; buf.height = h; canvas.width = w * S; canvas.height = h * S; }
+    }
+    function pick(m, dur) { st.mode = m; st.t = 0; st.dur = dur; }
+    function tick(dt, frac, urgent) {
+      resize();
+      const W = buf.width, G = buf.height - 6; // sol
+      const ctx = buf.getContext('2d');
+      const done = frac <= 0;
+      const sand = frac;
+      st.t += dt;
+      const speed = urgent ? 0.05 : 0.022; // px logiques / ms
+      let eyes = urgent ? 'panic' : 'open';
+      let leg = 'stand', headDx = 0;
+
+      if (done && st.mode !== 'trip') { st.mode = 'done'; st.hg = null; st.angle = 0; }
+      else if (!done && st.mode === 'done') pick('walk');
+      if (st.mode === 'walk') {
+        st.x += st.dir * speed * dt;
+        st.walkT += dt;
+        leg = Math.floor(st.walkT / (urgent ? 110 : 180)) % 2 ? 'a' : 'b';
+        if (st.x > W - 14) { st.x = W - 14; st.dir = -1; }
+        if (st.x < 14) { st.x = 14; st.dir = 1; }
+        st.next -= dt;
+        if (!urgent && Math.random() < dt / 5000) pick('look', 1800 + Math.random() * 1200);
+        if (st.next <= 0) { st.next = (urgent ? 2500 : 5000) + Math.random() * 6000; pick('trip', 1500); st.hg = null; }
+      } else if (st.mode === 'look') {
+        const k = Math.floor(st.t / 500) % 4;
+        const look = ['right', 'left', 'right', 'open'][k];
+        eyes = st.dir > 0 ? look : look === 'left' ? 'right' : look === 'right' ? 'left' : look;
+        headDx = eyes === 'right' ? 1 : eyes === 'left' ? -1 : 0;
+        if (st.t > st.dur) pick('walk');
+      } else if (st.mode === 'trip') {
+        const t = st.t;
+        if (!st.hg) st.hg = { x: st.x + st.dir * 6, y: G - 12, vx: st.dir * 0.03, vy: -0.06, ground: false };
+        if (t < 260) st.angle = (t / 260) * 1.35;
+        else if (t < 1000) st.angle = 1.35;
+        else st.angle = 1.35 * (1 - Math.min(1, (t - 1000) / 400));
+        eyes = t < 260 ? 'panic' : t < 1100 ? 'dizzy' : 'blink';
+        if (t > 1500) { st.angle = 0; pick('fetch'); }
+      } else if (st.mode === 'fetch') {
+        // va ramasser le sablier
+        const d = st.hg.x - st.x;
+        st.dir = d >= 0 ? 1 : -1;
+        st.x += st.dir * speed * 1.3 * dt;
+        st.walkT += dt;
+        leg = Math.floor(st.walkT / 150) % 2 ? 'a' : 'b';
+        if (Math.abs(d) < 2 && st.hg.ground) { st.hg = null; pick('walk'); }
+      } else if (st.mode === 'done') {
+        eyes = 'happy';
+        leg = 'stand';
+      }
+      // sablier qui vole puis tombe
+      if (st.hg && !st.hg.ground) {
+        st.hg.vy += 0.0004 * dt;
+        st.hg.x += st.hg.vx * dt;
+        st.hg.y += st.hg.vy * dt;
+        st.hg.x = Math.max(6, Math.min(W - 6, st.hg.x));
+        if (st.hg.y >= G - 14) { st.hg.y = G - 14; st.hg.ground = true; }
+      }
+      if (!urgent && st.mode === 'walk' && Math.floor(performance.now() / 250) % 14 === 0) eyes = 'blink';
+
+      // dessin
+      ctx.clearRect(0, 0, W, buf.height);
+      // petite ombre sous ses pieds (pas de sol, elle se balade sur le site)
+      ctx.fillStyle = 'rgba(55, 35, 95, 0.25)';
+      ctx.fillRect(Math.round(st.x) - 6, G + 1, 12, 1);
+      ctx.fillRect(Math.round(st.x) - 4, G + 2, 8, 1);
+      const carry = !st.hg;
+      const spr = sprite(eyes, leg, carry, Math.round(sand * 18) / 18, done && Math.floor(performance.now() / 1000) % 2 === 1, headDx);
+      ctx.save();
+      ctx.translate(Math.round(st.x), G);
+      ctx.scale(st.dir, 1);
+      ctx.rotate(st.angle);
+      ctx.drawImage(spr, -FX, -FY);
+      ctx.restore();
+      if (st.hg) ctx.drawImage(hourglassSprite(Math.round(sand * 18) / 18, false), Math.round(st.hg.x - 5), Math.round(st.hg.y));
+      if (st.mode === 'trip' && st.t > 260 && st.t < 1100) {
+        // étoiles qui tournent
+        const a = st.t / 120;
+        ctx.fillStyle = '#fff35c';
+        for (let k = 0; k < 3; k++) ctx.fillRect(Math.round(st.x + st.dir * 14 + Math.cos(a + k * 2.1) * 5), Math.round(G - 8 + Math.sin(a + k * 2.1) * 2), 2, 2);
+      }
+      const out = canvas.getContext('2d');
+      out.imageSmoothingEnabled = false;
+      out.clearRect(0, 0, canvas.width, canvas.height);
+      out.drawImage(buf, 0, 0, canvas.width, canvas.height);
+    }
+    return { tick, st };
+  }
+
+  window.Mascot = { preset: preset.name, drawTimer, createStage };
 })();

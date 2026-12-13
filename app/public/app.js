@@ -768,7 +768,10 @@ function showStep(id) {
   const controls = document.querySelector('.controls');
   const target = inGame ? $('#gc-slot') : $('#create-panel');
   if (editor.parentElement !== target) {
-    target.append(editor, controls);
+    if (inGame) {
+      $('#gc-slot').prepend(editor);
+      $('#gc-side').prepend(controls);
+    } else target.append(editor, controls);
     if (!inGame) {
       boxes = [];
       image = null;
@@ -883,7 +886,8 @@ function updateCreateBar() {
   const total = room.players.filter((p) => p.playing && p.connected).length;
   $('#gc-wait').classList.toggle('hidden', !submitted);
   $('#gc-wait').textContent = `Meme envoyé. En attente des autres (${done}/${total})…`;
-  $('#gc-slot').classList.toggle('hidden', submitted);
+  $('#gc-slot').classList.remove('hidden');
+  $('#gc-slot').classList.toggle('submitted', submitted);
 }
 function submitMeme() {
   if (submitted || !image || !room) return;
@@ -991,10 +995,18 @@ function trackPhase(r) {
     phaseTotal = Math.max(1, r.remaining || 1);
   }
 }
-function animGirls() {
+const stages = new Map();
+let lastFrame = performance.now();
+function animGirls(now) {
+  const dt = Math.min(100, now - lastFrame);
+  lastFrame = now;
   const frac = endAt ? Math.max(0, endAt - Date.now()) / phaseTotal : 0;
-  const urgent = endAt && endAt - Date.now() < 10000 && endAt > Date.now();
-  for (const c of document.querySelectorAll('.timer-girl')) if (c.offsetParent) Mascot.drawTimer(c, frac, performance.now(), urgent);
+  const urgent = !!endAt && endAt - Date.now() < 10000 && endAt > Date.now();
+  for (const c of document.querySelectorAll('.girl-stage')) {
+    if (!c.offsetParent) continue;
+    if (!stages.has(c)) stages.set(c, Mascot.createStage(c));
+    stages.get(c).tick(dt, frac, urgent);
+  }
   requestAnimationFrame(animGirls);
 }
 requestAnimationFrame(animGirls);
