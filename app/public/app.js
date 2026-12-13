@@ -224,7 +224,10 @@ function wrapLines(text, maxWidth) {
   return out;
 }
 
-function draw() {
+let activeBox = null;
+let caretOn = true;
+
+function draw(guides = true) {
   if (!image) return;
   const W = canvas.width;
   const H = canvas.height;
@@ -254,20 +257,80 @@ function draw() {
       ctx.fillStyle = b.color;
       ctx.fillText(l, cx, y);
     });
-    const hh = Math.max(lines.length * lh, px) / 2;
-    const hw = Math.max(maxw, px * 2) / 2;
+    const hh = Math.max(lines.length * lh, px * 1.12) / 2 + px * 0.15;
+    const hw = Math.max(maxw, W * 0.6) / 2 + px * 0.2;
     b._rect = { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+    if (!guides) continue;
+    // zone de texte visible dans l'éditeur (jamais dans l'image exportée)
+    const active = b === activeBox;
+    const lw = Math.max(2, Math.round(W / 300));
+    ctx.save();
+    ctx.lineWidth = lw;
+    ctx.setLineDash([lw * 4, lw * 3]);
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.strokeRect(b._rect.x0, b._rect.y0, hw * 2, hh * 2);
+    ctx.lineDashOffset = lw * 3.5;
+    ctx.strokeStyle = active ? '#ff8fe0' : 'rgba(255,255,255,0.9)';
+    ctx.strokeRect(b._rect.x0, b._rect.y0, hw * 2, hh * 2);
+    ctx.restore();
+    if (!lines.length) {
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(2, px / 7);
+      const ph = `TEXTE ${boxes.indexOf(b) + 1}`;
+      ctx.strokeText(ph, cx, cy);
+      ctx.fillText(ph, cx, cy);
+      ctx.restore();
+    }
+    if (active && caretOn) {
+      const last = lines.length ? lines[lines.length - 1] : '';
+      const lastW = ctx.measureText(last).width;
+      const cxr = lines.length ? cx + lastW / 2 + px * 0.08 : cx;
+      const cyr = lines.length ? top + lh * (lines.length - 0.5) : cy;
+      ctx.fillStyle = '#ff8fe0';
+      ctx.fillRect(cxr, cyr - px * 0.45, Math.max(2, px / 12), px * 0.9);
+    }
   }
 }
+
+// image finale sans les cadres
+function exportImage(q) {
+  draw(false);
+  const url = canvas.toDataURL('image/jpeg', q);
+  draw();
+  return url;
+}
+setInterval(() => {
+  if (!activeBox || !image) return;
+  caretOn = !caretOn;
+  draw();
+}, 530);
 
 function renderBoxes() {
   const wrap = $('#boxes');
   wrap.replaceChildren();
   boxes.forEach((b, i) => {
     const ta = el('textarea', { value: b.text, placeholder: `Texte ${i + 1}`, rows: 2 });
+    b._ta = ta;
     ta.addEventListener('input', () => {
       b.text = ta.value;
+      caretOn = true;
       draw();
+    });
+    ta.addEventListener('focus', () => {
+      activeBox = b;
+      caretOn = true;
+      draw();
+    });
+    ta.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (activeBox === b && document.activeElement !== ta) {
+          activeBox = null;
+          draw();
+        }
+      }, 150);
     });
     const size = el('input', { type: 'range', min: 3, max: 25, step: 0.5, value: b.size * 100, title: 'Taille' });
     size.addEventListener('input', () => {
@@ -319,7 +382,7 @@ canvas.addEventListener('pointerdown', (e) => {
   for (let i = boxes.length - 1; i >= 0; i--) {
     const r = boxes[i]._rect;
     if (r && p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) {
-      drag = { b: boxes[i], dx: p.x - boxes[i].x * canvas.width, dy: p.y - boxes[i].y * canvas.height };
+      drag = { b: boxes[i], dx: p.x - boxes[i].x * canvas.width, dy: p.y - boxes[i].y * canvas.height, sx: p.x, sy: p.y, moved: false };
       canvas.setPointerCapture(e.pointerId);
       canvas.classList.add('dragging');
       return;
@@ -329,11 +392,20 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const p = canvasPoint(e);
+  if (Math.abs(p.x - drag.sx) + Math.abs(p.y - drag.sy) > 6) drag.moved = true;
   drag.b.x = Math.min(1, Math.max(0, (p.x - drag.dx) / canvas.width));
   drag.b.y = Math.min(1, Math.max(0, (p.y - drag.dy) / canvas.height));
   draw();
 });
 const endDrag = () => {
+  // simple clic sur une zone = on écrit dedans
+  if (drag && !drag.moved && drag.b._ta) {
+    const ta = drag.b._ta;
+    setTimeout(() => {
+      ta.focus({ preventScroll: window.innerWidth > 900 });
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }, 0);
+  }
   drag = null;
   canvas.classList.remove('dragging');
 };
@@ -362,7 +434,7 @@ $('#save').addEventListener('click', async () => {
       body: {
         title: $('#title').value.trim(),
         template_name: tplName,
-        data: canvas.toDataURL('image/jpeg', 0.92),
+        data: exportImage(0.92),
         width: canvas.width,
         height: canvas.height,
       },
@@ -376,7 +448,7 @@ $('#save').addEventListener('click', async () => {
 });
 
 $('#download').addEventListener('click', () => {
-  const a = el('a', { href: canvas.toDataURL('image/jpeg', 0.92), download: `${tplName || 'meme'}.jpg` });
+  const a = el('a', { href: exportImage(0.92), download: `${tplName || 'meme'}.jpg` });
   a.click();
 });
 
@@ -652,7 +724,7 @@ function submitMeme() {
   if (submitted || !image || !room) return;
   submitted = true;
   updateCreateBar();
-  send({ t: 'submit', data: canvas.toDataURL('image/jpeg', 0.85), width: canvas.width, height: canvas.height, template_name: tplName });
+  send({ t: 'submit', data: exportImage(0.85), width: canvas.width, height: canvas.height, template_name: tplName });
 }
 $('#gc-submit').addEventListener('click', submitMeme);
 $('#gc-reroll').addEventListener('click', () => {
