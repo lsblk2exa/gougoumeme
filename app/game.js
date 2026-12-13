@@ -22,7 +22,7 @@ const shuffle = (a) => {
   return a;
 };
 
-module.exports = function setupGame(server, { userFromCookie, getTemplates, saveMeme }) {
+module.exports = function setupGame(server, { userFromCookie, getTemplates, saveMeme, PUBLIC_HOST, PROD }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 10 * 1024 * 1024 });
   const rooms = new Map(); // code -> room
   const sockets = new Map(); // userId -> Set<ws>
@@ -248,6 +248,7 @@ module.exports = function setupGame(server, { userFromCookie, getTemplates, save
 
     switch (msg.t) {
       case 'create': {
+        if (rooms.size >= 200) return sendTo(user.id, { t: 'error', msg: 'Trop de salons ouverts, réessaie plus tard.' });
         if (code) leave(user.id);
         const c = newCode();
         rooms.set(c, {
@@ -353,6 +354,13 @@ module.exports = function setupGame(server, { userFromCookie, getTemplates, save
   // ---------- WebSocket ----------
   server.on('upgrade', async (req, socket, head) => {
     if (!req.url.startsWith('/ws')) return socket.destroy();
+    // anti cross-site WebSocket hijacking
+    const origin = req.headers.origin || '';
+    const okOrigin = origin === `https://${PUBLIC_HOST}` || (!PROD && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin));
+    if (!okOrigin) {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return socket.destroy();
+    }
     let user;
     try {
       user = await userFromCookie(req.headers.cookie);
@@ -368,7 +376,13 @@ module.exports = function setupGame(server, { userFromCookie, getTemplates, save
       sockets.get(user.id).add(ws);
       ws.isAlive = true;
       ws.on('pong', () => (ws.isAlive = true));
+      ws.budget = 40;
       ws.on('message', (raw) => {
+        // anti-flood : ~20 messages/s max par connexion
+        const now = Date.now();
+        ws.budget = Math.min(40, ws.budget + ((now - (ws.lastMsg || now)) / 1000) * 20);
+        ws.lastMsg = now;
+        if (--ws.budget < 0) return;
         let msg;
         try {
           msg = JSON.parse(raw);

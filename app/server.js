@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
+const fs = require('fs');
 const { pool, migrate } = require('./db');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -17,14 +18,46 @@ const app = express();
 app.set('trust proxy', true);
 app.disable('x-powered-by');
 
+const PUBLIC_HOST = process.env.PUBLIC_HOST || 'gougoumeme.milfhunter.mom';
+const PROD = process.env.NODE_ENV === 'production';
+
+// IP réelle du client (Cloudflare), sinon IP de la connexion
+const clientIp = (req) => {
+  const cf = req.headers['cf-connecting-ip'];
+  return (typeof cf === 'string' && cf.length < 64 && cf) || req.socket.remoteAddress || '?';
+};
+const isHttps = (req) => {
+  try {
+    return JSON.parse(req.headers['cf-visitor'] || '{}').scheme === 'https';
+  } catch {
+    return false;
+  }
+};
+
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'same-origin',
+    'Strict-Transport-Security': 'max-age=31536000',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
     'Content-Security-Policy':
-      "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; script-src 'self'; " +
+      `connect-src 'self' wss://${PUBLIC_HOST}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`,
   });
+  // http -> https (la requête arrive en http depuis Cloudflare)
+  if (PROD && req.headers['cf-visitor'] && !isHttps(req)) {
+    if (req.method === 'GET' || req.method === 'HEAD') return res.redirect(301, `https://${PUBLIC_HOST}${req.originalUrl}`);
+    return res.status(403).json({ error: 'HTTPS requis.' });
+  }
+  // anti-CSRF : les requêtes qui modifient quelque chose doivent venir du site
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.path !== '/_deploy') {
+    const origin = req.headers.origin;
+    if (origin && origin !== `https://${PUBLIC_HOST}` && !(!PROD && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)))
+      return res.status(403).json({ error: 'Origine refusée.' });
+  }
   next();
 });
 
@@ -43,7 +76,7 @@ function parseCookies(header = '') {
 }
 
 function setSessionCookie(req, res, token, maxAgeSec) {
-  const secure = req.secure || req.get('x-forwarded-proto') === 'https';
+  const secure = PROD || isHttps(req);
   res.set(
     'Set-Cookie',
     `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure ? '; Secure' : ''}`
@@ -75,7 +108,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 const hits = new Map();
 function rateLimit(max, windowMs) {
   return (req, res, next) => {
-    const key = `${req.path}:${req.ip}`;
+    const key = `${req.path}:${clientIp(req)}`;
     const now = Date.now();
     const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
     arr.push(now);
@@ -273,10 +306,12 @@ app.get(
     if (u.protocol !== 'https:' || !PROXY_HOSTS.has(u.hostname)) return res.status(400).end();
     let hit = proxyCache.get(u.href);
     if (!hit) {
-      const r = await fetch(u.href, { signal: AbortSignal.timeout(10000) });
-      const type = r.headers.get('content-type') || '';
-      if (!r.ok || !type.startsWith('image/')) return res.status(502).end();
-      hit = { type, buf: Buffer.from(await r.arrayBuffer()) };
+      const r = await fetch(u.href, { signal: AbortSignal.timeout(10000), redirect: 'error' }).catch(() => null);
+      const type = (r && r.headers.get('content-type')) || '';
+      if (!r || !r.ok || !/^image\/(png|jpeg|gif|webp)$/.test(type.split(';')[0])) return res.status(502).end();
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 10 * 1024 * 1024) return res.status(502).end();
+      hit = { type: type.split(';')[0], buf };
       if (proxyCache.size > 400) proxyCache.clear();
       proxyCache.set(u.href, hit);
     }
@@ -286,6 +321,7 @@ app.get(
 
 app.post(
   '/api/templates',
+  rateLimit(20, 10 * 60 * 1000),
   auth,
   wrap(async (req, res) => {
     const img = decodeImage(req.body?.data);
@@ -355,6 +391,7 @@ async function saveMeme(userId, body, title) {
 
 app.post(
   '/api/memes',
+  rateLimit(60, 10 * 60 * 1000),
   auth,
   wrap(async (req, res) => {
     try {
@@ -401,8 +438,18 @@ function serveImage(table) {
     res.set({ 'Content-Type': rows[0].mime, 'Cache-Control': 'private, max-age=31536000, immutable' }).send(rows[0].image);
   });
 }
-app.get('/m/:id', auth, serveImage('memes'));
-app.get('/t/:id', auth, serveImage('templates'));
+// image ouverte directement dans le navigateur sans session -> accueil
+const authOrHome = wrap(async (req, res, next) => {
+  const user = await userFromCookie(req.headers.cookie);
+  if (user) {
+    req.user = user;
+    return next();
+  }
+  if ((req.headers.accept || '').includes('text/html')) return res.redirect(302, '/');
+  res.status(401).json({ error: 'Non connecté' });
+});
+app.get('/m/:id', authOrHome, serveImage('memes'));
+app.get('/t/:id', authOrHome, serveImage('templates'));
 
 app.get('/healthz', wrap(async (req, res) => {
   await pool.query('SELECT 1');
@@ -410,7 +457,6 @@ app.get('/healthz', wrap(async (req, res) => {
 }));
 
 // index.html avec version des assets (cache-busting à chaque démarrage/déploiement)
-const fs = require('fs');
 const ASSET_V = Date.now().toString(36);
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8').replaceAll('__V__', ASSET_V);
 const sendIndex = (req, res) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(INDEX_HTML);
@@ -426,8 +472,17 @@ if (ADMIN_PATH.length >= 8)
 app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), { maxAge: '30d' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
 
+// 404 : JSON pour l'API, jolie page sinon
+app.use('/api', (req, res) => res.status(404).json({ error: 'Introuvable.' }));
+const NOT_FOUND_HTML = fs.readFileSync(path.join(__dirname, 'public/404.html'), 'utf8').replaceAll('__V__', ASSET_V);
+app.use((req, res) => {
+  if (req.method === 'GET' && req.accepts('html')) return res.status(404).set('Cache-Control', 'no-store').type('html').send(NOT_FOUND_HTML);
+  res.status(404).json({ error: 'Introuvable.' });
+});
+
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Image trop lourde.' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Requête invalide.' });
   console.error(err);
   res.status(500).json({ error: 'Erreur serveur' });
 });
@@ -435,7 +490,7 @@ app.use((err, req, res, next) => {
 migrate()
   .then(() => {
     const server = app.listen(PORT, () => console.log(`memes écoute sur :${PORT}`));
-    require('./game')(server, { userFromCookie, getTemplates, saveMeme });
+    require('./game')(server, { userFromCookie, getTemplates, saveMeme, PUBLIC_HOST, PROD });
   })
   .catch((e) => {
     console.error('Migration impossible', e);

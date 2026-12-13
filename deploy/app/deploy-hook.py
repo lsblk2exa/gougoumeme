@@ -37,7 +37,9 @@ def b64u(s):
 
 
 def jwks(kid):
-    if kid not in _jwks["keys"] or time.time() - _jwks["at"] > 3600:
+    # kid inconnu : on ne recharge les clés GitHub qu'une fois par minute max (anti-abus)
+    stale = time.time() - _jwks["at"] > 3600
+    if stale or (kid not in _jwks["keys"] and time.time() - _jwks["at"] > 60):
         with urllib.request.urlopen(JWKS_URL, timeout=10) as r:
             data = json.load(r)
         _jwks["keys"] = {
