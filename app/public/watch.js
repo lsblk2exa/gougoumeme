@@ -9,6 +9,7 @@
 //    - moins de 0,07 s d'écart : rien ;
 //    - jusqu'à 1 s : on accélère / ralentit de quelques % jusqu'à recoller (invisible à l'écran) ;
 //    - au-delà : saut direct, avec une petite avance apprise (le temps que le lecteur met à repartir).
+// SponsorBlock : le serveur saute les sponsors pour tout le salon d'un coup (voir app/watch.js).
 (() => {
   const $ = (s) => document.querySelector(s);
   const el = (tag, props = {}, ...kids) => {
@@ -44,6 +45,17 @@
   const SOFT_OFF = 0.02;
   const MAX_NUDGE = 0.1;
   const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  // catégories SponsorBlock (couleurs officielles de l'extension)
+  const SB = {
+    sponsor: ['Sponsors', '#00d400', 'Sponsor'],
+    selfpromo: ['Autopromo', '#ffff00', 'Autopromo'],
+    interaction: ["Rappels d'abonnement", '#cc00ff', "Rappel d'abonnement"],
+    intro: ['Intros', '#00ffff', 'Intro'],
+    outro: ['Outros, génériques', '#0202ed', 'Outro'],
+    preview: ['Aperçus, récaps', '#008fd6', 'Aperçu'],
+    filler: ['Hors-sujet', '#7300ff', 'Hors-sujet'],
+    music_offtopic: ['Musique : passages sans musique', '#ff9900', 'Passage sans musique'],
+  };
 
   const savedLead = (() => {
     try {
@@ -74,6 +86,10 @@
     status: 'idle',
     statusSentAt: 0,
     blocked: false,
+    forceSeek: false,
+    segKey: '',
+    skipUuid: null,
+    skipSeq: null,
     autoMuted: false,
     wantSince: 0,
     dragging: false,
@@ -531,6 +547,16 @@
     if (now - S.lastSeekAt < 1200) return setStatus('play');
 
     const ad = Math.abs(drift);
+    if (S.forceSeek && ad > 0.3) {
+      // saut demandé (pote ou SponsorBlock) : on y va tout de suite, sans rattrapage progressif
+      S.forceSeek = false;
+      setRate(r.rate);
+      S.nudging = false;
+      syncSeek(exp + S.seekLead[p.kind], now);
+      S.seekCheck = now;
+      return setStatus('play');
+    }
+    S.forceSeek = false;
     if (ad > HARD) {
       setRate(r.rate);
       S.nudging = false;
@@ -653,8 +679,84 @@
       rate: `vitesse ×${r.rate}`,
       next: 'passe à la suivante',
       queue: 'ajoute une vidéo à la file',
+      sbcats: 'change les réglages SponsorBlock',
+      unskip: 'revoit le passage sauté',
     }[m.act];
     if (txt) toast(`${m.by} : ${txt}`);
+  }
+
+  // ---------- SponsorBlock ----------
+  function showSkip(m) {
+    const name = SB[m.cat]?.[2] || 'Passage';
+    $('#w-skiptxt').textContent = `${name} sauté (${fmt(m.from)} → ${fmt(m.to)})`;
+    S.skipUuid = m.uuid;
+    S.skipSeq = S.room?.seq;
+    $('#w-skipbar').classList.remove('hidden');
+    clearTimeout(S.skipTimer);
+    S.skipTimer = setTimeout(hideSkip, 9000);
+  }
+  function hideSkip() {
+    clearTimeout(S.skipTimer);
+    $('#w-skipbar').classList.add('hidden');
+  }
+  // passages actifs (catégorie cochée, bonne version de la vidéo)
+  const segActive = (x, r) => r.sbCats.includes(x.c);
+  function renderSegs() {
+    const r = S.room;
+    const dur = r?.cur ? curDur() : 0;
+    const key = r?.cur && r.sb && dur ? `${r.seq}:${Math.round(dur)}:${r.sbCats.join()}:${r.sb.length}` : '';
+    if (key === S.segKey) return;
+    S.segKey = key;
+    const box = $('#w-segs');
+    if (!key) return box.replaceChildren();
+    box.replaceChildren(
+      ...r.sb
+        .filter((x) => x.s < dur)
+        .map((x) => {
+          const d = el('div', { className: `w-seg${segActive(x, r) ? '' : ' off'}`, title: `${SB[x.c]?.[2] || x.c} : ${fmt(x.s)} → ${fmt(x.e)}` });
+          d.style.left = `${(x.s / dur) * 100}%`;
+          d.style.width = `${(Math.min(x.e, dur) - x.s) / dur * 100}%`;
+          d.style.background = SB[x.c]?.[1] || '#fff';
+          return d;
+        })
+    );
+  }
+  function renderSbPop() {
+    const r = S.room;
+    const yt = r?.cur?.kind === 'yt';
+    const segs = (yt && r.sb) || [];
+    const counts = {};
+    for (const x of segs) counts[x.c] = (counts[x.c] || 0) + 1;
+    const box = $('#w-sbcats');
+    if (!box.children.length)
+      for (const [c, [label, color]] of Object.entries(SB)) {
+        const cb = el('input', { type: 'checkbox', value: c });
+        cb.addEventListener('change', () => {
+          const cats = [...box.querySelectorAll('input:checked')].map((i) => i.value);
+          send({ t: 'w:sbcats', cats });
+        });
+        const sw = el('span', { className: 'w-sbsw' });
+        sw.style.background = color;
+        box.append(el('label', { className: 'w-sbcat' }, cb, sw, el('span', { className: 'w-sbl', textContent: label }), el('span', { className: 'w-sbn' })));
+      }
+    for (const lab of box.children) {
+      const cb = lab.querySelector('input');
+      cb.checked = !!r?.sbCats?.includes(cb.value);
+      lab.querySelector('.w-sbn').textContent = counts[cb.value] ? `×${counts[cb.value]}` : '';
+    }
+    const n = segs.filter((x) => r.sbCats.includes(x.c)).length;
+    $('#w-sbinfo').textContent = !r?.cur
+      ? ''
+      : !yt
+        ? 'SponsorBlock ne marche que pour les vidéos YouTube.'
+        : r.sb == null
+          ? 'Recherche des passages…'
+          : segs.length
+            ? `${segs.length} passage${segs.length > 1 ? 's' : ''} repéré${segs.length > 1 ? 's' : ''} dans cette vidéo, ${n} à sauter.`
+            : 'Aucun passage repéré dans cette vidéo.';
+    const btn = $('#w-sbbtn');
+    btn.classList.toggle('has', n > 0);
+    btn.textContent = n > 0 ? `SB ${n}` : 'SB';
   }
 
   function updateUi() {
@@ -666,7 +768,8 @@
     const seek = $('#w-seek');
     seek.disabled = !has || !dur;
     if (!S.dragging) seek.value = dur ? String(Math.round((pos / dur) * 1000)) : '0';
-    seek.style.setProperty('--p', `${(Number(seek.value) / 10).toFixed(2)}%`);
+    $('#w-seekfill').style.width = `${(Number(seek.value) / 10).toFixed(2)}%`;
+    renderSegs();
     const playing = has && r.playing;
     const pp = $('#w-pp');
     pp.classList.toggle('i-pause', playing);
@@ -836,15 +939,19 @@
     S.room = room;
     const mine = meta.uid != null && meta.uid === meId();
     if (meta.act && !mine) {
-      // action d'un pote : on réagit tout de suite
+      // action d'un pote (ou de SponsorBlock) : on réagit tout de suite
       S.lastSeekAt = 0;
       S.playAskedAt = 0;
       S.seekCheck = 0;
-      if (meta.by) toastAct(meta);
+      if (['seek', 'skip', 'unskip'].includes(meta.act)) S.forceSeek = true;
+      if (meta.act === 'skip') showSkip(meta);
+      else if (meta.by) toastAct(meta);
     }
+    if (meta.act === 'unskip' || S.skipSeq !== room.seq) hideSkip();
     ensurePlayer();
     renderNow();
     renderQueue();
+    renderSbPop();
     $('#w-rate').value = String(room.rate);
     tick();
     updateUi();
@@ -855,7 +962,17 @@
   function snapshot() {
     const r = S.room;
     if (!r) return null;
-    return { cur: r.cur, queue: r.queue, playing: r.playing, pos: expectedPos(), rate: r.rate, dur: r.dur, seq: r.seq, chat: S.chatCache.slice(-40) };
+    return {
+      cur: r.cur,
+      queue: r.queue,
+      playing: r.playing,
+      pos: expectedPos(),
+      rate: r.rate,
+      dur: r.dur,
+      seq: r.seq,
+      sbCats: r.sbCats,
+      chat: S.chatCache.slice(-40),
+    };
   }
 
   function leaveLocal() {
@@ -869,6 +986,9 @@
     S.playerKey = null;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     $('#w-results').classList.add('hidden');
+    $('#w-sbpop').classList.add('hidden');
+    hideSkip();
+    S.segKey = '';
     showHome();
     updateLive();
   }
@@ -949,6 +1069,32 @@
       toast('Lien du salon copié');
     } catch {
       prompt('Lien du salon :', link);
+    }
+  });
+
+  $('#w-sbbtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const pop = $('#w-sbpop');
+    pop.classList.toggle('hidden');
+    $('#w-sbbtn').classList.toggle('on', !pop.classList.contains('hidden'));
+    renderSbPop();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    const pop = $('#w-sbpop');
+    if (pop.classList.contains('hidden') || pop.contains(e.target) || e.target === $('#w-sbbtn')) return;
+    pop.classList.add('hidden');
+    $('#w-sbbtn').classList.remove('on');
+  });
+  $('#w-unskip').addEventListener('click', () => {
+    const r = S.room;
+    const seg = r?.sb?.find((x) => x.id === S.skipUuid);
+    hideSkip();
+    if (!seg) return;
+    send({ t: 'w:unskip', uuid: seg.id });
+    const p = S.player;
+    if (p?.ready && p.started) {
+      p.seek(seg.s + (r.playing ? S.seekLead[p.kind] : 0));
+      S.lastSeekAt = performance.now();
     }
   });
 

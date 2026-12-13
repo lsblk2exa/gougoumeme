@@ -20,7 +20,30 @@ const STATES = ['play', 'pause', 'buffer', 'load', 'blocked', 'error', 'idle', '
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
+// SponsorBlock (https://sponsor.ajay.app, données CC BY-NC-SA 4.0) : passages à sauter dans les vidéos YouTube
+const SB_API = 'https://sponsor.ajay.app';
+const SB_CATS = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic'];
+const SB_DEFAULT = ['sponsor', 'selfpromo', 'interaction'];
+const SB_LABEL = {
+  sponsor: 'sponsor',
+  selfpromo: 'autopromo',
+  interaction: "rappel d'abonnement",
+  intro: 'intro',
+  outro: 'outro',
+  preview: 'aperçu',
+  filler: 'hors-sujet',
+  music_offtopic: 'passage sans musique',
+};
+const SB_UA = 'gougou-watch2gether (site privé entre potes)';
+
 const now = () => performance.timeOrigin + performance.now();
+const fmtTime = (sec) => {
+  const t = Math.max(0, Math.floor(sec));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const x = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
+};
 const num = (v, min, max, d = null) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
@@ -98,6 +121,50 @@ async function fetchMeta(v) {
   if (metaCache.size > 2000) metaCache.clear();
   metaCache.set(v.id, meta);
   return meta;
+}
+
+// ---------- SponsorBlock ----------
+// On demande par préfixe de hash (comme l'extension) : le serveur SponsorBlock ne sait pas quelle vidéo on regarde.
+const sbCache = new Map();
+async function fetchSegments(id) {
+  const hit = sbCache.get(id);
+  if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.segs;
+  const prefix = crypto.createHash('sha256').update(id).digest('hex').slice(0, 4);
+  const url = `${SB_API}/api/skipSegments/${prefix}?categories=${encodeURIComponent(JSON.stringify(SB_CATS))}&actionTypes=${encodeURIComponent('["skip"]')}`;
+  let segs;
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': SB_UA }, signal: AbortSignal.timeout(5000) });
+    if (r.status === 404) segs = [];
+    else if (!r.ok) return null;
+    else {
+      const all = await r.json();
+      const v = Array.isArray(all) ? all.find((x) => x && x.videoID === id) : null;
+      segs = (Array.isArray(v?.segments) ? v.segments : [])
+        .map((x) => ({
+          s: num(x?.segment?.[0], 0, 86400, null),
+          e: num(x?.segment?.[1], 0, 86400, null),
+          c: x?.category,
+          id: String(x?.UUID || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 80),
+          vd: num(x?.videoDuration, 0, 86400, 0),
+        }))
+        .filter((x) => x.s != null && x.e != null && x.e - x.s >= 0.5 && SB_CATS.includes(x.c) && x.id)
+        .sort((a, b) => a.s - b.s)
+        .slice(0, 60);
+    }
+  } catch {
+    return null; // pas mis en cache : on réessaiera à la prochaine vidéo
+  }
+  if (sbCache.size > 2000) sbCache.clear();
+  sbCache.set(id, { at: Date.now(), segs });
+  return segs;
+}
+// statistique de vues pour les contributeurs SponsorBlock (comme le fait l'extension)
+function reportSkip(uuid) {
+  fetch(`${SB_API}/api/viewedVideoSponsorTime?UUID=${encodeURIComponent(uuid)}`, {
+    method: 'POST',
+    headers: { 'user-agent': SB_UA },
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => {});
 }
 
 // ---------- recherche YouTube (sans clé d'API) ----------
@@ -187,6 +254,8 @@ function createWatch({ sendTo, sendWs }) {
     rate: room.rate,
     dur: room.dur,
     queue: room.queue.map(itemPublic),
+    sb: room.sb ? room.sb.filter((x) => !(room.dur && x.vd && Math.abs(x.vd - room.dur) > 3)).map(({ s, e, c, id }) => ({ s, e, c, id })) : null,
+    sbCats: [...room.sbCats],
   });
   const membersPublic = (room) =>
     [...room.members.values()].map((m) => ({ id: m.id, name: m.name, st: m.connected ? m.st : 'off', drift: m.drift }));
@@ -212,6 +281,56 @@ function createWatch({ sendTo, sendWs }) {
   }
   const sys = (room, text) => pushChat(room, { sys: true, text });
 
+  // passages SponsorBlock actifs (catégories cochées, pas annulés, bonne version de la vidéo)
+  const activeSegs = (room) =>
+    (room.sb || []).filter(
+      (x) => room.sbCats.has(x.c) && !room.sbIgnore.has(x.id) && !(room.dur && x.vd && Math.abs(x.vd - room.dur) > 3)
+    );
+
+  // Le saut est fait par le serveur pour tout le salon d'un coup : si chaque navigateur sautait
+  // de son côté, la synchro le ramènerait au début du sponsor.
+  function scheduleSkip(room) {
+    clearTimeout(room.sbTimer);
+    room.sbTimer = null;
+    if (!room.cur || !room.playing || !room.sb?.length) return;
+    const t = now();
+    const p = expected(room, t);
+    const segs = activeSegs(room);
+    // le prochain passage qui commence ici ou plus loin (si on saute volontairement au milieu d'un sponsor, on le laisse)
+    const next = segs.find((x) => x.s >= p - 0.35 && x.e > p + 0.3);
+    if (!next) return;
+    const wait = Math.max(0, room.at - t) + (Math.max(0, next.s - p) / room.rate) * 1000;
+    const seq = room.seq;
+    room.sbTimer = setTimeout(() => {
+      if (room.seq !== seq || !room.playing) return;
+      const pos = expected(room);
+      if (pos < next.s - 0.3 || pos >= next.e - 0.3) return scheduleSkip(room);
+      // passages qui se chevauchent ou se suivent : on saute toute la chaîne
+      let end = next.e;
+      for (const x of activeSegs(room)) if (x.s <= end + 0.5 && x.e > end) end = x.e;
+      rebase(room);
+      room.pos = room.dur ? Math.min(end, room.dur) : end;
+      schedule(room);
+      broadcast(room, { act: 'skip', by: 'SponsorBlock', cat: next.c, from: next.s, to: room.pos, uuid: next.id });
+      sys(room, `SponsorBlock : ${SB_LABEL[next.c] || 'passage'} sauté (${fmtTime(next.s)} → ${fmtTime(room.pos)})`);
+      reportSkip(next.id);
+    }, wait);
+  }
+  const schedule = (room) => {
+    scheduleEnd(room);
+    scheduleSkip(room);
+  };
+
+  async function loadSegments(room) {
+    const { seq, cur } = room;
+    if (!cur || cur.kind !== 'yt') return;
+    const segs = await fetchSegments(cur.id);
+    if (room.seq !== seq || rooms.get(room.code) !== room) return;
+    room.sb = segs || [];
+    scheduleSkip(room);
+    if (room.sb.length) broadcast(room, { act: 'sb' });
+  }
+
   // fin de vidéo calculée par le serveur (ne dépend d'aucun client)
   function scheduleEnd(room) {
     clearTimeout(room.endTimer);
@@ -235,7 +354,10 @@ function createWatch({ sendTo, sendWs }) {
     room.pos = item.start || 0;
     room.playing = true;
     room.at = now() + START_LEAD;
-    scheduleEnd(room);
+    room.sb = null;
+    room.sbIgnore = new Set();
+    schedule(room);
+    loadSegments(room).catch((e) => console.error('sponsorblock', e));
     broadcast(room, { act, by: byName });
     sys(room, byName ? `${byName} lance « ${item.title} »` : `À suivre : « ${item.title} »`);
   }
@@ -247,7 +369,7 @@ function createWatch({ sendTo, sendWs }) {
     rebase(room);
     room.playing = false;
     if (room.dur) room.pos = room.dur;
-    scheduleEnd(room);
+    schedule(room);
     broadcast(room, { act: 'ended' });
   }
 
@@ -269,6 +391,10 @@ function createWatch({ sendTo, sendWs }) {
       chatTimes: new Map(),
       endTimer: null,
       emptyTimer: null,
+      sb: null,
+      sbCats: new Set(SB_DEFAULT),
+      sbIgnore: new Set(),
+      sbTimer: null,
       membersDirty: false,
       errSeq: -1,
     };
@@ -281,6 +407,7 @@ function createWatch({ sendTo, sendWs }) {
   }
   function destroy(room) {
     clearTimeout(room.endTimer);
+    clearTimeout(room.sbTimer);
     clearTimeout(room.emptyTimer);
     rooms.delete(room.code);
   }
@@ -323,8 +450,10 @@ function createWatch({ sendTo, sendWs }) {
       const at = num(c.at, 0, Date.now(), Date.now());
       room.chat.push(c.sys ? { id: ++room.chatSeq, at, sys: true, text } : { id: ++room.chatSeq, at, uid: Number(c.uid) || 0, name: cleanText(c.name, 24) || '?', text });
     }
+    if (Array.isArray(snap.sbCats)) room.sbCats = new Set(snap.sbCats.filter((c) => SB_CATS.includes(c)));
     rooms.set(code, room);
-    scheduleEnd(room);
+    schedule(room);
+    loadSegments(room).catch((e) => console.error('sponsorblock', e));
     return room;
   }
 
@@ -371,7 +500,7 @@ function createWatch({ sendTo, sendWs }) {
       if (room.playing) {
         rebase(room);
         room.playing = false;
-        scheduleEnd(room);
+        schedule(room);
       }
       clearTimeout(room.emptyTimer);
       room.emptyTimer = setTimeout(() => destroy(room), EMPTY_TTL);
@@ -427,7 +556,7 @@ function createWatch({ sendTo, sendWs }) {
         rebase(room);
         if (room.dur && room.pos >= room.dur - 0.5) room.pos = 0; // relancer une vidéo finie
         room.playing = true;
-        scheduleEnd(room);
+        schedule(room);
         return broadcast(room, { act: 'play', ...by });
       }
       case 'w:pause': {
@@ -437,7 +566,7 @@ function createWatch({ sendTo, sendWs }) {
         const p = num(msg.pos, 0, room.dur || 86400, null);
         if (p != null && Math.abs(p - room.pos) < 3) room.pos = p;
         room.playing = false;
-        scheduleEnd(room);
+        schedule(room);
         return broadcast(room, { act: 'pause', ...by });
       }
       case 'w:seek': {
@@ -445,7 +574,7 @@ function createWatch({ sendTo, sendWs }) {
         if (!room.cur || p == null) return;
         rebase(room);
         room.pos = p;
-        scheduleEnd(room);
+        schedule(room);
         return broadcast(room, { act: 'seek', ...by });
       }
       case 'w:rate': {
@@ -453,7 +582,7 @@ function createWatch({ sendTo, sendWs }) {
         if (!room.cur || !RATES.includes(r) || r === room.rate) return;
         rebase(room);
         room.rate = r;
-        scheduleEnd(room);
+        schedule(room);
         return broadcast(room, { act: 'rate', ...by });
       }
       case 'w:load':
@@ -494,7 +623,7 @@ function createWatch({ sendTo, sendWs }) {
         const d = num(msg.d, 1, 86400, null);
         if (!d) return;
         room.dur = d;
-        scheduleEnd(room);
+        schedule(room);
         return broadcast(room, { act: 'dur' });
       }
       case 'w:ended': {
@@ -518,6 +647,27 @@ function createWatch({ sendTo, sendWs }) {
           room.membersDirty = true;
         }
         return;
+      }
+      case 'w:sbcats': {
+        if (!Array.isArray(msg.cats)) return;
+        const cats = new Set(msg.cats.filter((c) => SB_CATS.includes(c)));
+        if (cats.size === room.sbCats.size && [...cats].every((c) => room.sbCats.has(c))) return;
+        room.sbCats = cats;
+        scheduleSkip(room);
+        return broadcast(room, { act: 'sbcats', ...by });
+      }
+      case 'w:unskip': {
+        // « Revoir » : on revient au début du passage et on ne le saute plus pour cette vidéo
+        const seg = (room.sb || []).find((x) => x.id === msg.uuid);
+        if (!seg || !room.cur) return;
+        // tous les passages sautés d'un coup (chaîne qui se chevauche) sont gardés
+        let end = seg.e;
+        for (const x of activeSegs(room)) if (x.s <= end + 0.5 && x.e > end) end = x.e;
+        for (const x of room.sb) if (x.s < end && x.e > seg.s) room.sbIgnore.add(x.id);
+        rebase(room);
+        room.pos = seg.s;
+        schedule(room);
+        return broadcast(room, { act: 'unskip', ...by });
       }
       case 'w:chat': {
         const text = cleanText(msg.text, 400);

@@ -196,17 +196,30 @@
                 <button id="w-unlock" class="primary big w-unlock hidden">Cliquer pour lancer la vidéo</button>
                 <button id="w-sound" class="w-sound hidden">Activer le son</button>
                 <div id="w-toast" class="w-toast"></div>
+                <div id="w-skipbar" class="w-skipbar hidden"><span id="w-skiptxt"></span><button id="w-unskip">Revoir</button></div>
               </div>
               <div class="w-controls">
                 <button id="w-pp" class="w-ico i-play" title="Lecture (espace)" aria-label="Lecture"></button>
                 <button id="w-nextb" class="w-ico i-next" title="Vidéo suivante" aria-label="Vidéo suivante"></button>
                 <span id="w-time" class="w-time">0:00 / 0:00</span>
-                <input id="w-seek" class="w-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position">
+                <div class="w-seekwrap">
+                  <div class="w-seekbg"></div>
+                  <div id="w-seekfill" class="w-seekfill"></div>
+                  <div id="w-segs" class="w-segs"></div>
+                  <input id="w-seek" class="w-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position">
+                </div>
                 <span id="w-sync" class="w-sync"></span>
+                <button id="w-sbbtn" class="w-sbbtn" title="SponsorBlock : passages sautés automatiquement" aria-label="SponsorBlock">SB</button>
                 <select id="w-rate" class="w-rate" aria-label="Vitesse" title="Vitesse (pour tout le monde)"></select>
                 <button id="w-mute" class="w-ico i-vol" title="Couper le son (m)" aria-label="Son"></button>
                 <input id="w-vol" class="w-vol" type="range" min="0" max="100" value="80" aria-label="Volume">
                 <button id="w-fs" class="w-ico i-fs" title="Plein écran (f)" aria-label="Plein écran"></button>
+              </div>
+              <div id="w-sbpop" class="win w-sbpop hidden" data-title="sponsorblock.exe">
+                <p class="small w-sbhelp">Passages sautés automatiquement, pour tout le salon :</p>
+                <div id="w-sbcats" class="w-sbcats"></div>
+                <p id="w-sbinfo" class="muted small"></p>
+                <p class="muted w-sbcredit">Données <a href="https://sponsor.ajay.app" target="_blank" rel="noopener">SponsorBlock</a> (CC BY-NC-SA 4.0)</p>
               </div>
             </div>
           </div>
