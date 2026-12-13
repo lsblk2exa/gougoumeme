@@ -1,3 +1,10 @@
 node_modules/
 .env
 *.log
+__pycache__/
+*.pyc
+# fichiers de test / cookies
+app/c
+*.cookies
+# inventaire réel (IP locales) : hors du repo
+infra/inventory.ini

@@ -1,0 +1,79 @@
+- name: Paquets
+  ansible.builtin.apt:
+    name: [git, python3, iptables]
+    state: present
+
+- name: Docker installé
+  ansible.builtin.shell: curl -fsSL https://get.docker.com | sh
+  args:
+    creates: /usr/bin/docker
+
+- name: Dossier de l'app
+  ansible.builtin.file:
+    path: "{{ memes_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Variables de l'app (.env)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ memes_dir }}/.env"
+    mode: "0600"
+  no_log: true
+  notify: Relancer l'app
+
+- name: docker-compose.yml
+  ansible.builtin.copy:
+    src: docker-compose.yml
+    dest: "{{ memes_dir }}/docker-compose.yml"
+    mode: "0644"
+  notify: Relancer l'app
+
+- name: Hook de déploiement (appelé par GitHub Actions)
+  ansible.builtin.copy:
+    src: deploy-hook.py
+    dest: "{{ memes_dir }}/deploy-hook.py"
+    mode: "0755"
+  notify: Redémarrer le hook
+
+- name: Service du hook
+  ansible.builtin.copy:
+    src: memes-deploy-hook.service
+    dest: /etc/systemd/system/memes-deploy-hook.service
+    mode: "0644"
+  notify: Redémarrer le hook
+
+- name: Script pare-feu (3000/9000 réservés à Caddy et Hermes)
+  ansible.builtin.template:
+    src: memes-firewall.sh.j2
+    dest: "{{ memes_dir }}/memes-firewall.sh"
+    mode: "0700"
+  notify: Appliquer le pare-feu
+
+- name: Service pare-feu
+  ansible.builtin.copy:
+    src: memes-firewall.service
+    dest: /etc/systemd/system/memes-firewall.service
+    mode: "0644"
+  notify: Appliquer le pare-feu
+
+- name: Code du site (premier déploiement ; ensuite c'est le hook qui met à jour)
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ memes_dir }}/repo"
+    update: false
+  register: repo_clone
+  notify: Relancer l'app
+
+- name: Ancien dossier de la première install
+  ansible.builtin.file:
+    path: "{{ memes_dir }}/src"
+    state: absent
+
+- name: Services actifs au démarrage
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop: [docker, memes-deploy-hook, memes-firewall]

@@ -1,0 +1,16 @@
+- name: Relancer l'app
+  ansible.builtin.command: docker compose up -d --build --remove-orphans
+  args:
+    chdir: "{{ memes_dir }}"
+
+- name: Redémarrer le hook
+  ansible.builtin.systemd:
+    name: memes-deploy-hook
+    state: restarted
+    daemon_reload: true
+
+- name: Appliquer le pare-feu
+  ansible.builtin.systemd:
+    name: memes-firewall
+    state: restarted
+    daemon_reload: true

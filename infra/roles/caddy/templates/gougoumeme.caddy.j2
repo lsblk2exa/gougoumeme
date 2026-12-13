@@ -1,0 +1,12 @@
+# Géré par Ansible (repo gougoumeme, infra/roles/caddy). Tunnel Cloudflare -> ici.
+http://{{ public_host }} {
+	request_body {
+		max_size 16MB
+	}
+	handle /_deploy {
+		reverse_proxy {{ app_ip }}:9000
+	}
+	handle {
+		reverse_proxy {{ app_ip }}:3000
+	}
+}

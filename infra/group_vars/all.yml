@@ -1,0 +1,19 @@
+# Variables non secrètes. Les secrets sont lus sur la machine qui lance Ansible
+# (Hermes) dans {{ secrets_dir }} : db.pass, admin.pass, admin.path. Jamais dans git.
+secrets_dir: "{{ lookup('env', 'MEMES_SECRETS') | default('/root/homelab/memes', true) }}"
+
+repo_url: https://github.com/lsblk2exa/gougoumeme.git
+public_host: gougoumeme.milfhunter.mom
+
+app_ip: "{{ hostvars['memes-app'].ansible_host }}"
+db_ip: "{{ hostvars['memes-db'].ansible_host }}"
+caddy_ip: "{{ hostvars['caddy-proxy'].ansible_host }}"
+
+memes_dir: /opt/memes
+db_name: memes
+db_user: memes
+backup_keep_days: 14
+
+db_password: "{{ lookup('file', secrets_dir + '/db.pass') }}"
+admin_password: "{{ lookup('file', secrets_dir + '/admin.pass') }}"
+admin_path: "{{ lookup('file', secrets_dir + '/admin.path') }}"

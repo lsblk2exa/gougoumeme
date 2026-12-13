@@ -1,0 +1,17 @@
+# Infra complète de gougoumeme : ansible-playbook site.yml
+# (le code du site, lui, est déployé par GitHub Actions -> hook OIDC)
+- name: Base commune (SSH, mises à jour auto)
+  hosts: memes
+  roles: [common]
+
+- name: Base de données PostgreSQL
+  hosts: db
+  roles: [db]
+
+- name: Serveur applicatif (Docker, hook de déploiement, pare-feu)
+  hosts: app
+  roles: [app]
+
+- name: Reverse proxy Caddy
+  hosts: caddy
+  roles: [caddy]

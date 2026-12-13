@@ -33,7 +33,7 @@ jobs:
           node --check server.js
           node --check db.js
           node --check public/app.js
-          python3 -m py_compile ../deploy/app/deploy-hook.py
+          python3 -m py_compile ../infra/roles/app/files/deploy-hook.py
 
       - name: Build de l'image Docker (test)
         run: docker build -t gougoumeme:ci app

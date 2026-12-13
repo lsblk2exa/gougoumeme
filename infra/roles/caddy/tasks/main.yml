@@ -1,0 +1,29 @@
+# Le site a son propre fichier, importé par le Caddyfile principal
+# (les autres sites du Caddyfile ne sont pas touchés).
+- name: Dossier des sites
+  ansible.builtin.file:
+    path: /etc/caddy/sites
+    state: directory
+    mode: "0755"
+
+- name: Site gougoumeme
+  ansible.builtin.template:
+    src: gougoumeme.caddy.j2
+    dest: /etc/caddy/sites/gougoumeme.caddy
+    mode: "0644"
+  notify: Recharger caddy
+
+- name: Retirer l'ancien bloc écrit à la main dans le Caddyfile
+  ansible.builtin.replace:
+    path: /etc/caddy/Caddyfile
+    regexp: '(?s)\n(# Meme Factory[^\n]*\n)?http://{{ public_host | regex_escape }} \{.*?\n\}\n?'
+    replace: "\n"
+    backup: true
+  notify: Recharger caddy
+
+- name: Import des sites
+  ansible.builtin.lineinfile:
+    path: /etc/caddy/Caddyfile
+    line: "import sites/*.caddy"
+    insertafter: EOF
+  notify: Recharger caddy

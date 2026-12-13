@@ -1,0 +1,74 @@
+- name: PostgreSQL installé
+  ansible.builtin.apt:
+    name: postgresql
+    state: present
+
+- name: Version de PostgreSQL
+  ansible.builtin.shell: ls /etc/postgresql | sort -V | tail -1
+  register: pg_ver
+  changed_when: false
+  check_mode: false
+
+- name: Écoute sur le réseau
+  ansible.builtin.lineinfile:
+    path: "/etc/postgresql/{{ pg_ver.stdout }}/main/postgresql.conf"
+    regexp: "^#?listen_addresses"
+    line: "listen_addresses = '*'"
+  notify: Redémarrer postgresql
+
+- name: Accès réservé au serveur app (SSL + mot de passe)
+  ansible.builtin.lineinfile:
+    path: "/etc/postgresql/{{ pg_ver.stdout }}/main/pg_hba.conf"
+    regexp: "^hostssl {{ db_name }} {{ db_user }} "
+    line: "hostssl {{ db_name }} {{ db_user }} {{ app_ip }}/32 scram-sha-256"
+  notify: Recharger postgresql
+
+- name: Appliquer la config maintenant
+  ansible.builtin.meta: flush_handlers
+
+- name: Rôle PostgreSQL existe
+  ansible.builtin.command: runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='{{ db_user }}'"
+  register: role_exists
+  changed_when: false
+  check_mode: false
+
+- name: Créer le rôle
+  ansible.builtin.command: runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "CREATE ROLE {{ db_user }} LOGIN PASSWORD '{{ db_password }}'"
+  when: role_exists.stdout != "1"
+  no_log: true
+
+- name: Le mot de passe du rôle est le bon
+  ansible.builtin.command: psql -h 127.0.0.1 -U {{ db_user }} -d postgres -tAc "SELECT 1"
+  environment: { PGPASSWORD: "{{ db_password }}" }
+  register: pw_ok
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  no_log: true
+
+- name: Remettre le mot de passe du rôle
+  ansible.builtin.command: runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "ALTER ROLE {{ db_user }} PASSWORD '{{ db_password }}'"
+  when: pw_ok.rc != 0
+  no_log: true
+
+- name: Base existe
+  ansible.builtin.command: runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='{{ db_name }}'"
+  register: db_exists
+  changed_when: false
+  check_mode: false
+
+- name: Créer la base
+  ansible.builtin.command: runuser -u postgres -- createdb -O {{ db_user }} {{ db_name }}
+  when: db_exists.stdout != "1"
+
+- name: Script de sauvegarde
+  ansible.builtin.copy:
+    src: memes-backup.sh
+    dest: /usr/local/bin/memes-backup
+    mode: "0755"
+
+- name: Sauvegarde chaque nuit
+  ansible.builtin.copy:
+    dest: /etc/cron.d/memes-backup
+    content: "30 3 * * * root /usr/local/bin/memes-backup\n"
+    mode: "0644"
