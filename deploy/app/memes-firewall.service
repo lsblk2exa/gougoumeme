@@ -1,0 +1,12 @@
+[Unit]
+Description=Pare-feu memes (ports 3000/9000 réservés à Caddy)
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /opt/memes/memes-firewall.sh
+
+[Install]
+WantedBy=multi-user.target
