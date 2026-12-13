@@ -191,7 +191,7 @@
               <div class="w-stage">
                 <div id="w-player" class="w-player"></div>
                 <div id="w-shield" class="w-shield" title="Clic : lecture / pause · double-clic : plein écran"></div>
-                <div id="w-empty" class="w-empty">Colle un lien ou cherche une vidéo juste en dessous.</div>
+                <div id="w-empty" class="w-empty">Colle un lien ou cherche une vidéo dans la fenêtre à droite.</div>
                 <div id="w-err" class="w-err hidden"></div>
                 <button id="w-unlock" class="primary big w-unlock hidden">Cliquer pour lancer la vidéo</button>
                 <button id="w-sound" class="w-sound hidden">Activer le son</button>
@@ -223,18 +223,10 @@
               </div>
             </div>
           </div>
-          <div class="win w-add" data-title="ajouter_une_video.exe">
-            <form id="w-form" class="row w-form">
-              <input id="w-url" placeholder="Lien YouTube ou .mp4, ou recherche YouTube…" autocomplete="off" maxlength="2000">
-              <button type="submit" class="primary">Lire</button>
-              <button type="button" id="w-queue-btn">+ File</button>
-            </form>
-            <p class="muted small">Un lien lance la vidéo (Lire) ou l'ajoute à la file (+ File). Du texte lance une recherche YouTube.</p>
-            <div id="w-results" class="w-results hidden"></div>
-          </div>
+          <div id="w-results" class="win w-results hidden" data-title="recherche_youtube.exe"></div>
         </div>
         <aside class="w-side">
-          <div class="win" data-title="salon.exe">
+          <div class="win w-salon" data-title="salon.exe">
             <div class="w-head">
               <div>
                 <div class="muted small">Code du salon</div>
@@ -247,7 +239,15 @@
             </div>
             <ul id="w-members" class="players w-members"></ul>
           </div>
-          <div class="win" data-title="file_attente.exe">
+          <div class="win w-add" data-title="ajouter_une_video.exe">
+            <form id="w-form" class="row w-form">
+              <input id="w-url" placeholder="Lien YouTube / .mp4, ou recherche…" title="Un lien : Lire le lance, + File l'ajoute à la file. Du texte : recherche YouTube." autocomplete="off" maxlength="2000">
+              <button type="submit" class="primary">Lire</button>
+              <button type="button" id="w-queue-btn">+ File</button>
+            </form>
+            <p class="muted small w-add-help">Un lien lance la vidéo (Lire) ou l'ajoute à la file (+ File). Du texte lance une recherche YouTube.</p>
+          </div>
+          <div class="win w-file" data-title="file_attente.exe">
             <div id="w-now" class="w-now"></div>
             <ol id="w-queue" class="w-queue"></ol>
             <p id="w-queue-empty" class="muted small">La file est vide.</p>

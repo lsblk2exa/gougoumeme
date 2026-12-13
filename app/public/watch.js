@@ -908,7 +908,7 @@
             'div',
             {},
             el('div', { className: 'muted small', textContent: 'En cours' }),
-            el('div', { className: 'w-now-t', textContent: c.title }),
+            el('div', { className: 'w-now-t', textContent: c.title, title: c.title }),
             el('div', { className: 'muted small', textContent: [c.author, c.by ? `ajouté par ${c.by}` : ''].filter(Boolean).join(' · ') })
           )
         : el('div', { className: 'muted small', textContent: 'Rien en cours.' })
@@ -1258,6 +1258,7 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#w-results').classList.contains('hidden')) return closeResults();
     if (!S.visible || !S.code || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = e.target?.tagName || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || e.target?.isContentEditable) return;
@@ -1295,7 +1296,10 @@
     for (const it of items) {
       const url = `https://www.youtube.com/watch?v=${it.id}`;
       const playB = el('button', { className: 'primary', textContent: 'Lire' });
-      playB.addEventListener('click', () => send({ t: 'w:load', url }));
+      playB.addEventListener('click', () => {
+        send({ t: 'w:load', url });
+        closeResults();
+      });
       const qB = el('button', { textContent: '+ File' });
       qB.addEventListener('click', () => {
         send({ t: 'w:queue', url });

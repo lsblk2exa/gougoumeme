@@ -521,3 +521,76 @@ body[data-tab=watch] .credits-link { display: none; }
   .subnav { margin: 10px 8px 0; }
   .sub { padding: 6px 10px 5px; font-size: 14px; }
 }
+
+/* ---------- salon Watch2gether : tout tient dans l'écran, sans défiler ---------- */
+.w-main { position: relative; }
+.win.w-results { position: absolute; inset: 0; z-index: 7; margin: 0; overflow-y: auto; padding: 42px 12px 12px; }
+.w-results .w-res-grid { max-height: none; overflow: visible; }
+.w-side .win { padding: 42px 12px 12px; }
+.w-add-help { margin: 6px 0 0; }
+.w-add .w-form button { padding: 7px 10px; }
+
+@media (min-width: 1001px) and (min-height: 560px) {
+  body.watching[data-tab=watch] #app-view { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+  body.watching[data-tab=watch] .topbar { flex: none; position: static; }
+  body.watching[data-tab=watch] #watch-panel { flex: 1; min-height: 0; padding: 14px 16px 12px; }
+  body.watching[data-tab=watch] #watch-room { height: 100%; }
+  body.watching[data-tab=watch] .w-layout { grid-template-columns: minmax(0, 1fr) 370px; gap: 16px; align-items: stretch; }
+  body.watching[data-tab=watch] .w-main { display: flex; flex-direction: column; min-height: 0; }
+  body.watching[data-tab=watch] .w-player-win { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.watching[data-tab=watch] .w-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.watching[data-tab=watch] .w-stage { flex: 1; min-height: 0; aspect-ratio: auto; }
+  /* colonne de droite : chaque fenêtre prend sa place, la file et le chat défilent à l'intérieur */
+  body.watching[data-tab=watch] .w-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 8px 8px 0; }
+  body.watching[data-tab=watch] .w-salon, body.watching[data-tab=watch] .w-add { flex: none; }
+  body.watching[data-tab=watch] .w-head { margin-bottom: 8px; }
+  body.watching[data-tab=watch] .w-code { font-size: 30px; letter-spacing: 5px; text-shadow: 3px 3px 0 var(--cyan), 5px 5px 0 var(--pink); }
+  body.watching[data-tab=watch] .w-members { max-height: 98px; overflow-y: auto; }
+  body.watching[data-tab=watch] .w-file #w-queue-empty { margin: 0 0 8px; }
+  body.watching[data-tab=watch] .w-add-help { display: none; }
+  body.watching[data-tab=watch] .w-file { flex: 1.15 1 0; min-height: 190px; display: flex; flex-direction: column; }
+  body.watching[data-tab=watch] .w-file .w-queue { flex: 1 1 auto; min-height: 0; max-height: none; }
+  body.watching[data-tab=watch] .w-file .w-now, body.watching[data-tab=watch] .w-file #w-next { flex: none; }
+  body.watching[data-tab=watch] .w-chat { flex: 1 1 0; min-height: 190px; display: flex; flex-direction: column; }
+  body.watching[data-tab=watch] .w-chat-log { flex: 1; height: auto; min-height: 70px; }
+}
+@media (min-width: 1001px) and (max-height: 860px) {
+  .w-add-help { display: none; }
+  .w-now { padding: 5px 8px; margin-bottom: 6px; }
+  .w-side .win { padding-top: 40px; }
+}
+
+/* file d'attente compacte : miniature à gauche, titre + boutons à droite */
+.w-queue li { grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: 3px 8px; padding: 5px; }
+.w-queue img, .w-qfile { grid-row: span 2; width: 72px; height: 41px; }
+.w-qinfo { line-height: 1.2; }
+.w-qinfo .small { font-size: 11px; }
+.w-qbtns { grid-column: 2; }
+.w-qbtns button { padding: 1px 7px; font-size: 11px; box-shadow: inset -2px -2px 0 var(--lav), inset 2px 2px 0 #fff; }
+.w-now-t, .w-now .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* petits écrans (portables) : colonne de droite plus compacte */
+@media (min-width: 1001px) and (max-height: 760px) {
+  body.watching[data-tab=watch] .topbar { margin-top: 6px; padding: 4px 12px; }
+  body.watching[data-tab=watch] #watch-panel { padding-top: 8px; padding-bottom: 8px; }
+  body.watching[data-tab=watch] .w-side { gap: 8px; }
+  body.watching[data-tab=watch] .w-side .win { padding: 38px 10px 8px; }
+  body.watching[data-tab=watch] .w-head { margin-bottom: 6px; }
+  body.watching[data-tab=watch] .w-head .muted { display: none; }
+  body.watching[data-tab=watch] .w-code { font-size: 22px; letter-spacing: 4px; }
+  body.watching[data-tab=watch] .w-head-btns { display: flex; gap: 6px; }
+  body.watching[data-tab=watch] .w-head-btns button { padding: 3px 8px; font-size: 12px; }
+  body.watching[data-tab=watch] .w-members { max-height: 64px; }
+  body.watching[data-tab=watch] .w-members li { padding: 3px 6px; }
+  body.watching[data-tab=watch] .w-file { min-height: 150px; }
+  body.watching[data-tab=watch] .w-file #w-next { padding: 4px 10px; font-size: 13px; }
+  body.watching[data-tab=watch] .w-chat { min-height: 160px; }
+  body.watching[data-tab=watch] .w-now { padding: 3px 8px; }
+  body.watching[data-tab=watch] .w-now .muted { display: none; }
+  body.watching[data-tab=watch] .w-code { line-height: 1.25; text-shadow: 2px 2px 0 var(--cyan), 3px 3px 0 var(--pink); }
+}
+/* la file garde toujours de quoi montrer au moins une vidéo */
+@media (min-width: 1001px) and (min-height: 560px) {
+  body.watching[data-tab=watch] .w-file .w-queue { min-height: 54px; }
+  body.watching[data-tab=watch] .w-file .w-queue:empty { min-height: 0; }
+}
