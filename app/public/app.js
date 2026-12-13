@@ -308,6 +308,66 @@ setInterval(() => {
   draw();
 }, 530);
 
+// ---------- sélecteur de couleur maison (style du site) ----------
+const PALETTE = [
+  '#ffffff', '#000000', '#ff3e7f', '#ff8fe0', '#c8b4ff', '#6a5cf0', '#8ff0ff', '#7cff4f',
+  '#fff35c', '#ffb547', '#ff5b3b', '#d1002f', '#3b2a73', '#1e88ff', '#00b894', '#8a8a99',
+];
+let openPop = null;
+function closePop() {
+  if (openPop) openPop.remove();
+  openPop = null;
+}
+document.addEventListener('pointerdown', (e) => {
+  if (openPop && !openPop.contains(e.target) && !e.target.closest('.cswatch')) closePop();
+});
+document.addEventListener('keydown', (e) => e.key === 'Escape' && closePop());
+function colorPicker(value, label, onChange) {
+  const btn = el('button', { className: 'cswatch', type: 'button', title: `Couleur du ${label}` });
+  const set = (v) => {
+    value = v;
+    btn.style.setProperty('--c', v);
+  };
+  set(value);
+  btn.addEventListener('click', () => {
+    if (openPop && openPop._owner === btn) return closePop();
+    closePop();
+    const pop = el('div', { className: 'cpop' });
+    pop._owner = btn;
+    pop.dataset.title = `couleur_${label}.exe`;
+    const grid = el('div', { className: 'cgrid' });
+    for (const c of PALETTE) {
+      const s = el('button', { type: 'button', className: 'cchip' + (c === value ? ' on' : ''), title: c });
+      s.style.setProperty('--c', c);
+      s.addEventListener('click', () => {
+        set(c);
+        onChange(c);
+        closePop();
+      });
+      grid.append(s);
+    }
+    const hex = el('input', { value, maxLength: 7, spellcheck: false, className: 'chex' });
+    const prev = el('span', { className: 'cprev' });
+    prev.style.setProperty('--c', value);
+    hex.addEventListener('input', () => {
+      const v = hex.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+        set(v.toLowerCase());
+        prev.style.setProperty('--c', v);
+        onChange(v.toLowerCase());
+      }
+    });
+    pop.append(grid, el('div', { className: 'crow' }, prev, hex));
+    document.body.append(pop);
+    const r = btn.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + window.scrollX - w / 2 + r.width / 2))}px`;
+    pop.style.top = `${r.bottom + window.scrollY + 8}px`;
+    openPop = pop;
+  });
+  return btn;
+}
+
 function renderBoxes() {
   const wrap = $('#boxes');
   wrap.replaceChildren();
@@ -337,14 +397,12 @@ function renderBoxes() {
       b.size = size.value / 100;
       draw();
     });
-    const color = el('input', { type: 'color', value: b.color, title: 'Couleur' });
-    color.addEventListener('input', () => {
-      b.color = color.value;
+    const color = colorPicker(b.color, 'texte', (v) => {
+      b.color = v;
       draw();
     });
-    const stroke = el('input', { type: 'color', value: b.stroke === 'none' ? '#000000' : b.stroke, title: 'Contour' });
-    stroke.addEventListener('input', () => {
-      b.stroke = stroke.value;
+    const stroke = colorPicker(b.stroke === 'none' ? '#000000' : b.stroke, 'contour', (v) => {
+      b.stroke = v;
       draw();
     });
     const upper = el('button', { textContent: b.upper ? 'AA' : 'Aa', title: 'Majuscules' });

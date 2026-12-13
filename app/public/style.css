@@ -282,3 +282,26 @@ body.game-mode #save-msg { display: none !important; }
   .topbar nav { order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; }
   .room-code { font-size: 40px; }
 }
+
+/* ---------- sélecteur de couleur ---------- */
+.cswatch { width: 34px; height: 34px; padding: 0; flex: none; background: var(--c); box-shadow: inset 0 0 0 3px #fff, 3px 3px 0 rgba(55, 35, 95, 0.35); }
+.cswatch:hover:not(:disabled) { background: var(--c); outline: 2px solid var(--pink); }
+.cpop {
+  position: absolute; z-index: 50; width: 236px;
+  background: var(--win); border: var(--px) solid var(--edge);
+  box-shadow: inset 0 0 0 var(--px) var(--cyan), var(--shadow);
+  padding: 40px 12px 12px; display: grid; gap: 10px;
+}
+.cpop::before {
+  content: attr(data-title); position: absolute; left: var(--px); right: var(--px); top: var(--px);
+  height: 26px; padding: 0 30px 0 28px; font: 400 11px/26px 'Silkscreen', monospace; color: var(--edge); text-align: left;
+  background: linear-gradient(var(--edge), var(--edge)) no-repeat 7px 6px / 14px 14px, var(--bar);
+  border-bottom: var(--px) solid var(--cyan); white-space: nowrap; overflow: hidden;
+}
+.cgrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.cchip { aspect-ratio: 1; padding: 0; background: var(--c); border: 2px solid var(--edge); box-shadow: inset 0 0 0 2px #fff; }
+.cchip:hover:not(:disabled) { background: var(--c); outline: 2px solid var(--pink); }
+.cchip.on { outline: 3px solid var(--neon); }
+.crow { display: flex; gap: 8px; align-items: center; }
+.cprev { width: 34px; height: 34px; flex: none; background: var(--c); border: 2px solid var(--edge); box-shadow: inset 0 0 0 2px #fff; }
+.chex { font-family: 'Silkscreen', monospace; text-transform: lowercase; }
