@@ -69,6 +69,8 @@ function showView(v) {
   $('#create-panel').classList.toggle('hidden', v !== 'create');
   $('#templates-panel').classList.toggle('hidden', v !== 'templates');
   $('#gallery-panel').classList.toggle('hidden', v !== 'gallery' && v !== 'mine');
+  $('#admin-panel').classList.toggle('hidden', v !== 'admin');
+  if (v === 'admin') openAdmin();
   if (v === 'templates') renderAllTemplates();
   if (v === 'gallery' || v === 'mine') {
     galleryMode = v;
@@ -1027,5 +1029,96 @@ setInterval(() => {
   $('#gv-timer').textContent = txt;
   $('#gc-timer').classList.toggle('urgent', s <= 10);
 }, 250);
+
+// ===================== ADMIN =====================
+const adminSel = new Set();
+let adminLast = null;
+function updateAdminBtn() {
+  $('#admin-del').textContent = `Supprimer (${adminSel.size})`;
+  $('#admin-del').disabled = adminSel.size === 0;
+}
+async function openAdmin() {
+  me = await api('/api/me').catch(() => me);
+  $('#admin-login').classList.toggle('hidden', !!me?.is_admin);
+  $('#admin-main').classList.toggle('hidden', !me?.is_admin);
+  if (me?.is_admin) loadAdmin(true);
+  else setTimeout(() => $('#admin-pass').focus(), 0);
+}
+async function loadAdmin(reset) {
+  if (reset) {
+    adminLast = null;
+    adminSel.clear();
+    $('#admin-grid').replaceChildren();
+    updateAdminBtn();
+    api('/api/admin/stats')
+      .then((s) => ($('#admin-stats').textContent = `${s.memes} memes · ${s.users} pseudos · ${(s.bytes / 1048576).toFixed(1)} Mo`))
+      .catch(() => {});
+  }
+  const p = new URLSearchParams();
+  if (adminLast) p.set('before', adminLast);
+  const q = $('#admin-search').value.trim();
+  if (q) p.set('q', q);
+  const rows = await api('/api/memes?' + p);
+  for (const m of rows) {
+    const cb = el('input', { type: 'checkbox' });
+    const tile = el(
+      'label',
+      { className: 'atile' },
+      cb,
+      el('img', { src: `/m/${m.id}`, alt: '', loading: 'lazy' }),
+      el('span', { className: 'ainfo', textContent: `#${m.id} · ${m.author || '?'} · ${m.title || m.template_name || ''}` })
+    );
+    tile.dataset.title = `meme_${m.id}.jpg`;
+    cb.addEventListener('change', () => {
+      cb.checked ? adminSel.add(m.id) : adminSel.delete(m.id);
+      tile.classList.toggle('sel', cb.checked);
+      updateAdminBtn();
+    });
+    tile._id = m.id;
+    $('#admin-grid').append(tile);
+  }
+  if (rows.length) adminLast = rows[rows.length - 1].id;
+  $('#admin-more').classList.toggle('hidden', rows.length < 30);
+}
+$('#admin-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#admin-error').textContent = '';
+  try {
+    await api('/api/admin/login', { method: 'POST', body: { password: $('#admin-pass').value } });
+    $('#admin-pass').value = '';
+    openAdmin();
+  } catch (err) {
+    $('#admin-error').textContent = err.message;
+  }
+});
+$('#admin-out').addEventListener('click', async () => {
+  await api('/api/admin/logout', { method: 'POST' }).catch(() => {});
+  openAdmin();
+});
+$('#admin-more').addEventListener('click', () => loadAdmin(false));
+let adminT;
+$('#admin-search').addEventListener('input', () => {
+  clearTimeout(adminT);
+  adminT = setTimeout(() => loadAdmin(true), 300);
+});
+$('#admin-all').addEventListener('click', () => {
+  const tiles = [...document.querySelectorAll('#admin-grid .atile')];
+  const all = tiles.every((t) => adminSel.has(t._id));
+  for (const t of tiles) {
+    const cb = t.querySelector('input');
+    cb.checked = !all;
+    cb.dispatchEvent(new Event('change'));
+  }
+});
+$('#admin-del').addEventListener('click', async () => {
+  if (!adminSel.size || !confirm(`Supprimer définitivement ${adminSel.size} meme(s) ?`)) return;
+  try {
+    const r = await api('/api/admin/memes/delete', { method: 'POST', body: { ids: [...adminSel] } });
+    alert(`${r.deleted} meme(s) supprimé(s).`);
+    loadAdmin(true);
+  } catch (err) {
+    alert(err.message);
+  }
+});
 
 boot();

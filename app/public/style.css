@@ -62,7 +62,7 @@ h1, h2, h3, .logo, .chrome-text, .room-code, .timer, .pill { font-family: 'Silks
 
 /* ---------- fenêtres ---------- */
 .auth-card, .templates, .controls, .canvas-wrap, .play-hero, .lobby, .vote-stage, .results,
-.card, .tcard, .rmeme, .wait, .lightbox-win {
+.card, .tcard, .rmeme, .wait, .admin-box, .atile, .lightbox-win {
   position: relative;
   background: var(--win);
   border: var(--px) solid var(--edge);
@@ -71,7 +71,7 @@ h1, h2, h3, .logo, .chrome-text, .room-code, .timer, .pill { font-family: 'Silks
 }
 /* barre de titre */
 .auth-card::before, .templates::before, .controls::before, .canvas-wrap::before, .play-hero::before,
-.lobby::before, .vote-stage::before, .results::before, .card::before, .tcard::before, .rmeme::before, .wait::before {
+.lobby::before, .vote-stage::before, .results::before, .card::before, .tcard::before, .rmeme::before, .wait::before, .admin-box::before, .atile::before {
   content: attr(data-title);
   position: absolute; left: var(--px); right: var(--px); top: var(--px);
   height: 30px; line-height: 30px;
@@ -86,16 +86,16 @@ h1, h2, h3, .logo, .chrome-text, .room-code, .timer, .pill { font-family: 'Silks
 }
 /* boutons ▫ □ ✕ */
 .auth-card::after, .templates::after, .controls::after, .canvas-wrap::after, .play-hero::after,
-.lobby::after, .vote-stage::after, .results::after, .card::after, .tcard::after, .rmeme::after, .wait::after {
+.lobby::after, .vote-stage::after, .results::after, .card::after, .tcard::after, .rmeme::after, .wait::after, .admin-box::after, .atile::after {
   content: '';
   position: absolute; top: calc(var(--px) + 5px); right: calc(var(--px) + 8px);
   width: 68px; height: 20px; background: var(--btns) no-repeat;
   pointer-events: none;
 }
 /* petites fenêtres (cartes) */
-.card, .tcard, .rmeme { padding: 30px 0 0; }
-.card::before, .tcard::before, .rmeme::before { height: 22px; line-height: 22px; font-size: 10px; padding: 0 60px 0 24px; background: linear-gradient(var(--edge), var(--edge)) no-repeat 6px 5px / 12px 12px, var(--bar); }
-.card::after, .tcard::after, .rmeme::after { top: calc(var(--px) + 3px); right: calc(var(--px) + 4px); width: 52px; height: 16px; background-size: 52px 16px; }
+.card, .tcard, .rmeme, .atile { padding: 30px 0 0; }
+.card::before, .tcard::before, .rmeme::before, .atile::before { height: 22px; line-height: 22px; font-size: 10px; padding: 0 60px 0 24px; background: linear-gradient(var(--edge), var(--edge)) no-repeat 6px 5px / 12px 12px, var(--bar); }
+.card::after, .tcard::after, .rmeme::after, .atile::after { top: calc(var(--px) + 3px); right: calc(var(--px) + 4px); width: 52px; height: 16px; background-size: 52px 16px; }
 
 /* panneau noir néon (façon profil Steam) */
 .topbar, .game-bar {
@@ -350,3 +350,18 @@ body.game-mode #save-msg { display: none !important; }
   font: 400 16px/1.2 'Silkscreen', monospace; padding: 10px 14px; white-space: nowrap; pointer-events: none;
 }
 .peek-bubble.in { transform: translate(-50%, -50%) scale(1); }
+
+/* ---------- admin ---------- */
+#admin-panel { padding: 20px 16px; }
+.admin-box { max-width: 420px; margin: 40px auto; display: grid; gap: 10px; }
+.admin-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; background: var(--black); border: 2px solid var(--neon); padding: 8px; box-shadow: var(--shadow); }
+.admin-bar input { flex: 1; min-width: 180px; width: auto; background: #15151c; color: #fff; border-color: #444; box-shadow: none; }
+#admin-stats { color: var(--neon); font-family: 'Silkscreen', monospace; font-size: 13px; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+.atile { display: block; cursor: var(--cur-hover, pointer); }
+.atile input { position: absolute; left: 8px; top: 36px; width: 22px; height: 22px; z-index: 2; }
+.atile img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #fff; border-top: 2px solid var(--edge); }
+.atile .ainfo { display: block; padding: 5px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--win-2); }
+.atile.sel { outline: 4px solid var(--danger); }
+.atile.sel img { opacity: .55; }
+#admin-more { display: block; margin: 14px auto; }

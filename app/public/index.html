@@ -32,6 +32,7 @@
         <button class="nav" data-nav="templates">Templates</button>
         <button class="nav" data-nav="gallery">Galerie</button>
         <button class="nav" data-nav="mine">Mes memes</button>
+        <button class="nav" data-nav="admin">Admin</button>
       </nav>
       <span class="user"><span id="me"></span> <button id="logout" class="ghost">Changer de pseudo</button></span>
     </header>
@@ -167,6 +168,29 @@
         <span id="all-count" class="muted small"></span>
       </div>
       <div id="all-grid" class="all-grid"></div>
+    </main>
+
+    <!-- Admin -->
+    <main id="admin-panel" class="panel hidden">
+      <div id="admin-login" class="admin-box" data-title="admin.exe">
+        <p class="muted">Mot de passe admin</p>
+        <form id="admin-form" class="row">
+          <input id="admin-pass" type="password" autocomplete="current-password" placeholder="Mot de passe">
+          <button class="primary">Entrer</button>
+        </form>
+        <p id="admin-error" class="error"></p>
+      </div>
+      <div id="admin-main" class="hidden">
+        <div class="admin-bar">
+          <span id="admin-stats"></span>
+          <input id="admin-search" placeholder="Chercher (titre, template, pseudo)…">
+          <button id="admin-all">Tout sélectionner</button>
+          <button id="admin-del" class="primary" disabled>Supprimer (0)</button>
+          <button id="admin-out" class="ghost">Quitter l'admin</button>
+        </div>
+        <div id="admin-grid" class="admin-grid"></div>
+        <button id="admin-more" class="ghost hidden">Charger plus</button>
+      </div>
     </main>
 
     <!-- Galerie -->

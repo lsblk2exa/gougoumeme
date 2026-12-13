@@ -91,7 +91,7 @@ async function userFromCookie(header) {
   const token = parseCookies(header)[COOKIE];
   if (!token) return null;
   const { rows } = await pool.query(
-    `SELECT u.id, u.username, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.username, s.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [sha256(token)]
   );
@@ -148,6 +148,58 @@ app.post(
 );
 
 app.get('/api/me', auth, (req, res) => res.json(req.user));
+
+// ---------- admin (mot de passe dans ADMIN_PASSWORD, jamais lié au pseudo) ----------
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const admin = (req, res, next) => (req.user?.is_admin ? next() : res.status(403).json({ error: 'Réservé à l\'admin.' }));
+
+app.post(
+  '/api/admin/login',
+  rateLimit(8, 15 * 60 * 1000),
+  auth,
+  wrap(async (req, res) => {
+    const a = Buffer.from(sha256(String(req.body?.password || '')));
+    const b = Buffer.from(sha256(ADMIN_PASSWORD));
+    if (!ADMIN_PASSWORD || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'Mot de passe admin incorrect.' });
+    await pool.query('UPDATE sessions SET is_admin = TRUE WHERE token_hash = $1', [sha256(parseCookies(req.headers.cookie)[COOKIE])]);
+    res.json({ ok: true });
+  })
+);
+
+app.post(
+  '/api/admin/logout',
+  auth,
+  wrap(async (req, res) => {
+    await pool.query('UPDATE sessions SET is_admin = FALSE WHERE token_hash = $1', [sha256(parseCookies(req.headers.cookie)[COOKIE])]);
+    res.json({ ok: true });
+  })
+);
+
+app.post(
+  '/api/admin/memes/delete',
+  auth,
+  admin,
+  wrap(async (req, res) => {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(toInt).filter(Boolean).slice(0, 500);
+    if (!ids.length) return res.status(400).json({ error: 'Aucun meme sélectionné.' });
+    const { rowCount } = await pool.query('DELETE FROM memes WHERE id = ANY($1::int[])', [ids]);
+    res.json({ deleted: rowCount });
+  })
+);
+
+app.get(
+  '/api/admin/stats',
+  auth,
+  admin,
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT (SELECT count(*)::int FROM memes) AS memes, (SELECT count(*)::int FROM users) AS users,
+              (SELECT count(*)::int FROM templates) AS templates,
+              (SELECT coalesce(sum(octet_length(image)), 0)::bigint FROM memes) AS bytes`
+    );
+    res.json(rows[0]);
+  })
+);
 
 // ---------- templates ----------
 let imgflipCache = { at: 0, data: [] };
