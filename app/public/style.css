@@ -594,3 +594,13 @@ body[data-tab=watch] .credits-link { display: none; }
   body.watching[data-tab=watch] .w-file .w-queue { min-height: 54px; }
   body.watching[data-tab=watch] .w-file .w-queue:empty { min-height: 0; }
 }
+
+/* ---------- logo (pixel art, design/logo.py) ---------- */
+.logo { display: block; flex: none; line-height: 0; text-shadow: none; }
+.logo img { display: block; width: 207px; height: 48px; image-rendering: pixelated; }
+.logo:hover img { filter: drop-shadow(0 0 6px rgba(255, 143, 224, .55)); }
+.auth-card h1.auth-logo { margin: 0 0 8px; line-height: 0; text-shadow: none; }
+.auth-logo img { width: 276px; max-width: 100%; height: auto; image-rendering: pixelated; }
+.auth-mascot { display: block; margin: 0 auto 6px; image-rendering: pixelated; }
+@media (max-width: 760px) { .logo img { width: 138px; height: 32px; } }
+@media (min-width: 1001px) and (max-height: 760px) { body.watching[data-tab=watch] .logo img { width: 138px; height: 32px; } }
