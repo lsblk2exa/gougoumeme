@@ -54,6 +54,9 @@ async function boot() {
     return showAuth();
   }
   $('#me').textContent = me.username;
+  const adminUrl = document.body.dataset.admin === '1';
+  $('#nav-admin').classList.toggle('hidden', !adminUrl);
+  if (adminUrl) showView('admin');
   $('#auth-view').classList.add('hidden');
   $('#app-view').classList.remove('hidden');
   loadTemplates();

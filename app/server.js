@@ -415,6 +415,13 @@ const ASSET_V = Date.now().toString(36);
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8').replaceAll('__V__', ASSET_V);
 const sendIndex = (req, res) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(INDEX_HTML);
 app.get(['/', '/index.html'], sendIndex);
+// panel admin caché : seulement visible via l'URL secrète ADMIN_PATH
+const ADMIN_PATH = (process.env.ADMIN_PATH || '').replace(/[^a-zA-Z0-9_-]/g, '');
+const ADMIN_HTML = INDEX_HTML.replace('<body>', '<body data-admin="1">');
+if (ADMIN_PATH.length >= 8)
+  app.get(`/${ADMIN_PATH}`, (req, res) =>
+    res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).send(ADMIN_HTML)
+  );
 
 app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), { maxAge: '30d' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
