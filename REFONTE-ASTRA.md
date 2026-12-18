@@ -67,14 +67,18 @@ Sur `logo-elfe`, le lettrage du logo est **lsblk2exa**. Le site, ses titres et s
 restent « gougou ». Le chat rose reste un compagnon de curseur.
 
 - **Portrait** : `design/elfe.py` trace le profil gauche dans `mascot.svg` (800 × 800).
-  Seul le regard a changé par rapport à `cabbc85` : la paupière supérieure descend sur
-  l’iris gris clair (`#d6d6d6`). La petite pupille noire n’a pas de reflet. Le rose
-  (`#ff84c7`) est réservé à la boucle d’oreille. Les références `logo-elfe-profil-ref.jpg`
-  et `style-aplat-ref.png` restent en local dans `design/ref/`, hors du générateur.
-- **Portrait sans fond** : `elfe-profil-transparent.svg` reprend les mêmes tracés, sans
-  rectangle de fond. Une silhouette noire sous le dessin préserve le col, les ombres et
-  le contour des mèches. Les PNG transparents `elfe-profil-transparent-{512,1024,2048}.png`
-  sont rendus depuis ce SVG.
+  La tête, les cheveux et le regard restent ceux de `7631a3d` : paupière basse sur l’iris
+  gris clair (`#d6d6d6`), petite pupille noire sans reflet. Le rose (`#ff84c7`) est réservé
+  à la boucle d’oreille. Les références `logo-elfe-profil-ref.jpg` et `style-aplat-ref.png`
+  restent en local dans `design/ref/`, hors du générateur.
+- **Buste** : un filet blanc suit le bord du col roulé et le devant du pull. Les plis
+  s’affinent vers la nuque. La couture de la manche rejoint l’épaule puis suit la pente
+  du dos sous les cheveux. Le bas du cadre coupe le buste sans les deux arcs isolés.
+  En superposition, la signature et le numéro 404 occupent l’espace noir à gauche du col
+  pour laisser les plis visibles.
+- **Exports** : dans `app/public/logo/`, `elfe-profil-noir.svg` est identique à `mascot.svg`.
+  `elfe-profil-transparent.svg` remplace le fond par une silhouette noire qui suit le vêtement
+  et les mèches. Chaque version existe aussi en PNG de 512, 1024 et 2048 px.
 - **Navigation** : `design/logo.py` associe un profil simplifié au lettrage vectoriel de
   `wordmark.svg`. Les neuf caractères sont tracés sans police externe. `logo.svg` s’affiche
   à 284 × 64 ou 142 × 32 px ; `logo.png` mesure 568 × 128 px. Le portrait et la signature
@@ -97,17 +101,23 @@ python3 design/logo.py --preview --export /root/homelab/memes/logo-elfe-export/
 
 Sans options, le script régénère `app/public/logo/` et `app/public/favicon.ico`.
 `--preview` écrit `gougou-logo-preview.png` dans le répertoire temporaire de Python.
-`--export` copie le SVG et les trois PNG transparents dans le dossier indiqué et y ajoute
-`elfe-profil-noir.svg` et `elfe-profil-noir-2048.png`. Aucune dépendance côté serveur.
+`--export` copie les deux SVG et les six PNG `elfe-profil-*` dans le dossier indiqué.
+Aucune dépendance côté serveur.
 
-Vérifications locales : `node --check` sur les neuf fichiers JavaScript, régénération à
-l’identique, comparaison des trois entrées ICO avec les rendus SVG et contrôle du canal
-alpha des trois PNG détourés. Aucun dégradé ni `crispEdges` dans les six SVG. Dans Chromium,
-contrôle des styles calculés, connexion par pseudo, retour de la 404 et barre de navigation
-sans chevauchement ni débordement à 130 largeurs de 320 à 1860 px, pseudo de 24 caractères.
+Vérifications locales : régénération à l’identique, contrôle de la découpe des trois PNG
+transparents et comparaison des entrées ICO avec les rendus SVG. Aucun dégradé, attribut
+d’opacité ou `crispEdges` dans les SVG. Par rapport à `7631a3d`, les 1360 premières lignes
+des deux portraits de 2048 px sont identiques, tout comme les petites icônes et le logo
+de navigation. L’icône Apple reprend le nouveau buste.
+
+`node --check` sur les neuf fichiers JavaScript. Dans Chromium : connexion par pseudo,
+retour de la 404 et contrôle du placement de la signature et du numéro sur huit formats.
+Aucun chevauchement ni débordement de la barre de navigation à 130 largeurs de 320 à
+1860 px avec un pseudo de 24 caractères.
 
 Captures hors dépôt dans `/root/homelab/memes/astra-shots/` :
 
+- `logo-elfe-torse-avant-apres.png` : gros plans du buste avant et après sur noir et sur blanc.
 - `logo-elfe-comparaison.png` : référence, portrait, déclinaisons, œil à ×4, favicons à
   taille réelle et à ×4, puis détails vectoriels.
 - `logo-elfe-transparent.png` : portrait sur blanc, rose `#ff84c7`, damier et bleu nuit `#0b1230`.

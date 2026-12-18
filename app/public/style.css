@@ -190,11 +190,10 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
   position: relative; overflow: hidden; background: #bfb9ff url('/sprites/ciel.png') center / cover;
   border: 2px solid var(--ink); box-shadow: 2px 2px white;
 }
-/* Le lettrage reste sur le col, en dessous du visage et du pendant. */
-.brand { display: grid; place-items: end center; aspect-ratio: 8 / 7; background: #000; }
+/* La signature ou le numéro 404 tient sous le menton, à gauche du col. */
+.brand { display: grid; place-items: end start; aspect-ratio: 8 / 7; background: #000; }
 .elf { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 12%; image-rendering: auto; }
-.brand > :last-child { position: relative; margin-bottom: 3%; }
-.brand .wordmark { width: min(270px, 56%); margin: 0 7% 3.5% 0; }
+.brand > :last-child { position: relative; width: 34%; margin: 0 0 4% 3%; }
 .skyline { display: grid; grid-template-rows: 100%; place-items: center; height: 168px; }
 .skyline img { height: 84%; width: auto; image-rendering: auto; border: 2px solid white; box-shadow: 3px 3px var(--ink); animation: bob 3s steps(4) infinite; }
 .scene::before, .skyline::before, .scene::after, .skyline::after {
@@ -445,7 +444,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .tika { flex: none; width: 106px; height: 128px; background: url('/sprites/tika.png') 0 -256px / 1280px auto; animation: look 2s steps(8) infinite; }
 @keyframes look { to { background-position-x: -1280px; } }
 .lost h1 {
-  font: clamp(36px, 11vw, 56px)/1 var(--pixel); color: white;
+  font: clamp(30px, 9.5vw, 44px)/1 var(--pixel); color: white;
   text-shadow: 4px 4px #000, 7px 7px var(--pink);
 }
 .lost h2 { margin-top: 20px; }

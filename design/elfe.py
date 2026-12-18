@@ -17,11 +17,12 @@ def portrait(*, transparent=False):
         svg.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{color}"/>')
 
     if transparent:
-        # Sous-couche d’encre : calotte, masse des cheveux, épaule et col.
-        # S’arrêter à la tempe : le profil ci-dessous dessine déjà son contour.
+        # La sous-couche remonte du bas du buste au menton en passant sous
+        # le liseré du col. Le profil dessine lui-même le bord du visage.
         fill('M118 410C73 351 70 203 147 130Q241 7 388 28'
-             'C520 32 579 94 611 213C671 420 689 605 765 821H114'
-             'Q121 753 184 728C244 704 272 664 285 567Q253 600 226 607'
+             'C520 32 579 94 611 213C671 420 689 605 765 821H199'
+             'C245 777 312 726 336 683Q327 672 332 662C324 637 306 617 325 603'
+             'L325 589L310 540L287 551L285 567Q253 600 226 607'
              'L232 595Q214 603 198 603Q232 571 231 529L237 439Z')
         # Les mèches libres ont leur propre filet, avec de l’air entre les pointes.
         fill('M109 403Q23 216 171 103Q50 218 109 403Z'
@@ -140,8 +141,17 @@ def portrait(*, transparent=False):
     fill('M424 410C420 446 400 508 424 513C448 510 430 451 424 410Z')
     fill('M421 453Q415 483 422 502Q412 497 421 453M428 505L432 492Q433 503 428 505', PAPER)
 
-    # Bord roulé, couture de l’épaule et revers sous la signature.
-    fill('M342 595Q380 562 448 532Q394 561 342 595M429 588Q548 473 635 652'
-         'Q550 497 429 588M123 820Q133 739 229 729Q146 752 123 820'
-         'M546 719Q624 737 632 814Q607 744 546 719', PAPER)
+    # Un seul filet suit le haut du col, son revers et le devant du pull
+    # jusqu’au bord du cadre. Les plis s’amincissent vers la nuque.
+    fill('M447 532C398 551 355 574 322 601C302 617 321 637 328 662Q323 672 332 683'
+         'C311 721 241 776 198 817H208C255 771 313 731 340 683Q331 672 336 662'
+         'C329 637 311 619 327 606C360 578 401 554 447 532Z', PAPER)
+    fill('M324 639Q338 625 370 615Q344 626 326 645Z'
+         'M330 662Q351 642 404 622Q362 643 332 668Z'
+         'M334 681Q371 645 460 602C410 632 378 652 336 688Z', PAPER)
+    # La couture de manche rejoint l’épaule et descend le long du dos,
+    # sous les cheveux. Les deux côtés se prolongent hors champ.
+    fill('M360 822C389 699 445 615 503 611C581 602 646 706 664 821'
+         'C630 682 546 580 463 633Q398 675 360 822Z'
+         'M343 771Q383 663 469 624Q395 664 343 771Z', PAPER)
     return '\n'.join([*svg, '</svg>'])

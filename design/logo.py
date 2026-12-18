@@ -159,8 +159,10 @@ def main():
     small = square(head(tiny=True), 16)
     profile = head()
     full = f'<g transform="scale(.16)">{profile}</g>\n<g transform="translate(136 24)">{letters}</g>'
+    black = 'elfe-profil-noir'
     cutout = 'elfe-profil-transparent'
-    art = {'mascot': portrait(), cutout: portrait(transparent=True),
+    mascot = portrait()
+    art = {'mascot': mascot, black: mascot, cutout: portrait(transparent=True),
            'wordmark': svg(432, 80, letters, title=NAME),
            'logo': svg(568, 128, full, title=NAME), 'mini': small, 'favicon': small}
     for name, drawing in art.items():
@@ -172,17 +174,17 @@ def main():
     icons[1].save(OUT / 'favicon-32.png')
     icons[2].save(PUBLIC / 'favicon.ico', format='ICO',
                   sizes=[icon.size for icon in icons], append_images=icons[:2])
-    portraits = [OUT / f'{cutout}.svg']
-    for size in (512, 1024, 2048):
-        path = OUT / f'{cutout}-{size}.png'
-        raster(art[cutout], size).save(path)
-        portraits.append(path)
+    portraits = []
+    for name, mode in ((black, 'RGB'), (cutout, 'RGBA')):
+        portraits.append(OUT / f'{name}.svg')
+        for size in (512, 1024, 2048):
+            path = OUT / f'{name}-{size}.png'
+            raster(art[name], size).convert(mode).save(path)
+            portraits.append(path)
     if args.export:
         args.export.mkdir(parents=True, exist_ok=True)
         for path in portraits:
             shutil.copyfile(path, args.export / path.name)
-        shutil.copyfile(OUT / 'mascot.svg', args.export / 'elfe-profil-noir.svg')
-        raster(art['mascot'], 2048).convert('RGB').save(args.export / 'elfe-profil-noir-2048.png')
     if args.preview:
         preview(art, icons, apple)
 
