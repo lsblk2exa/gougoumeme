@@ -7,6 +7,7 @@ from random import Random
 from PIL import Image, ImageDraw, ImageOps
 
 from casting import PAL, PUBLIC, blank, portrait, scale, stamp
+from logo import MASCOT, art_pixels, to_png
 
 OUT = PUBLIC / 'sprites'
 ICONS = {
@@ -208,7 +209,7 @@ def scene(night):
     floor = im
     im = blank(144, 120)
     d = ImageDraw.Draw(im)
-    cat = portrait('gougou', 0)
+    mascot = to_png(*art_pixels(MASCOT), scale=1)
     if night:
         for side in (-1, 1):
             a = 72 + 22*side
@@ -227,19 +228,28 @@ def scene(night):
             d.rectangle((101, y+2, 104, y+5), PAL['Y'])
         for y in range(72, 87, 3):
             d.line((100, y, 105, y), PAL['B'])
-        im.alpha_composite(cat, (51, 42))
+        im.alpha_composite(mascot, (52, 44))
         stamp(im, 48, 80, 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW')
         d.rectangle((70, 78, 73, 82), PAL['C'])
     else:
-        # Le chat est au second plan : recentrer son regard entre les deux têtes.
-        for x, dx in [(10, 1), (21, -1)]:
-            eye = cat.crop((x, 18, x+3, 23))
-            ImageDraw.Draw(cat).rectangle((x, 18, x+2, 22), PAL['P'])
-            cat.alpha_composite(eye, (x+dx, 18))
-        im.alpha_composite(scale(cat, 3), (21, 2))
-        im.alpha_composite(scale(icon('manette'), 3), (42, 59))
-        for x in (41, 92):
-            stamp(im, x, 79, '..KKKKKK..\n.KWLLLLPK.\nKLLPPPPPPK\nKLPPPPPPPK\nKPPPPPPPBK\n.KPPPPBBK.\n..KKKKKK..')
+        im.alpha_composite(scale(mascot, 2), (40, 17))
+        im.alpha_composite(scale(icon('manette'), 3), (42, 60))
+        # Les manches de la mascotte et ses pouces sur la manette.
+        hand = """
+KKKKKKKKK.....
+KKKKKKDKKK....
+KKKKDVDKKK....
+KKKKKKDKKK....
+KPPPPPPPPK....
+KKKKKKKKKKKK..
+KKKKWWFFFFFSK.
+KKKFFFFFFFFFSK
+KKKFFFFFFFFFSK
+KKKFFFFFFSSSK.
+KKKKSSSSSKKK..
+...KKKKKK....."""
+        stamp(im, 46, 71, hand)
+        stamp(im, 83, 71, hand, mirror=True)
     floor.alpha_composite(im, (8, 0))
     im = floor
     for side, name in enumerate(('neige', 'lune') if night else ('suzu', 'menthe')):

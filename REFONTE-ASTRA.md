@@ -1,12 +1,11 @@
 # Gougou — refonte du 18 décembre 2026
 
-La branche `refonte-astra` contient la refonte du site et les personnages originaux.
-Le code a été poussé sur `origin/refonte-astra` et vérifié à distance au commit `7e94e2a`.
-La branche `main` est restée à `17062e6`. Aucun déploiement en production.
+La branche `refonte-astra` contient la refonte du site, le nouveau logo et les personnages
+originaux. Aucun déploiement en production ni fusion dans `main`.
 
 ## Ce qui change
 
-- **Connexion et navigation** : le pseudo reste le seul champ. Le logo du chat rose est conservé.
+- **Connexion et navigation** : le pseudo reste le seul champ.
   Les fenêtres reprennent les barres de titre Windows 98, les biseaux rose et cyan, les ombres
   franches et les polices Pixelify Sans et Silkscreen sur un fond mauve en zigzag.
   Les boutons ont des états de survol, de pression, de focus clavier et de chargement.
@@ -23,9 +22,37 @@ La branche `main` est restée à `17062e6`. Aucun déploiement en production.
   sur le site ordinaire, portraits des compagnons, présentation de Tika, retour automatique
   depuis la 404. Les crédits des polices, des fournisseurs de templates et de SponsorBlock restent présents.
 
-Le serveur, les protocoles de jeu et de synchronisation vidéo, le logo et le déploiement
-n’ont pas changé. Les deux commits applicatifs sont `feb3393` (graphismes et générateurs)
-et `7e94e2a` (interface et animations).
+Le serveur, les protocoles de jeu et de synchronisation vidéo et le déploiement n’ont pas changé.
+Les premiers commits de la refonte sont `feb3393` (graphismes et générateurs) et `7e94e2a`
+(interface et animations).
+
+## Logo
+
+Une fille gothique en pixel art remplace le chat rose dans le logo. Ses barrettes en croix,
+sa frange noire, ses yeux maquillés et son collier à cœur reprennent les tons du lettrage
+« gougou » : rose et lilas, contour encre et ombre violette. Gougou reste un compagnon de curseur.
+
+- Le logo de 124 × 32 pixels s’affiche à taille entière ou doublée dans la barre de navigation,
+  doublée ou triplée à la connexion et doublée dans les crédits.
+- Le portrait de 32 × 32 pixels apparaît sur la 404, derrière la manette du jeu et dans la
+  télévision de Watch2gether. L’icône iPhone mesure 180 × 180 pixels, fond rose opaque compris.
+- Le dessin simplifié de 16 × 16 pixels sert aux barres de titre et au favicon SVG. Le fichier
+  `favicon.ico` contient les versions 16, 32 et 48 pixels. Cette dernière double une grille de
+  24 pixels pour garder les détails sans lissage.
+
+Depuis la racine du dépôt, exécuter `python3 design/logo.py --preview` avec Pillow, puis
+`python3 design/desktop.py` pour répercuter le portrait dans les deux décors. L’aperçu
+`gougou-logo-preview.png` est écrit dans le répertoire temporaire de Python (`TMPDIR`).
+
+Contrôles locaux : comparaison au pixel près des SVG rendus par Chrome avec les dessins Python,
+vérification des trois tailles de l’ICO et des PNG, régénération à l’identique et vérification
+de l’affichage de 320 à 1400 pixels de large. La 404 revient à l’accueil sur ordinateur et en
+émulation mobile.
+
+Captures du nouveau logo dans `/root/homelab/memes/astra-shots/` (hors dépôt) :
+`logo-apercu.png` pour les tailles réelles et le zoom, `logo-ecrans.png` pour la vue d’ensemble.
+Les captures complètes `logo-{connexion,topbar,404,credits,cinema}-{desktop,mobile}.png`
+remplacent les anciennes vues pour vérifier le logo.
 
 ## Personnages et animations
 

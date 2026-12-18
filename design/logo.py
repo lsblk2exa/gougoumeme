@@ -2,128 +2,195 @@
 """Génère le logo pixel art de gougou (SVG + PNG + favicon).
 
 Usage : python3 design/logo.py            -> écrit dans app/public/logo/ et app/public/favicon.ico
-        python3 design/logo.py --preview  -> écrit aussi un aperçu dans /tmp/gougou-logo-preview.png
+        python3 design/logo.py --preview  -> écrit aussi un aperçu dans $TMPDIR/gougou-logo-preview.png
 Tout est dessiné ici en ASCII : modifier les grilles puis relancer.
 """
 import os
 import sys
+import tempfile
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'app', 'public', 'logo')
 
-# palette du site (style.css)
+# Les reflets de la frange et les ombres des lettres partagent les mêmes violets.
 PAL = {
-    'O': '#3b2a73',  # contour (encre)
-    'V': '#6a5cf0',  # bleu-violet (bord des fenêtres)
-    'P': '#ff8fe0',  # rose
-    'L': '#ffc8f1',  # rose clair
-    'W': '#ffffff',
-    'B': '#ff5fb8',  # joues
-    'C': '#8ff0ff',  # cyan
-    'G': '#7cff4f',  # vert néon
-    'K': '#0b0b0f',
+    'K': '#140e24', 'H': '#251b38', 'D': '#3e2d60',  # encre et cheveux
+    'V': '#7451a4', 'A': '#b68bfa', 'X': '#c293f1',
+    'S': '#ffede8', 'T': '#ffc4c9', 'R': '#ff94a7',  # teint et joues
+    'M': '#70236c', 'U': '#a344a8',                 # maquillage
+    'W': '#fffaff', 'L': '#ffbce6', 'P': '#ff73bc', 'F': '#da388b',
+    'G': '#eadbff', 'N': '#ff9bdf', 'B': '#fa53a1',  # lettres
+    'O': '#221533', 'J': '#ae61e4', 'E': '#7145c9',
 }
 
-# ---------- mascotte : petite boule rose à oreilles de chat (16 x 16) ----------
+# Portrait 32 × 32. Le liseré rose puis lilas détache les cheveux de la barre noire.
 MASCOT = """
-................
-..OO........OO..
-.OPLO......OLPO.
-.OPPPOOOOOOPPPO.
-.OPPPPPPPPPPPPO.
-OPWLPPPPPPPPPPPO
-OPLPOWPPPPOWPPPO
-OPPPOOPPPPOOPPPO
-OPPPOOPPPPOOPPPO
-OPBBPPPPPPPPBBPO
-OPPPPPOPPOPPPPPO
-OPPPPPPOOPPPPPPO
-.OPPPPPPPPPPPPO.
-.OPPPPPPPPPPPPO.
-..OOPPPPPPPPOO..
-....OOOOOOOO....
+............LLLLLLLL............
+..........LLKKKKKKKKLL..........
+..LLLL..LLKKDDHHHHDDKKLL..LLLL..
+.LKKKKLLKKDHHHHHHHHHHDKKLLKKKKL.
+.LKLLPKKKHHHHHHHHHHHHHHKKKPLLKL.
+.LKPPFPKPKHHHDHHHHHHHHKPKPFPPKL.
+.LKPFKPLKKDVVAHHDHHDVDKKLPKFPKL.
+.LKKKLPFKHVDDDHVDVDHHDHKFPLKKKL.
+..LKFPKDDDDHHHHHDHHHHHDDDKPFKL..
+..LKKLHDHHHHHHHHHHHHHHHHDHKKKL..
+.LKKHWHHHHHKHHHHHHHHKHHHVHAHKKL.
+.LKLWWWPHHHKHHHKHHHHKHHHKAHDHKL.
+LKHDKLHKKHKKKKKHKKKKHHKKVHAKDHKL
+LKVHKPHKTKTTTTTKTTTTKKTTKHHKHVKL
+LKDHKPHKMMURRTSSSSTRRUMMKHHKHDKL
+LKHKKHHKKKKKKKSSSSKKKKKKKHHKKHKL
+LKHKDHKSKKWKKKSSSSKWKKKKSKHDKHKL
+LKKKVHKSSKWKDKSSSSKWKDKSSKHVKKKL
+.XKKDHKSSKMUPKSSSSKMUPKSSKHDKKX.
+.XKKDHKTSSKPLKSSSSKLPKSSTKHDKKX.
+.XKKDHKRRRTTTSSSSSSTTTRRRKHDKKX.
+.XKKDHKTWTSSSSMMMMSSSSTWTKHDKKX.
+.XKHHHKKTTSSSSSUUSSSSSTTKKHHHKX.
+XKHDHKKHKKTSSSSSSSSSSTKKHKKHDHKX
+XKKHKKHHHDKKTTTTTTTTKKDHHHKKHKKX
+.XKKKHDKHHHHKKKKKKKKHHHHKDHKKKX.
+..XXXKKKHHHKTSSSSSSTKHHHKKKXXX..
+.....XKKKKKKKKKKKKKKKKKKKKX.....
+......XKHHKDKLPKKPPKDKHHKX......
+.....XKHDHKHKKPPPPKKHKHDHKX.....
+......XKKKKKKKKFFKKKKKKKKX......
+.......XXXXXXXXXXXXXXXXXX.......
 """
 
-# ---------- lettres (x-height 6, jambage de 3) ----------
+# À 16 px, redessiner les mèches et les yeux plutôt que réduire le portrait.
+MINI = """
+.....KKKKKK.....
+.KKKKHHHHHHKKKK.
+KLPKHHHHHHHHKPLK
+KPFKDVVDHVDHKFPK
+.KHKHHHHHHHHKHK.
+.KHWKHHKHHKHHHK.
+KKLLLKKTKKTTKHHK
+KHDPTTSSSTTTKHHK
+KHHKKKKSSKKKKHHK
+KHKSWKKSSWKKSKHK
+KHKSKPKSSKPKSKHK
+KHKRRSSSSSSRRKHK
+KHKKTSSMMSSTKKHK
+.KHKKTTSSTTKKHK.
+..KKKKKKKKKKKK..
+....KKKPPKKK....
+"""
+
+# Le 48 × 48 de l’ICO reprend ce dessin intermédiaire en double.
+SMALL = """
+.........KKKKKK.........
+..KKK..KKDHHHHDKK..KKK..
+.KLLPKKHHHHHHHHHHKKPLLK.
+.KPPFPKHHHHHHHHHHKPFPPK.
+.KFKLPKDVVAHHDVDDKPLKFK.
+..KPPKDVDDHVDDHVVDKPPK..
+..KKWHHHHHHHHHHHHKHDKK..
+.KHLWLHHKHHKKHHHHVHADHK.
+KKDKLHHHKHHKKHHHKHAHKDKK
+KHHKPHKKKHKKKKKKHVHAKHHK
+KHDKHKTTTKTTTTTTKTKHKDHK
+KHKHHKMRRRTSSTRRRMKHHKHK
+KHKHKKKKKKSSSSKKKKKKHKHK
+KHKHKSKWKKSSSSKWKKSKHKHK
+KKKHKSKKUKSSSSKKUKSKHKKK
+.KKHKSKUPKSSSSKUPKSKHKK.
+.KKHKRRSTSSSSSSTSRRKHKK.
+.KHHKTWSSSMMMMSSSWTKHHK.
+KHDHKKTTSSSUUSSSTTKKHDHK
+KKHKKHKKTTTTTTTTKKHKKHKK
+.KKKHHHHKKKKKKKKHHHHKKK.
+....KKKKKTSSSSTKKKKK....
+.....KHDKKPLLPKKDHK.....
+....KKKKKKKFFKKKKKKK....
+"""
+
+# Les biseaux font partie des lettres. Chaque point est transparent.
 GLYPHS = {
     'g': """
-.#####
-##..##
-##..##
-##..##
-##..##
-.#####
-....##
-##..##
-.####.
+..WWWWWWWWA
+.WGGGGGGGGA
+WGGGAAAGGGA
+WGGA...WGGA
+WLLA...WLLA
+WLLJ...WLLJ
+LNNJ...LNNJ
+LPPJ...LPPJ
+PPPJ...PPPJ
+JPPPPPPPPPJ
+.JPPPPPPPPJ
+..JJJJJBBBJ
+.......BBBJ
+.......PPPJ
+PPPP...PPPJ
+LXXXXXXXXXJ
+.JXXXXXXXJ.
+..JJJJJJJ..
 """,
     'o': """
-.####.
-##..##
-##..##
-##..##
-##..##
-.####.
+..WWWWWWA..
+.WGGGGGGGA.
+WGGGAAAGGGA
+WGGA...WGGA
+WLLA...WLLA
+WLLJ...WLLJ
+LNNJ...LNNJ
+LPPJ...LPPJ
+PPPJ...PPPJ
+JPPPPPPPPPJ
+.JPPPPPPPJ.
+..JJJJJJJ..
 """,
     'u': """
-##..##
-##..##
-##..##
-##..##
-##..##
-.#####
+WWWA...WWWA
+WGGA...WGGA
+WGGA...WGGA
+WGGA...WGGA
+WLLA...WLLA
+WLLJ...WLLJ
+LNNJ...LNNJ
+LPPJ...LPPJ
+PPPJ...PPPJ
+JPPPPPPPPPJ
+.JPPPPPPPPJ
+..JJJJJJJJJ
 """,
 }
 
 
-def grid(art):
-    rows = [r for r in art.strip('\n').split('\n')]
-    w = max(len(r) for r in rows)
-    return [r.ljust(w, '.') for r in rows]
-
-
-def wordmark(text, gap=2):
-    """Lettres blanches -> rose (dégradé par lignes), contour violet, ombre rose puis cyan."""
-    glyphs = [grid(GLYPHS[c]) for c in text]
-    xh = 6
-    h = max(len(g) for g in glyphs)
-    w = sum(len(g[0]) for g in glyphs) + gap * (len(glyphs) - 1)
-    fill = set()
-    x = 0
-    for g in glyphs:
-        for y, row in enumerate(g):
-            for i, ch in enumerate(row):
-                if ch == '#':
-                    fill.add((x + i, y))
-        x += len(g[0]) + gap
-    m = 1  # marge pour le contour
-    fill = {(a + m, b + m) for a, b in fill}
-    outline = set()
-    for a, b in fill:
-        for da in (-1, 0, 1):
-            for db in (-1, 0, 1):
-                q = (a + da, b + db)
-                if q not in fill:
-                    outline.add(q)
-    shape = fill | outline
-    W, H = w + 2 * m + 2, h + 2 * m + 2
+def wordmark():
+    """Lettres givrées, contour encre et double ombre franche."""
+    fill = {}
+    x = 2
+    for letter in 'gougou':
+        width, _, pixels = art_pixels(GLYPHS[letter])
+        for (a, b), color in pixels.items():
+            fill[x + a, b + 2] = color
+        x += width + 3
+    # Épaissir le contour de deux pixels en biseautant les coins.
+    shape = {(a + dx, b + dy) for a, b in fill
+             for dx in range(-2, 3) for dy in range(-2, 3)
+             if abs(dx) + abs(dy) <= 3}
     px = {}
-    for a, b in shape:  # ombres portées dures (comme les text-shadow du site)
-        px[(a + 2, b + 2)] = 'C'
-    for a, b in shape:
-        px[(a + 1, b + 1)] = 'P'
-    for q in outline:
-        px[q] = 'O'
-    for a, b in fill:
-        row = b - m
-        px[(a, b)] = 'W' if row < 2 else ('L' if row < 3 else 'P')
-    return W, H, px
+    for offset, color in [(3, 'X'), (2, 'E'), (0, 'O')]:
+        for a, b in shape:
+            px[a + offset, b + offset] = color
+    px.update(fill)
+    # Deux reflets, sur le premier o et le dernier u.
+    for a, b in [(17, 2), (81, 13)]:
+        for i in range(-2, 3):
+            px[a + i, b] = px[a, b + i] = 'L' if abs(i) == 2 else 'W'
+    return max(a for a, b in px) + 1, max(b for a, b in px) + 1, px
 
 
 def art_pixels(art):
-    g = grid(art)
+    g = art.strip().splitlines()
+    if any(len(row) != len(g[0]) for row in g):
+        raise ValueError('Grille de pixels irrégulière')
     return len(g[0]), len(g), {(x, y): ch for y, row in enumerate(g) for x, ch in enumerate(row) if ch != '.'}
 
 
@@ -142,8 +209,8 @@ def combine(parts, gap):
 
 
 def to_svg(W, H, px, scale=1, bg=None):
-    rects = []
-    # regroupe les pixels identiques par lignes pour un SVG léger
+    # Un seul tracé par couleur, un rectangle par suite de pixels contigus.
+    paths = {}
     for y in range(H):
         x = 0
         while x < W:
@@ -151,62 +218,68 @@ def to_svg(W, H, px, scale=1, bg=None):
             if not c:
                 x += 1
                 continue
-            x2 = x
-            while px.get((x2 + 1, y)) == c:
-                x2 += 1
-            rects.append(f'<rect x="{x}" y="{y}" width="{x2 - x + 1}" height="1" fill="{PAL[c]}"/>')
-            x = x2 + 1
+            end = x + 1
+            while px.get((end, y)) == c:
+                end += 1
+            paths.setdefault(c, []).append(f'M{x} {y}h{end - x}v1H{x}z')
+            x = end
     back = f'<rect width="{W}" height="{H}" fill="{bg}"/>' if bg else ''
+    art = ''.join(f'<path fill="{PAL[c]}" d="{"".join(runs)}"/>\n' for c, runs in paths.items())
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W * scale}" height="{H * scale}" '
-        f'shape-rendering="crispEdges">{back}{"".join(rects)}</svg>\n'
+        f'shape-rendering="crispEdges">\n{back}{art}</svg>\n'
     )
 
 
 def to_png(W, H, px, scale, bg=None, pad=0):
-    im = Image.new('RGBA', ((W + 2 * pad) * scale, (H + 2 * pad) * scale), bg or (0, 0, 0, 0))
+    im = Image.new('RGBA', (W + 2 * pad, H + 2 * pad), bg or (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
     for (x, y), c in px.items():
-        col = PAL[c]
-        rgb = tuple(int(col[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
-        for i in range(scale):
-            for j in range(scale):
-                im.putpixel(((x + pad) * scale + i, (y + pad) * scale + j), rgb)
-    return im
+        draw.point((x + pad, y + pad), PAL[c])
+    return im.resize((im.width * scale, im.height * scale), Image.Resampling.NEAREST)
+
+
+def preview(full, icons, apple):
+    """Tailles d'affichage, favicon à 1:1 et détails à la loupe."""
+    sheet = Image.new('RGBA', (1040, 676), '#ffe4f5')
+    sheet.paste('#17132b', (0, 0, sheet.width, 408))
+    sheet.alpha_composite(to_png(*full, scale=8), (24, 24))
+    for scale, x in [(1, 24), (2, 188), (3, 464)]:
+        sheet.alpha_composite(to_png(*full, scale=scale), (x, 344 - scale * 16))
+    for icon, x in zip(icons, (862, 898, 950)):
+        sheet.alpha_composite(icon, (x, 344 - icon.height // 2))
+    for icon, x in [(icons[0], 24), (icons[1], 274), (icons[2], 524)]:
+        sheet.alpha_composite(icon.resize((192, 192), Image.Resampling.NEAREST), (x, 446))
+    sheet.alpha_composite(apple, (812, 452))
+    path = os.path.join(tempfile.gettempdir(), 'gougou-logo-preview.png')
+    sheet.save(path)
+    print('aperçu :', path, full[0], 'x', full[1], 'pixels')
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     mascot = art_pixels(MASCOT)
-    word = wordmark('gougou')
-    full = combine([mascot, word], gap=3)
-
-    with open(os.path.join(OUT, 'logo.svg'), 'w') as f:
-        f.write(to_svg(*full, scale=3))
-    with open(os.path.join(OUT, 'mascot.svg'), 'w') as f:
-        f.write(to_svg(*mascot, scale=4))
-    # favicon : mascotte sur une petite fenêtre rose
-    fav = {(x + 1, y + 1): c for (x, y), c in mascot[2].items()}
-    tile = (18, 18, fav)
-    with open(os.path.join(OUT, 'favicon.svg'), 'w') as f:
-        f.write(to_svg(*tile, scale=2, bg=PAL['L']))
-    # PNG aux tailles exactes (multiples entiers : pas de flou sur le pixel art)
-    to_png(*mascot, scale=2, bg=PAL['L']).save(os.path.join(OUT, 'favicon-32.png'))
-    to_png(*mascot, scale=10, bg=PAL['L'], pad=1).save(os.path.join(OUT, 'apple-touch-icon.png'))  # 180 px
-    sizes = [to_png(*mascot, scale=k, bg=PAL['L']) for k in (1, 2, 3)]  # 16, 32, 48
-    sizes[2].save(os.path.join(ROOT, 'app', 'public', 'favicon.ico'), format='ICO', sizes=[(16, 16), (32, 32), (48, 48)], append_images=sizes[:2])
-    to_png(*full, scale=6).save(os.path.join(OUT, 'logo.png'))
-
+    mini = art_pixels(MINI)
+    small = art_pixels(SMALL)
+    full = combine([mascot, wordmark()], gap=4)
+    for name, art, scale, bg in [
+        ('logo', full, 2, None),
+        ('mascot', mascot, 2, None),
+        ('mini', mini, 1, None),
+        ('favicon', mini, 1, PAL['L']),
+    ]:
+        with open(os.path.join(OUT, name + '.svg'), 'w') as f:
+            f.write(to_svg(*art, scale=scale, bg=bg))
+    to_png(*full, scale=3).save(os.path.join(OUT, 'logo.png'))
+    apple = to_png(*mascot, scale=5, bg=PAL['L'], pad=2)
+    apple.save(os.path.join(OUT, 'apple-touch-icon.png'))
+    # ICO : fournir les trois rasters exacts pour éviter le lissage par Pillow.
+    icons = [to_png(*art, scale=k, bg=PAL['L']) for art, k in [(mini, 1), (mascot, 1), (small, 2)]]
+    icons[1].save(os.path.join(OUT, 'favicon-32.png'))
+    icons[2].save(os.path.join(ROOT, 'app', 'public', 'favicon.ico'), format='ICO',
+                  sizes=[icon.size for icon in icons], append_images=icons[:2])
     if '--preview' in sys.argv:
-        big = to_png(*full, scale=8)
-        prev = Image.new('RGBA', (big.width + 80, big.height * 2 + 120), '#a59bb0')
-        dark = Image.new('RGBA', (big.width + 40, big.height + 40), '#0b0b0f')
-        prev.paste(dark, (20, 20))
-        prev.alpha_composite(big, (40, 40))
-        light = Image.new('RGBA', (big.width + 40, big.height + 40), '#ffe6fa')
-        prev.paste(light, (20, big.height + 80))
-        prev.alpha_composite(big, (40, big.height + 100))
-        prev.save('/tmp/gougou-logo-preview.png')
-        print('aperçu : /tmp/gougou-logo-preview.png', full[0], 'x', full[1], 'pixels')
+        preview(full, icons, apple)
 
 
 if __name__ == '__main__':

@@ -75,7 +75,7 @@ input, textarea { cursor: var(--cur-text, text); }
 /* Chrome commun : le nom de fichier sert aussi de titre aux fenêtres dynamiques. */
 [data-title] {
   --title-h: 31px;
-  --app-icon: url('/logo/mascot.svg');
+  --app-icon: url('/logo/mini.svg');
   min-width: 0;
   position: relative;
   background: var(--win);
@@ -91,7 +91,7 @@ input, textarea { cursor: var(--cur-text, text); }
   font: 700 16px/var(--title-h) 'Pixelify Sans', monospace;
   color: var(--ink); letter-spacing: .3px; text-shadow: 1px 1px #ffffff95;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
-  background: var(--app-icon) no-repeat 9px center / 18px 18px,
+  background: var(--app-icon) no-repeat 10px center / 16px 16px,
     linear-gradient(90deg, var(--bar), #ffbee8 46%, #c4b8ff 85%);
   border-bottom: 2px solid var(--edge);
   box-shadow: inset 0 2px #ffffff99, inset 0 -2px #9b64ad42;
@@ -105,7 +105,7 @@ input, textarea { cursor: var(--cur-text, text); }
   --title-h: 24px; padding: 31px 4px 4px;
   box-shadow: inset 0 0 0 3px var(--cyan), 4px 4px #4c3883;
 }
-:is(.card, .tcard, .rmeme, .atile, .cpop)::before { padding: 0 48px 0 24px; background-size: 14px, auto; background-position: 5px center, center; font-size: 13px; }
+:is(.card, .tcard, .rmeme, .atile, .cpop)::before { padding: 0 48px 0 25px; background-position: 5px center, center; font-size: 13px; }
 :is(.card, .tcard, .rmeme, .atile, .cpop)::after { width: 37px; height: 16px; top: 7px; right: 7px; background-size: 54px 16px; background-position: right; }
 
 /* Contrôles en relief et point de focus intérieur façon Win98. */
@@ -164,7 +164,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-
 .nav.active, .seg-btn.active { background: var(--neon); color: var(--black); border-color: var(--neon); box-shadow: inset -3px -3px #5acd73, inset 3px 3px #eaffca; }
 .nav.live::after { content: ''; width: 8px; height: 8px; background: var(--pink); animation: blink 1s steps(2) infinite; }
 .nav.live.active::after { background: var(--black); }
-.user { flex: 0 1 207px; min-width: 0; justify-content: end; }
+.user { flex: 0 1 248px; min-width: 0; justify-content: end; }
 #me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 #logout { padding: 7px; flex: none; margin-left: 4px; }
 .companion { background: none; border: 0; padding: 0; box-shadow: none; flex: none; }
@@ -369,9 +369,12 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
   .game-editor .controls { flex: 1; }
   #gv-img { max-height: none; }
 }
+@media (max-width: 1000px), (max-height: 760px) {
+  .logo img { width: 124px; height: 32px; }
+  .user { flex-basis: 152px; }
+}
 @media (min-width: 1001px) and (max-height: 760px) {
   :root { --header: 54px; }
-  .logo img { width: 138px; height: 32px; }
   .topbar { padding: 4px 12px; margin-top: 6px; }
   .nav { padding: 5px 16px; }
   #play-panel { padding-block: 12px; }
@@ -419,6 +422,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .tika { flex: none; width: 106px; height: 128px; background: url('/sprites/tika.png') 0 -256px / 1280px auto; animation: look 2s steps(8) infinite; }
 @keyframes look { to { background-position-x: -1280px; } }
 .lost h1 {
+  display: flex; align-items: center; gap: 12px;
   font: 50px var(--pixel); color: white;
   text-shadow: -3px -3px var(--ink), 3px -3px var(--ink), -3px 3px var(--ink), 3px 3px var(--ink), 5px 5px var(--pink);
 }
@@ -676,8 +680,6 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
   .canvas-wrap { height: max(360px, 55dvh); }
 }
 @media (max-width: 1000px) {
-  .logo img { width: 138px; height: 32px; }
-  .user { flex-basis: 152px; }
   .topbar { min-height: 62px; }
   .nav { padding: 8px 10px; font-size: 16px; }
   .game-editor { grid-template-columns: minmax(0, 1fr) 316px; }
@@ -779,7 +781,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 @media (max-width: 500px) {
   .auth-card form { padding: 20px 10px 12px; }
   .skyline { height: 136px; }
-  .auth-logo img { width: 207px; height: 48px; }
+  .auth-logo img { width: 248px; height: 64px; }
   .credits { padding: 0 9px; margin-block: 10px; }
   .credits .win { padding-inline: 12px; }
   .credits .skyline { height: 94px; background-size: cover; }
