@@ -37,6 +37,8 @@
 * { box-sizing: border-box; border-radius: 0 !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--edge) var(--win); }
 html, body { margin: 0; min-height: 100%; }
+/* La ligature fi de Pixelify Sans dessine un « A » : on coupe les ligatures partout. */
+*, *::before, *::after { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0; }
 body {
   color: var(--ink);
   font: 16px/1.4 'Pixelify Sans', monospace;
