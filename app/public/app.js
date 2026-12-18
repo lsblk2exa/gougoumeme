@@ -14,7 +14,7 @@ async function api(path, opts = {}) {
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && !path.startsWith('/api/login')) showAuth();
+  if (res.status === 401 && path !== '/api/login' && path !== '/api/admin/login') showAuth();
   if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
   return data;
 }
@@ -26,12 +26,15 @@ $('#auth-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
   $('#auth-error').textContent = '';
+  $('#auth-form').setAttribute('aria-busy', 'true');
   try {
     await api('/api/login', { method: 'POST', body: { username: f.username.value.trim() } });
     f.reset();
     await boot();
   } catch (err) {
     $('#auth-error').textContent = err.message;
+  } finally {
+    $('#auth-form').removeAttribute('aria-busy');
   }
 });
 
@@ -93,7 +96,7 @@ function showView(v) {
   if (!VIEW_TAB[v]) v = 'play';
   const tab = VIEW_TAB[v];
   if (tab === 'memes') lastMemesView = v;
-  document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+  document.querySelectorAll('.nav').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
   document.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('active', x.dataset.view === v));
   $('#subnav').classList.toggle('hidden', tab !== 'memes');
   $('#play-panel').classList.toggle('hidden', v !== 'play');
@@ -114,7 +117,7 @@ function showView(v) {
   if (h && location.hash !== `#${h}`) history.replaceState(null, '', `${location.pathname}${location.search}#${h}`);
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('[data-tab]').forEach((b) =>
+document.querySelectorAll('.nav[data-tab]').forEach((b) =>
   b.addEventListener('click', () => {
     const t = b.dataset.tab;
     showView(t === 'jeu' ? 'play' : t === 'memes' ? lastMemesView : t);
@@ -226,6 +229,7 @@ $('#upload').addEventListener('change', (e) => {
 const canvas = $('#canvas');
 const ctx = canvas.getContext('2d');
 let image = null;
+let pendingImage = null;
 let tplName = '';
 let uploadedData = null;
 let boxes = [];
@@ -247,7 +251,12 @@ const newBox = (text, y) => ({ text, x: 0.5, y, size: 0.09, color: '#ffffff', st
 
 function loadImage(src, name, uploaded, onReady) {
   const img = new Image();
+  pendingImage = img;
+  $('#canvas-wrap').setAttribute('aria-busy', 'true');
   img.onload = () => {
+    if (pendingImage !== img) return;
+    pendingImage = null;
+    $('#canvas-wrap').removeAttribute('aria-busy');
     image = img;
     tplName = name;
     uploadedData = uploaded;
@@ -266,7 +275,12 @@ function loadImage(src, name, uploaded, onReady) {
     draw();
     if (onReady) onReady();
   };
-  img.onerror = () => alert("Impossible de charger l'image.");
+  img.onerror = () => {
+    if (pendingImage !== img) return;
+    pendingImage = null;
+    $('#canvas-wrap').removeAttribute('aria-busy');
+    alert("Impossible de charger l'image.");
+  };
   img.src = src;
 }
 
@@ -328,8 +342,11 @@ function draw(guides = true) {
     const text = b.upper ? b.text.toUpperCase() : b.text;
     const lines = text.trim() ? wrapLines(text, W * 0.94) : [];
     const lh = px * 1.12;
+    // Sur une image panoramique, même deux lignes peuvent sortir du cadre.
+    const hh = Math.max(1, lines.length) * lh / 2 + px * 0.15;
+    const margin = Math.min(H / 2, hh + handleSize() / 2);
     const cx = b.x * W;
-    const cy = b.y * H;
+    const cy = Math.max(margin, Math.min(H - margin, b.y * H));
     const top = cy - (lines.length * lh) / 2;
     let maxw = 0;
     lines.forEach((l, i) => {
@@ -343,7 +360,6 @@ function draw(guides = true) {
       ctx.fillStyle = b.color;
       ctx.fillText(l, cx, y);
     });
-    const hh = Math.max(lines.length * lh, px * 1.12) / 2 + px * 0.15;
     const hw = Math.max(maxw, W * 0.6) / 2 + px * 0.2;
     b._rect = { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
     if (!guides) continue;
@@ -420,6 +436,16 @@ document.addEventListener('pointerdown', (e) => {
   if (openPop && !openPop.contains(e.target) && !e.target.closest('.cswatch, .fontbtn')) closePop();
 });
 document.addEventListener('keydown', (e) => e.key === 'Escape' && closePop());
+// Le panneau peut s’ouvrir vers le haut, y compris au bas d’un petit écran.
+function placePicker(btn, pop) {
+  document.body.append(pop);
+  const r = btn.getBoundingClientRect();
+  const left = Math.min(innerWidth - pop.offsetWidth - 8, r.left + (r.width - pop.offsetWidth) / 2);
+  const top = r.bottom + 8 + pop.offsetHeight <= innerHeight ? r.bottom + 8 : r.top - pop.offsetHeight - 8;
+  pop.style.left = `${Math.max(8, left) + scrollX}px`;
+  pop.style.top = `${Math.max(8, top) + scrollY}px`;
+  openPop = pop;
+}
 function colorPicker(value, label, onChange) {
   const btn = el('button', { className: 'cswatch', type: 'button', title: `Couleur du ${label}` });
   const set = (v) => {
@@ -456,12 +482,7 @@ function colorPicker(value, label, onChange) {
       }
     });
     pop.append(grid, el('div', { className: 'crow' }, prev, hex));
-    document.body.append(pop);
-    const r = btn.getBoundingClientRect();
-    const w = pop.offsetWidth;
-    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + window.scrollX - w / 2 + r.width / 2))}px`;
-    pop.style.top = `${r.bottom + window.scrollY + 8}px`;
-    openPop = pop;
+    placePicker(btn, pop);
   });
   return btn;
 }
@@ -492,12 +513,7 @@ function fontPicker(b) {
       });
       pop.append(o);
     }
-    document.body.append(pop);
-    const r = btn.getBoundingClientRect();
-    const w = pop.offsetWidth;
-    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + window.scrollX))}px`;
-    pop.style.top = `${r.bottom + window.scrollY + 6}px`;
-    openPop = pop;
+    placePicker(btn, pop);
   });
   return btn;
 }
@@ -576,9 +592,10 @@ canvas.addEventListener('pointerdown', (e) => {
   const h = hitHandle(p);
   if (h) {
     const cx = h.b.x * canvas.width;
-    const cy = h.b.y * canvas.height;
+    const cy = (h.b._rect.y0 + h.b._rect.y1) / 2;
     const d = h.side ? Math.abs(p.x - cx) : Math.hypot(p.x - cx, p.y - cy);
-    drag = { mode: 'resize', b: h.b, side: h.side, startSize: h.b.size, startD: Math.max(4, d), moved: true };
+    canvas.style.cursor = `var(--cur-${h.cur}, ${h.cur})`;
+    drag = { mode: 'resize', b: h.b, side: h.side, cy, startSize: h.b.size, startD: Math.max(4, d), moved: true };
     activeBox = h.b;
     canvas.setPointerCapture(e.pointerId);
     return;
@@ -586,7 +603,7 @@ canvas.addEventListener('pointerdown', (e) => {
   for (let i = boxes.length - 1; i >= 0; i--) {
     const r = boxes[i]._rect;
     if (r && p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) {
-      drag = { b: boxes[i], dx: p.x - boxes[i].x * canvas.width, dy: p.y - boxes[i].y * canvas.height, sx: p.x, sy: p.y, moved: false };
+      drag = { b: boxes[i], dx: p.x - boxes[i].x * canvas.width, dy: p.y - (r.y0 + r.y1) / 2, sx: p.x, sy: p.y, moved: false };
       canvas.setPointerCapture(e.pointerId);
       canvas.classList.add('dragging');
       return;
@@ -598,12 +615,12 @@ canvas.addEventListener('pointermove', (e) => {
   if (!drag) {
     const h = hitHandle(p);
     const over = !h && boxes.some((b) => b._rect && p.x >= b._rect.x0 && p.x <= b._rect.x1 && p.y >= b._rect.y0 && p.y <= b._rect.y1);
-    canvas.style.cursor = h ? h.cur : over ? 'var(--cur-hover)' : '';
+    canvas.style.cursor = h ? `var(--cur-${h.cur}, ${h.cur})` : over ? 'var(--cur-grab, grab)' : '';
     return;
   }
   if (drag.mode === 'resize') {
     const cx = drag.b.x * canvas.width;
-    const cy = drag.b.y * canvas.height;
+    const cy = drag.cy;
     const d = drag.side ? Math.abs(p.x - cx) : Math.hypot(p.x - cx, p.y - cy);
     drag.b.size = Math.min(0.3, Math.max(0.02, (drag.startSize * d) / drag.startD));
     if (drag.b._size) drag.b._size.value = drag.b.size * 100;
@@ -625,6 +642,7 @@ const endDrag = () => {
     }, 0);
   }
   drag = null;
+  canvas.style.cursor = '';
   canvas.classList.remove('dragging');
 };
 canvas.addEventListener('pointerup', endDrag);
@@ -635,6 +653,7 @@ $('#save').addEventListener('click', async () => {
   const btn = $('#save');
   const msg = $('#save-msg');
   btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
   msg.textContent = 'Sauvegarde…';
   try {
     if (uploadedData && $('#save-tpl').checked) {
@@ -662,6 +681,7 @@ $('#save').addEventListener('click', async () => {
     msg.textContent = 'Erreur : ' + err.message;
   } finally {
     btn.disabled = false;
+    btn.removeAttribute('aria-busy');
   }
 });
 
@@ -765,7 +785,7 @@ let myTpl = null;
 let myRerolls = 0;
 let submitted = false;
 let myVote = null;
-let lastVoteIndex = -1;
+let lastMemeId = -1;
 let lastRound = -1;
 
 const SCORE_LABELS = ['Nul', 'Bof', 'Ok', 'Drôle', 'Légendaire'];
@@ -802,6 +822,7 @@ function onGameMessage(m) {
     myTpl = m.tpl;
     myRerolls = m.rerolls;
     submitted = false;
+    image = null;
     boxes = [];
     loadImage(m.tpl.url, m.tpl.name, null, updateCreateBar);
     updateCreateBar();
@@ -821,6 +842,8 @@ function onGameMessage(m) {
 }
 
 function showStep(id) {
+  if (document.body.dataset.step !== id && document.body.dataset.tab === 'jeu') window.scrollTo(0, 0);
+  document.body.dataset.step = id;
   document.querySelectorAll('.play-step').forEach((s) => s.classList.toggle('hidden', s.id !== id));
   // l'éditeur vit dans le jeu pendant la phase de création
   const inGame = id === 'play-create';
@@ -836,6 +859,9 @@ function showStep(id) {
     if (!inGame) {
       boxes = [];
       image = null;
+      pendingImage = null;
+      $('#canvas-wrap').removeAttribute('aria-busy');
+      $('#save').disabled = $('#download').disabled = true;
       canvas.classList.add('hidden');
       $('#canvas-empty').classList.remove('hidden');
       $('#boxes').replaceChildren();
@@ -940,7 +966,7 @@ function renderCreate(r) {
 function updateCreateBar() {
   if (!room) return;
   $('#gc-tpl').textContent = myTpl ? myTpl.name : '';
-  $('#gc-reroll').textContent = `Reroll (${myRerolls})`;
+  $('#gc-reroll').textContent = `Changer (${myRerolls})`;
   $('#gc-reroll').disabled = submitted || myRerolls <= 0 || room.phase !== 'create';
   $('#gc-submit').disabled = submitted || !image;
   const done = room.players.filter((p) => p.playing && p.submitted).length;
@@ -974,8 +1000,8 @@ function renderWaitSpectator(r) {
 function renderVote(r) {
   showStep('play-vote');
   const v = r.vote;
-  if (v.index !== lastVoteIndex) {
-    lastVoteIndex = v.index;
+  if (v.memeId !== lastMemeId) {
+    lastMemeId = v.memeId;
     myVote = null;
     $('#gv-img').src = `/m/${v.memeId}`;
   }
@@ -1034,7 +1060,7 @@ function renderResults(r) {
     ...list.map((e) =>
       (() => {
         const f = el('figure', { className: 'rmeme' }, el('img', { src: `/m/${e.memeId}`, alt: '' }), el('figcaption', { textContent: `${e.best ? 'Meme de la partie : ' : ''}${e.name} · ${e.points} pts` }));
-        f.dataset.title = e.best ? 'best_meme.jpg' : `meme_${e.memeId}.jpg`;
+        f.dataset.title = e.best ? 'meilleur_meme.jpg' : `meme_${e.memeId}.jpg`;
         return f;
       })()
     )
@@ -1066,7 +1092,8 @@ function animGirls(now) {
   for (const c of document.querySelectorAll('.girl-stage')) {
     if (!c.offsetParent) continue;
     if (!stages.has(c)) stages.set(c, Mascot.createStage(c));
-    stages.get(c).tick(dt, frac, urgent);
+    const celebrate = room?.phase === 'results' || room?.phase === 'end';
+    stages.get(c).tick(dt, frac, urgent, phaseKey, celebrate);
   }
   requestAnimationFrame(animGirls);
 }
@@ -1081,7 +1108,10 @@ setInterval(() => {
   const txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   $('#gc-timer').textContent = txt;
   $('#gv-timer').textContent = txt;
-  $('#gc-timer').classList.toggle('urgent', s <= 10);
+  for (const bar of document.querySelectorAll('.game-bar')) {
+    bar.querySelector('.timer').classList.toggle('urgent', s <= 10);
+    bar.style.setProperty('--time', `${Math.min(100, 100 * (endAt - Date.now()) / phaseTotal)}%`);
+  }
 }, 250);
 
 // ===================== ADMIN =====================

@@ -1,221 +1,183 @@
 'use strict';
-// Persos du site, à partir d'assets libres (crédits : /credits.html) :
-// - curseurs anime girl tirés au hasard parmi les sets de /cursors (rw-designer.com),
-//   animés image par image comme sous Windows ;
-// - "Kotone Sasaki" (Kyuson, itch.io, usage libre) qui se balade avec le sablier.
+
+// Planches originales générées par design/casting.py et design/tika.py.
 (() => {
   const root = document.documentElement;
-  const loadImg = (src) =>
-    new Promise((ok) => {
-      const i = new Image();
-      i.onload = () => ok(i);
-      i.onerror = () => ok(null);
-      i.src = src;
-    });
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const touchOnly = matchMedia('(pointer: coarse) and (not (any-pointer: fine))');
+  const version = new URL(document.currentScript.src).search;
+  async function image(path) {
+    const img = new Image();
+    img.src = path + version;
+    await img.decode();
+    return img;
+  }
 
-  // ---------- curseurs ----------
-  const CURSOR_VARS = { normal: '--cur', link: '--cur-hover', text: '--cur-text' };
-  const FALLBACK = { normal: 'auto', link: 'pointer', text: 'text' };
-  let cursorSet = null;
-  (async () => {
-    let manifest;
-    try {
-      manifest = await (await fetch('/cursors/manifest.json')).json();
-    } catch {
+  // Une seule requête d'image par personnage, y compris les gestes peu fréquents.
+  let cursorSet, generation = 0, timer;
+  async function selectCursor(manifest, index) {
+    const { names, roles, size } = manifest;
+    const name = names[index];
+    const current = ++generation;
+    clearTimeout(timer);
+    document.onvisibilitychange = reduced.onchange = null;
+    cursorSet = { name, roles };
+    document.querySelectorAll('.companion').forEach((btn) => {
+      btn.hidden = false;
+      btn.style.setProperty('--portrait', `${-34 * index}px`);
+      btn.title = `Compagnon : ${name}. Changer de personnage`;
+      btn.setAttribute('aria-label', btn.title);
+      btn.onclick = () => selectCursor(manifest, (index + 1) % names.length);
+    });
+    if (touchOnly.matches) {
+      for (const role of Object.keys(roles)) root.style.removeProperty(`--cur-${role}`);
       return;
     }
-    const names = Object.keys(manifest);
-    const name = names[Math.floor(Math.random() * names.length)];
-    const set = manifest[name];
-    cursorSet = { name, ...set };
-    for (const [role, v] of Object.entries(CURSOR_VARS)) {
-      const r = set.roles[role];
-      const urls = Array.from({ length: r.n }, (_, i) => `/cursors/${name}/${role}-${i}.png`);
-      await Promise.all(urls.map(loadImg)); // précharge pour une animation fluide
-      const css = (i) => `url("${urls[i]}") ${r.hx} ${r.hy}, ${FALLBACK[role]}`;
-      root.style.setProperty(v, css(0));
-      if (r.n > 1) {
-        let i = 0;
-        const step = () => {
-          i = (i + 1) % r.n;
-          root.style.setProperty(v, css(i));
-          setTimeout(step, r.d[i] || 120);
-        };
-        setTimeout(step, r.d[0] || 120);
-      }
-    }
-  })();
-
-  // ---------- sablier (pixel art maison, le seul élément dessiné ici) ----------
-  const PAL = { K: '#2a1e4a', F: '#9b5a2a', G: '#dff8ff', s: '#ffd36b' };
-  const BULBS = [6, 6, 4, 2, 2, 2, 2, 4, 6, 6];
-  function drawHourglass(ctx, x, y, frac, tick, flip) {
-    const put = (i, j, k) => {
-      ctx.fillStyle = PAL[k];
-      ctx.fillRect(x + i, y + j, 1, 1);
-    };
-    for (let i = 0; i < 10; i++) { put(i, 0, 'F'); put(i, 11, 'F'); }
-    for (let j = 1; j < 11; j++) { put(0, j, 'F'); put(9, j, 'F'); }
-    const cells = BULBS.map((w, j) => {
-      const x0 = 5 - w / 2;
-      put(x0 - 1, j + 1, 'K');
-      put(x0 + w, j + 1, 'K');
-      const r = [];
-      for (let i = 0; i < w; i++) { put(x0 + i, j + 1, 'G'); r.push([x0 + i, j + 1]); }
-      return r;
+    const sheet = await image(`/cursors/${name}.png`).catch(() => null);
+    if (!sheet || current !== generation) return;
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = size;
+    const ctx = tile.getContext('2d');
+    const tracks = Object.entries(roles).map(([role, { row, hx, hy, d }]) => {
+      const fallback = { normal: 'auto', link: 'pointer' }[role] || role;
+      const frames = d.map((delay, i) => {
+        ctx.clearRect(0, 0, size, size);
+        ctx.drawImage(sheet, i * size, row * size, size, size, 0, 0, size, size);
+        return `url("${tile.toDataURL()}") ${hx} ${hy}, ${fallback}`;
+      });
+      return { variable: `--cur-${role}`, d, frames, i: 0, next: 0 };
     });
-    const top = cells.slice(0, 4).reverse().flat();
-    const bot = cells.slice(6).reverse().flat();
-    const n = top.length;
-    const left = Math.round(n * Math.max(0, Math.min(1, frac)));
-    (flip ? bot : top).slice(0, left).forEach(([i, j]) => put(i, j, 's'));
-    (flip ? top : bot).slice(0, n - left).forEach(([i, j]) => put(i, j, 's'));
-    if (left > 0 && left < n && !flip) put(4 + (tick % 2), 5 + (tick % 2), 's');
-  }
-
-  // ---------- Kotone : se balade avec le sablier ----------
-  const sprites = { walk: null, idle: null };
-  loadImg('/sprites/kotone-walk.png').then((i) => (sprites.walk = i));
-  loadImg('/sprites/kotone-idle.png').then((i) => (sprites.idle = i));
-  const WALK = { w: 130, h: 130, n: 13, foot: 121 };
-  const IDLE = { w: 130, h: 130, n: 12, foot: 121 };
-  // sablier agrandi x2 sur un petit canvas
-  const hgCanvas = document.createElement('canvas');
-  hgCanvas.width = 10;
-  hgCanvas.height = 12;
-  function hourglass(ctx, x, y, frac, tick, flip) {
-    const c = hgCanvas.getContext('2d');
-    c.clearRect(0, 0, 10, 12);
-    drawHourglass(c, 0, 0, frac, tick, flip);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(hgCanvas, x, y, 17, 20);
-  }
-
-  function createStage(canvas) {
-    const S = 1;
-    const buf = document.createElement('canvas');
-    const st = { x: 30, dir: 1, mode: 'walk', t: 0, next: 3000 + Math.random() * 4000, angle: 0, hg: null, walkT: 0, dur: 0 };
-    function resize() {
-      const w = Math.max(60, Math.floor(canvas.clientWidth / S));
-      if (buf.width !== w) {
-        buf.width = w;
-        buf.height = 140;
-        canvas.width = w * S;
-        canvas.height = 140 * S;
-      }
-    }
-    const pick = (m, dur = 0) => {
-      st.mode = m;
-      st.t = 0;
-      st.dur = dur;
-    };
-    function frame(ctx, img, meta, i, x, y, dir, angle) {
-      ctx.save();
-      ctx.translate(Math.round(x), y);
-      ctx.scale(dir, 1);
-      ctx.rotate(angle);
-      ctx.drawImage(img, i * meta.w, 0, meta.w, meta.h, -meta.w / 2, -meta.foot, meta.w, meta.h);
-      ctx.restore();
-    }
-    function tick(dt, frac, urgent) {
-      resize();
-      if (!sprites.walk || !sprites.idle) return;
-      const W = buf.width;
-      const G = buf.height - 3;
-      const ctx = buf.getContext('2d');
+    // Horloge commune : pas de boucles par geste, ni de réveil en arrière-plan.
+    function step() {
+      clearTimeout(timer);
+      if (document.hidden) return;
       const now = performance.now();
-      const done = frac <= 0;
-      st.t += dt;
-      const speed = urgent ? 0.09 : 0.045;
-      let pose = 'walk';
-      let fi = 0;
-      let dir = st.dir;
-      let shake = 0;
-
-      if (done && st.mode !== 'trip') {
-        st.mode = 'done';
-        st.hg = null;
-        st.angle = 0;
-      } else if (!done && st.mode === 'done') pick('walk');
-
-      if (st.mode === 'walk') {
-        st.x += st.dir * speed * dt;
-        st.walkT += dt;
-        fi = Math.floor(st.walkT / (urgent ? 50 : 85)) % WALK.n;
-        if (st.x > W - 30) { st.x = W - 30; st.dir = -1; }
-        if (st.x < 30) { st.x = 30; st.dir = 1; }
-        st.next -= dt;
-        if (!urgent && Math.random() < dt / 6000) pick('look', 2200 + Math.random() * 1200);
-        if (st.next <= 0) {
-          st.next = (urgent ? 2500 : 5000) + Math.random() * 6000;
-          pick('trip', 1500);
-          st.hg = null;
+      let next = Infinity;
+      for (const track of tracks) {
+        if (now >= track.next || reduced.matches) {
+          const i = reduced.matches ? 0 : track.i;
+          root.style.setProperty(track.variable, track.frames[i]);
+          track.next = now + track.d[i];
+          track.i = (i + 1) % track.frames.length;
         }
-        if (urgent) shake = Math.floor(now / 60) % 2 ? 1 : -1;
-      } else if (st.mode === 'look') {
-        // regarde de face, puis à gauche, à droite, et repart
-        const k = Math.floor(st.t / 550) % 4;
-        if (k === 0 || k === 3) { pose = 'idle'; fi = Math.floor(st.t / 110) % IDLE.n; }
-        else { pose = 'walk'; fi = 0; dir = k === 1 ? -1 : 1; }
-        if (st.t > st.dur) pick('walk');
-      } else if (st.mode === 'trip') {
-        const t = st.t;
-        if (!st.hg) st.hg = { x: st.x + st.dir * 20, y: G - 70, vx: st.dir * 0.06, vy: -0.12, ground: false };
-        st.angle = t < 260 ? (t / 260) * 1.45 : t < 1000 ? 1.45 : 1.45 * (1 - Math.min(1, (t - 1000) / 400));
-        fi = 2;
-        if (t > 1500) { st.angle = 0; pick('fetch'); }
-      } else if (st.mode === 'fetch') {
-        const dx = st.hg.x - st.x;
-        st.dir = dir = dx >= 0 ? 1 : -1;
-        st.x += st.dir * speed * 1.4 * dt;
-        st.walkT += dt;
-        fi = Math.floor(st.walkT / 60) % WALK.n;
-        if (Math.abs(dx) < 4 && st.hg.ground) { st.hg = null; pick('walk'); }
-      } else if (st.mode === 'done') {
-        pose = 'idle';
-        fi = Math.floor(now / 110) % IDLE.n;
+        next = Math.min(next, track.next);
       }
-      if (st.hg && !st.hg.ground) {
-        st.hg.vy += 0.0008 * dt;
-        st.hg.x = Math.max(6, Math.min(W - 6, st.hg.x + st.hg.vx * dt));
-        st.hg.y += st.hg.vy * dt;
-        if (st.hg.y >= G - 24) { st.hg.y = G - 24; st.hg.ground = true; }
-      }
+      if (!reduced.matches) timer = setTimeout(step, Math.ceil(next - now));
+    }
+    document.onvisibilitychange = step;
+    reduced.onchange = step;
+    step();
+  }
 
-      ctx.clearRect(0, 0, W, buf.height);
-      // ombre
-      ctx.fillStyle = 'rgba(55, 35, 95, 0.25)';
+  fetch('/cursors/manifest.json' + version).then((r) => r.json()).then((manifest) => {
+    const { names } = manifest;
+    const pick = () => selectCursor(manifest, Math.floor(Math.random() * names.length));
+    touchOnly.addEventListener('change', pick);
+    pick();
+  }).catch(() => {}); // curseurs natifs si le manifeste est inaccessible
+
+  // Seul le sable est variable. Les deux ampoules du dessin contiennent chacune
+  // 23 grains, du goulot vers le bord en haut, du fond vers le centre en bas.
+  function sand(ctx, [x, y, angle], fraction, tick) {
+    const count = Math.round(23 * Math.min(1, Math.max(0, fraction)));
+    ctx.save();
+    ctx.translate(x + 0.5, y + 0.5);
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.translate(-0.5, -0.5);
+    ctx.fillStyle = '#f78b32';
+    for (const side of [-1, 1]) {
+      let left = side < 0 ? count : 23 - count;
+      for (let row = 1; row <= 5 && left; row++) {
+        const level = side < 0 ? row : 6 - row;
+        const half = Math.min(level - 1, 3);
+        const n = Math.min(left, 2 * half + 1);
+        ctx.fillRect(-Math.floor(n / 2), side * level, n, 1);
+        left -= n;
+      }
+    }
+    if (count && count < 23) ctx.fillRect(0, tick % 3, 1, 1);
+    ctx.restore();
+  }
+
+  let artwork;
+  function createStage(canvas) {
+    if (!artwork) artwork = Promise.all([image('/sprites/tika.png'), fetch('/sprites/tika.json' + version).then((r) => r.json())]);
+    let sheet, meta;
+    artwork.then((pair) => { [sheet, meta] = pair; }).catch(() => {});
+    const ctx = canvas.getContext('2d');
+    const st = { x: 34, dir: 1, mode: 'idle', t: 0, phase: null, next: 0, trip: 0 };
+    function enter(mode) {
+      st.mode = mode;
+      st.t = 0;
+      if (mode === 'walk') st.next = 2200 + Math.random() * 2600;
+    }
+    function tick(dt, fraction, urgent, phase, celebrate) {
+      if (!meta || !canvas.clientHeight) return;
+      const { w, h, rows, anchor, foot } = meta;
+      const width = Math.round(canvas.clientWidth * h / canvas.clientHeight);
+      if (canvas.width !== width || canvas.height !== h) {
+        canvas.width = width;
+        canvas.height = h;
+      }
+      if (phase !== st.phase) {
+        st.phase = phase;
+        st.trip = 3800 + Math.random() * 3200;
+        enter('flip');
+      }
+      st.t += dt;
+      const pose = rows[st.mode];
+      const finished = st.t >= pose.ms * pose.glass.length;
+      if (reduced.matches) {
+        enter(celebrate ? 'cheer' : 'idle');
+      } else if (celebrate || fraction <= 0) {
+        if (st.mode !== 'cheer') enter('cheer');
+      } else if (urgent) {
+        if (st.mode !== 'panic') enter('panic');
+      } else if (st.mode === 'panic' || st.mode === 'cheer') {
+        enter('walk');
+      } else if (st.mode === 'walk') {
+        st.trip -= dt;
+        if (st.trip <= 0 && width > 90) {
+          if (st.x + 46 > width) st.dir = -1;
+          if (st.x < 46) st.dir = 1;
+          enter('trip');
+        } else if (st.t > st.next) enter(Math.random() < 0.5 ? 'idle' : 'look');
+      } else if (finished) {
+        if (st.mode === 'trip') enter('pickup');
+        else {
+          if (st.mode === 'pickup') {
+            st.x += st.dir * 16; // décalage entre les pieds de la première et de la dernière pose
+            st.trip = 5200 + Math.random() * 6000;
+          }
+          enter('walk');
+        }
+      }
+      if (st.mode === 'walk' || st.mode === 'panic') {
+        st.x += st.dir * dt * (urgent ? 0.052 : 0.024);
+        if (st.x >= width - anchor) st.dir = -1;
+        if (st.x <= anchor) st.dir = 1;
+      }
+      if (celebrate || reduced.matches) st.x = width / 2;
+      st.x = Math.min(width - anchor, Math.max(anchor, st.x));
+      const { row, ms, glass } = rows[st.mode];
+      const i = Math.floor(st.t / ms) % glass.length;
+      ctx.clearRect(0, 0, width, h);
+      ctx.save();
+      ctx.translate(Math.round(st.x), 0);
+      ctx.scale(st.dir, 1);
+      ctx.fillStyle = '#44306a55';
       ctx.beginPath();
-      ctx.ellipse(Math.round(st.x), G + 1, 16, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(st.mode === 'pickup' ? i * 2 : 0, foot, 13, 2, 0, 0, Math.PI * 2);
       ctx.fill();
-      const x = st.x + shake;
-      if (pose === 'idle') frame(ctx, sprites.idle, IDLE, fi, x, G, 1, 0);
-      else frame(ctx, sprites.walk, WALK, fi, x, G, dir, st.angle * st.dir * dir);
-      const tick = Math.floor(now / 250);
-      const sand = Math.round(frac * 18) / 18;
-      if (st.hg) hourglass(ctx, Math.round(st.hg.x - 10), Math.round(st.hg.y), sand, tick, false);
-      else if (st.mode !== 'trip') {
-        // tenu devant elle (de face : au centre)
-        const hx = pose === 'idle' ? x - 10 : x + dir * 12 - 10;
-        hourglass(ctx, Math.round(hx), G - 66, sand, tick, done && Math.floor(now / 1000) % 2 === 1);
-      }
-      if (st.mode === 'trip' && st.t > 260 && st.t < 1100) {
-        const a = st.t / 120;
-        ctx.fillStyle = '#fff35c';
-        for (let k = 0; k < 3; k++)
-          ctx.fillRect(Math.round(st.x + st.dir * 60 + Math.cos(a + k * 2.1) * 12), Math.round(G - 22 + Math.sin(a + k * 2.1) * 4), 4, 4);
-      }
-      const out = canvas.getContext('2d');
-      out.clearRect(0, 0, canvas.width, canvas.height);
-      out.drawImage(buf, 0, 0, canvas.width, canvas.height);
+      ctx.translate(-anchor, 0);
+      ctx.drawImage(sheet, i * w, row * h, w, h, 0, 0, w, h);
+      // Au départ le sable est en bas. La planche revient à 0° après le demi-tour.
+      const upsideDown = st.mode === 'flip' && i < glass.length - 2;
+      sand(ctx, glass[i], upsideDown ? 1 - fraction : fraction, Math.floor(st.t / 100));
+      ctx.restore();
     }
     return { tick, st };
   }
 
-  window.Mascot = {
-    get cursor() {
-      return cursorSet;
-    },
-    createStage,
-  };
+  window.Mascot = { get cursor() { return cursorSet; }, createStage };
 })();

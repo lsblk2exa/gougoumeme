@@ -717,8 +717,11 @@
   function applyVolume() {
     const muted = S.muted || S.autoMuted || S.volume === 0;
     if (S.player?.ready) S.player.volume(S.volume, muted);
-    $('#w-mute').classList.toggle('i-mute', muted);
-    $('#w-mute').classList.toggle('i-vol', !muted);
+    const mute = $('#w-mute');
+    mute.classList.toggle('i-mute', muted);
+    mute.classList.toggle('i-vol', !muted);
+    mute.title = muted ? 'Activer le son (m)' : 'Couper le son (m)';
+    mute.setAttribute('aria-label', muted ? 'Activer le son' : 'Couper le son');
   }
   function toggleMute() {
     if (S.autoMuted) return unAutoMute();
@@ -861,6 +864,7 @@
     pp.classList.toggle('i-pause', playing);
     pp.classList.toggle('i-play', !playing);
     pp.title = playing ? 'Pause (espace)' : 'Lecture (espace)';
+    pp.setAttribute('aria-label', playing ? 'Pause' : 'Lecture');
     pp.disabled = !has;
     $('#w-nextb').disabled = !r?.queue?.length;
     $('#w-rate').disabled = !has;
@@ -896,7 +900,7 @@
 
   function updateLive() {
     const live = !!(S.code && S.room?.cur && S.room.playing);
-    document.querySelector('[data-tab="watch"]')?.classList.toggle('live', live);
+    $('.nav[data-tab="watch"]').classList.toggle('live', live);
     document.body.classList.toggle('watching', !!S.code);
   }
 
@@ -1076,7 +1080,7 @@
     S.player = null;
     S.playerKey = null;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    $('#w-results').classList.add('hidden');
+    closeResults();
     $('#w-sbpop').classList.add('hidden');
     hideSkip();
     S.segKey = '';
@@ -1283,15 +1287,21 @@
     if (/^(www\.|m\.|music\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(s)) return `https://${s}`;
     return null;
   }
+  let searchId = 0;
   function closeResults() {
+    searchId++;
+    $('#w-results').removeAttribute('aria-busy');
     $('#w-results').classList.add('hidden');
     $('#w-results').replaceChildren();
   }
-  function renderResults(items) {
+  function renderResults(items, message = '') {
     const box = $('#w-results');
-    if (!items.length) return box.replaceChildren(el('p', { className: 'muted small', textContent: 'Aucun résultat.' }));
     const close = el('button', { className: 'ghost', textContent: 'Fermer' });
     close.addEventListener('click', closeResults);
+    if (!items.length) {
+      box.replaceChildren(el('div', { className: 'row w-res-head' }, el('p', { textContent: message || 'Aucun résultat.' }), close));
+      return;
+    }
     const grid = el('div', { className: 'w-res-grid' });
     for (const it of items) {
       const url = `https://www.youtube.com/watch?v=${it.id}`;
@@ -1325,16 +1335,21 @@
     box.replaceChildren(el('div', { className: 'row w-res-head' }, el('span', { className: 'muted small', textContent: `${items.length} vidéos` }), close), grid);
   }
   async function search(q) {
+    const id = ++searchId;
     const box = $('#w-results');
+    box.scrollTop = 0;
     box.classList.remove('hidden');
-    box.replaceChildren(el('p', { className: 'muted small', textContent: 'Recherche…' }));
+    box.setAttribute('aria-busy', 'true');
+    renderResults([], 'Recherche…');
     try {
       const res = await fetch(`/api/watch/search?q=${encodeURIComponent(q)}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Recherche impossible.');
-      renderResults(data);
+      if (id === searchId) renderResults(data);
     } catch (err) {
-      box.replaceChildren(el('p', { className: 'error', textContent: err.message }));
+      if (id === searchId) renderResults([], err.message);
+    } finally {
+      if (id === searchId) box.removeAttribute('aria-busy');
     }
   }
   function go(mode) {
