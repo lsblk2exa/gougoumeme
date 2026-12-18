@@ -39,11 +39,13 @@ $('#auth-form').addEventListener('submit', async (e) => {
 });
 
 $('#logout').addEventListener('click', async () => {
+  if (!notes.leave()) return;
   await api('/api/logout', { method: 'POST' }).catch(() => {});
   showAuth();
 });
 
 function showAuth() {
+  notes.reset();
   me = null;
   if (window.Watch) Watch.reset();
   if (ws) ws.close();
@@ -61,7 +63,8 @@ async function boot() {
   const adminUrl = document.body.dataset.admin === '1';
   $('#nav-admin').classList.toggle('hidden', !adminUrl);
   const params = new URLSearchParams(location.search);
-  if (adminUrl) showView('admin');
+  if (location.hash === '#notes') showView('notes');
+  else if (adminUrl) showView('admin');
   else if (params.get('watch')) showView('watch');
   else if (params.get('room')) showView('play');
   else showView(HASH_VIEW[location.hash.slice(1)] || 'play');
@@ -73,12 +76,13 @@ async function boot() {
 }
 
 // ===================== NAV =====================
-// 3 onglets : Jeu / Memes (Galerie, Templates, Studio libre) / Watch2gether (+ Admin caché)
+// Jeu / Memes (Galerie, Templates, Studio libre) / Watch2gether / Notes (+ Admin caché)
+const notes = setupNotes();
 let galleryMode = 'gallery';
 let lastMemesView = 'gallery';
-const VIEW_TAB = { play: 'jeu', gallery: 'memes', templates: 'memes', create: 'memes', watch: 'watch', admin: 'admin' };
-const VIEW_HASH = { play: 'jeu', gallery: 'galerie', templates: 'templates', create: 'studio', watch: 'watch' };
-const HASH_VIEW = { jeu: 'play', galerie: 'gallery', memes: 'gallery', templates: 'templates', studio: 'create', watch: 'watch' };
+const VIEW_TAB = { play: 'jeu', gallery: 'memes', templates: 'memes', create: 'memes', watch: 'watch', notes: 'notes', admin: 'admin' };
+const VIEW_HASH = { play: 'jeu', gallery: 'galerie', templates: 'templates', create: 'studio', watch: 'watch', notes: 'notes' };
+const HASH_VIEW = { jeu: 'play', galerie: 'gallery', memes: 'gallery', templates: 'templates', studio: 'create', watch: 'watch', notes: 'notes' };
 
 // modifie un paramètre de l'URL sans toucher au reste (chemin, autres paramètres, #onglet)
 function setUrlParam(key, value) {
@@ -89,6 +93,10 @@ function setUrlParam(key, value) {
 }
 
 function showView(v) {
+  if (v !== 'notes' && !notes.leave()) {
+    history.replaceState(null, '', '#notes');
+    return;
+  }
   if (v === 'mine') {
     galleryMode = 'mine';
     v = 'gallery';
@@ -105,7 +113,9 @@ function showView(v) {
   $('#gallery-panel').classList.toggle('hidden', v !== 'gallery');
   $('#admin-panel').classList.toggle('hidden', v !== 'admin');
   $('#watch-panel').classList.toggle('hidden', v !== 'watch');
+  $('#notes-panel').classList.toggle('hidden', v !== 'notes');
   document.body.dataset.tab = tab;
+  if (v === 'notes') notes.refresh();
   if (v === 'admin') openAdmin();
   if (v === 'templates') renderAllTemplates();
   if (v === 'gallery') {
@@ -113,6 +123,7 @@ function showView(v) {
     loadGallery(true);
   }
   if (window.Watch) v === 'watch' ? Watch.show() : Watch.hide();
+  if (v === 'admin') history.replaceState(null, '', location.pathname + location.search);
   const h = VIEW_HASH[v];
   if (h && location.hash !== `#${h}`) history.replaceState(null, '', `${location.pathname}${location.search}#${h}`);
   window.scrollTo(0, 0);
@@ -132,7 +143,7 @@ document.querySelectorAll('[data-gal]').forEach((b) =>
 );
 window.addEventListener('hashchange', () => {
   const v = HASH_VIEW[location.hash.slice(1)];
-  if (v && me && document.body.dataset.admin !== '1') showView(v);
+  if (me && (v || !location.hash)) showView(v || 'play');
 });
 
 // ===================== TEMPLATES =====================
@@ -793,9 +804,13 @@ const SCORE_LABELS = ['Nul', 'Bof', 'Ok', 'Drôle', 'Légendaire'];
 function connectGame() {
   if (ws && ws.readyState <= 1) return;
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => (wsRetry = 0);
+  ws.onopen = () => {
+    if (wsRetry) notes.refresh();
+    wsRetry = 0;
+  };
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
+    if (m.t === 'notes:changed') return notes.refresh(m.revision);
     // messages du Watch2gether (même connexion que le jeu)
     if (typeof m.t === 'string' && m.t.startsWith('w:')) return window.Watch && Watch.onMessage(m);
     onGameMessage(m);

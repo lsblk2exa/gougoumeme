@@ -778,6 +778,11 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
   .w-rinfo { grid-row: 2; grid-column: 1 / -1; }
   .w-rooms li button { grid-column: 2; grid-row: 1; }
 }
+@media (max-width: 560px) {
+  body[data-admin] .nav .icon { display: none; }
+  .nav.live { position: relative; }
+  .nav.live::after { position: absolute; right: 0; top: 0; width: 6px; height: 6px; }
+}
 @media (max-width: 500px) {
   .auth-card form { padding: 20px 10px 12px; }
   .skyline { height: 136px; }
@@ -804,12 +809,14 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
   #w-rate { grid-area: 3 / 5 / 4 / 7; }
   .w-ico { width: 36px; }
   .w-sbpop.win { bottom: 46px; }
-  body[data-admin] .nav .icon { display: none; }
+  .nav .icon { display: none; }
+  body[data-admin] .nav { font-size: 14px; padding-inline: 2px; }
 }
 @media (max-width: 380px) {
   .nav { font-size: 14px; }
+  body[data-admin] .tabs { gap: 3px; }
+  body[data-admin] .nav { font-size: clamp(12px, 3.75vw, 14px); }
   .w-time { font-size: 10px; white-space: normal; }
-  .nav .icon { display: none; }
   .sub { font-size: 13px; }
   .box .opts { gap: 5px; }
   .lobby-head, .w-head { flex-wrap: wrap; }

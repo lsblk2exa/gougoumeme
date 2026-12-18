@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/logo/apple-touch-icon.png?v=__V__">
   <link rel="preload" href="/fonts/PixelifySans.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/style.css?v=__V__">
+  <link rel="stylesheet" href="/notes.css?v=__V__">
 </head>
 <body>
   <!-- ===== Connexion ===== -->
@@ -33,6 +34,7 @@
         <button class="nav active" data-tab="jeu"><i class="icon pad"></i>Jeu</button>
         <button class="nav" data-tab="memes"><i class="icon folder"></i>Memes</button>
         <button class="nav" data-tab="watch"><i class="icon tv"></i>Watch2gether</button>
+        <button class="nav" data-tab="notes"><i class="icon notebook"></i>Notes</button>
         <button class="nav hidden" data-tab="admin" id="nav-admin">Admin</button>
       </nav>
       <div class="user">
@@ -281,6 +283,60 @@
       </section>
     </main>
 
+    <!-- Notes -->
+    <main id="notes-panel" class="panel hidden">
+      <section id="notes-window" data-title="notes.exe" aria-label="Notes">
+        <p id="notes-message" role="status">Chargement…</p>
+        <div id="notes-empty" hidden>
+          <div class="skyline"><img src="/logo/mascot.svg?v=__V__" width="96" height="96" alt=""></div>
+          <h2>Aucune note pour l’instant</h2>
+        </div>
+        <div id="notes-reader" hidden>
+          <aside class="notes-guide">
+            <div class="skyline"><img src="/logo/mascot.svg?v=__V__" width="64" height="64" alt=""></div>
+            <h3 class="eyebrow"><i class="icon notebook"></i>Sommaire</h3>
+            <button id="notes-toggle" aria-expanded="false" aria-controls="notes-toc">Sommaire</button>
+            <nav id="notes-toc" aria-label="Sommaire"></nav>
+            <time id="notes-date"></time>
+          </aside>
+          <article id="notes-content" class="paper" tabindex="0" aria-label="Contenu des notes"></article>
+        </div>
+      </section>
+    </main>
+
+    <template id="notes-editor">
+      <div class="notes-editor">
+        <div class="notes-bar">
+          <div class="notes-tools" role="group" aria-label="Mise en forme Markdown">
+            <button data-tool="bold" title="Gras" aria-label="Gras">G</button>
+            <button data-tool="italic" title="Italique" aria-label="Italique"><em>I</em></button>
+            <button data-tool="heading" title="Titre" aria-label="Titre">H</button>
+            <button data-tool="link" title="Lien" aria-label="Lien"><i class="icon chain"></i></button>
+            <button data-tool="image" title="Image par URL" aria-label="Image par URL"><i class="icon picture"></i></button>
+            <button data-tool="list" title="Liste" aria-label="Liste"><i class="icon bullets"></i></button>
+            <button data-tool="code" title="Code" aria-label="Code">&lt;&gt;</button>
+          </div>
+          <input id="notes-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+          <button id="notes-upload" title="Importer une image"><i class="icon folder"></i>Importer</button>
+          <button id="notes-cancel">Annuler</button>
+          <button id="notes-save" class="primary" title="Enregistrer (Ctrl+S)">Enregistrer</button>
+        </div>
+        <div class="notes-tabs" role="group" aria-label="Vue de l’éditeur">
+          <button aria-pressed="true" aria-controls="notes-source">Édition</button>
+          <button aria-pressed="false" aria-controls="notes-preview">Aperçu</button>
+        </div>
+        <div class="notes-panes">
+          <label for="notes-source">Markdown</label><span>Aperçu</span>
+          <textarea id="notes-source" maxlength="100000" aria-label="Markdown" placeholder="Écris en Markdown…" autocapitalize="sentences"></textarea>
+          <article id="notes-preview" class="paper" tabindex="0" aria-label="Aperçu"></article>
+        </div>
+        <footer class="notes-status">
+          <span id="notes-state" role="status"></span>
+          <span>Glisse ou colle une image · 8 Mo max</span><kbd>Ctrl + S</kbd>
+        </footer>
+      </div>
+    </template>
+
     <!-- Tous les templates -->
     <main id="templates-panel" class="panel hidden">
       <div class="row gallery-bar">
@@ -339,6 +395,7 @@
 
   <a class="credits-link" href="/credits.html" target="_blank" rel="noopener">Crédits</a>
   <script src="/mascot.js?v=__V__"></script>
+  <script src="/notes.js?v=__V__"></script>
   <script src="/app.js?v=__V__"></script>
   <script src="/watch.js?v=__V__"></script>
 </body>

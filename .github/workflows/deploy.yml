@@ -30,9 +30,7 @@ jobs:
         working-directory: app
         run: |
           npm ci --omit=dev
-          node --check server.js
-          node --check db.js
-          node --check public/app.js
+          for file in *.js public/*.js; do node --check "$file"; done
           python3 -m py_compile ../infra/roles/app/files/deploy-hook.py
 
       - name: Build de l'image Docker (test)
