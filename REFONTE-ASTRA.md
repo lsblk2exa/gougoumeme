@@ -1,0 +1,126 @@
+# Gougou — refonte du 18 décembre 2026
+
+La branche `refonte-astra` contient la refonte du site et les personnages originaux.
+Le code a été poussé sur `origin/refonte-astra` et vérifié à distance au commit `7e94e2a`.
+La branche `main` est restée à `17062e6`. Aucun déploiement en production.
+
+## Ce qui change
+
+- **Connexion et navigation** : le pseudo reste le seul champ. Le logo du chat rose est conservé.
+  Les fenêtres reprennent les barres de titre Windows 98, les biseaux rose et cyan, les ombres
+  franches et les polices Pixelify Sans et Silkscreen sur un fond mauve en zigzag.
+  Les boutons ont des états de survol, de pression, de focus clavier et de chargement.
+- **Jeu** : accueil illustré, salon, réglages, création, attente, votes, révélations et podium.
+  Le chrono et sa barre de progression restent visibles pendant la création sur téléphone.
+  Un nouveau tirage invalide l’image précédente, même si son chargement se termine en retard.
+- **Memes** : galerie, aperçu, filtres, bibliothèque de templates et studio libre.
+  Les sélecteurs de police et de couleur se placent dans l’écran. Sur une image panoramique,
+  le texte tient compte de la hauteur des lignes et des poignées de redimensionnement.
+- **Watch2gether** : accueil cinéma, lecteur, recherche, liste des membres, file et chat.
+  Sur ordinateur, les commandes tiennent à côté du lecteur. Sur téléphone, elles passent
+  sous la vidéo. Les libellés accessibles suivent la lecture, la pause et le son.
+- **Administration, crédits et 404** : modération adaptée aux petits écrans et toujours masquée
+  sur le site ordinaire, portraits des compagnons, présentation de Tika, retour automatique
+  depuis la 404. Les crédits des polices, des fournisseurs de templates et de SponsorBlock restent présents.
+
+Le serveur, les protocoles de jeu et de synchronisation vidéo, le logo et le déploiement
+n’ont pas changé. Les deux commits applicatifs sont `feb3393` (graphismes et générateurs)
+et `7e94e2a` (interface et animations).
+
+## Personnages et animations
+
+Les 43 anciens ensembles de curseurs et les deux planches de Kotone ont été retirés.
+Gougou, le chat rose, est accompagné de sept filles chibi : Suzu, Menthe, Prune, Miel,
+Neige, Cacao et Lune. Un compagnon est tiré au sort à chaque visite. Un clic sur son
+portrait à côté du pseudo permet de passer au suivant.
+
+Chaque compagnon a 13 animations de six images, avec point actif et durée par image dans
+`app/public/cursors/manifest.json` :
+
+- Pointeur normal, lien, sélection de texte, attente et progression.
+- Prise, glisser, action interdite et déplacement.
+- Redimensionnement horizontal, vertical et dans les deux diagonales.
+
+Les 104 combinaisons ont été contrôlées dans les planches PNG puis dans les variables CSS
+animées. Chacune comporte entre trois et six images distinctes. Les appareils uniquement
+tactiles gardent le pointeur natif. La réduction des animations et leur reprise ont été testées.
+
+**Tika**, la gardienne du temps, se promène librement sur le fond du jeu. Sa planche
+`app/public/sprites/tika.png` contient 64 images de 80 × 64 pixels, huit par action :
+repos, marche dans les deux sens par symétrie, regard autour d’elle, chute, ramassage du
+sablier, panique sous dix secondes, retournement et célébration en fin de manche et au podium.
+Le verre est dessiné dans chaque pose. Les coordonnées et la rotation de `app/public/sprites/tika.json`
+permettent aux grains de suivre le verre en vol. Le niveau du sable suit le temps restant de la phase.
+
+### Régénérer les graphismes
+
+Depuis la racine du dépôt, avec Python 3 et Pillow, exécuter les trois commandes suivantes.
+Les PNG et manifestes sont déjà versionnés : le serveur n’a pas besoin de Python.
+
+```sh
+python3 design/casting.py --preview "$TMPDIR/astra-shots"
+python3 design/tika.py --preview "$TMPDIR/astra-shots"
+python3 design/desktop.py --preview "$TMPDIR/astra-shots"
+```
+
+Définir `TMPDIR` sur un répertoire de travail accessible en écriture, ou omettre `--preview`
+et son argument. La régénération locale n’a produit aucune différence avec les fichiers versionnés.
+
+## Vérifications locales
+
+- **Partie complète sur l’image Docker** : salon `JJWS`, deux navigateurs Chrome dont un en
+  émulation tactile, deux bots WebSocket, deux manches de 30 secondes. Nouveau tirage, envoi
+  manuel et à l’échéance, votes, impossibilité de voter pour soi, révélations, podium et retour
+  au salon validés. PostgreSQL et la galerie ont confirmé huit memes. Les deux clients affichaient
+  les mêmes scores : Nina et Suzu 28 points, Astra et Miel 26. Les huit animations de Tika ont été observées.
+- **Sablier** : lecture des pixels du canevas à cinq niveaux de remplissage. Les deux ampoules
+  passent de 23 et 0 grains à 12 et 11 à mi-temps, puis à 0 et 23 en fin de phase.
+- **Studio et galerie** : import, recherche, choix du template, déplacement, redimensionnement,
+  police, couleurs, sauvegarde, filtre personnel et export JPEG. Sur un panorama de 1066 × 600,
+  l’export correspond au rendu sans guides et les guides réapparaissent dans l’éditeur.
+- **Administration isolée** : vérification des droits, recherche, sélection multiple, suppression
+  et déconnexion. Affichage contrôlé de 320 à 1366 pixels de large.
+- **Watch2gether à deux clients** : recherche YouTube avec 20 résultats, chat, lecture, son, pause,
+  file, passage automatique au MP4 suivant et réglages SponsorBlock partagés. Le saut de 0:55
+  à 2:13 puis le bouton « Revoir » ont été observés. Voir la réserve sur YouTube ci-dessous.
+- **Synchronisation MP4** : sur 272 comparaisons pendant la lecture, l’écart absolu médian était
+  de 67 ms. Les positions des deux clients ont été comparées au même instant par interpolation.
+  Cette mesure locale n’est pas une garantie de performance sur Internet.
+- **Affichage** : tests sur ordinateur à 1366 × 650, 1400 × 900 et 1860 × 940. Le lecteur mobile
+  a été mesuré à 320, 360, 375, 390 et 412 pixels de large sans débordement horizontal.
+- **Construction** : `node --check` sur les huit fichiers JavaScript, y compris dans l’image
+  Node 22, compilation des scripts Python, `git diff --check` et `docker build -t gougoumeme:astra app`
+  réussis. L’image a démarré avec PostgreSQL 17 jetable et a passé son contrôle de santé.
+  Les serveurs, conteneurs et le réseau dédiés aux essais ont été arrêtés ou supprimés.
+
+## Captures et mesures
+
+Aperçu général : `/root/.hermes/cache/scratch/astra-shots/apercu-refonte.png`.
+
+Les 93 PNG vérifiés se trouvent dans `/root/.hermes/cache/scratch/astra-shots/`, hors du dépôt.
+Voici les fichiers à ouvrir en priorité dans ce dossier :
+
+| Écran | Fichiers |
+| --- | --- |
+| Graphismes | `casting.png`, `curseurs.png`, `tika.png`, `tika-detail.png`, `decors.png` |
+| Connexion et accueil | `auth.png`, `auth-mobile.png`, `jeu.png`, `jeu-mobile.png` |
+| Salon et création | `salon.png`, `salon-mobile.png`, `creation-compact.png`, `creation-320.png`, `panique.png` |
+| Votes et résultats | `vote.png`, `vote-mobile-2.png`, `revelation.png`, `manche-1.png`, `podium.png`, `podium-mobile.png` |
+| Galerie et studio | `galerie.png`, `galerie-mobile.png`, `templates-mobile.png`, `studio-texte-large.png`, `studio-texte-mobile.png` |
+| Vidéo | `watch-accueil.png`, `watch-docker-compact.png`, `watch-docker-mobile.png`, `watch-320-lecture.png`, `recherche.png` |
+| SponsorBlock | `sponsorblock.png`, `saut-mobile.png`, `revoir-mobile.png` |
+| Administration | `admin-connexion.png`, `admin.png`, `admin-mobile.png` |
+| Pages annexes | `credits.png`, `credits-mobile.png`, `404.png`, `404-mobile.png` |
+
+Traces dans le même dossier : `partie.json`, `curseurs-css.json`, `desktop.json`, `mobile.json`
+et `youtube.json`. Ce répertoire de cache est temporaire ; les captures ne sont pas publiées sur GitHub.
+
+## Limites et suites
+
+- **YouTube** : la reprise après un saut SponsorBlock n’est pas fiable à chaque essai. Un lecteur a
+  signalé l’erreur 5. Lors d’un autre essai, « Revoir » a bien ramené l’horloge des deux clients
+  vers 0:56 et la lecture a repris sur mobile, mais le lecteur de bureau chargeait encore au moment
+  de la pause. La reprise simultanée sur les deux appareils reste à confirmer.
+- Les essais mobiles ont utilisé l’émulation tactile de Chrome, pas un téléphone physique ni Safari.
+  Sur petit écran, la création, le podium et les panneaux sous la vidéo défilent verticalement.
+- Aucune validation en production ni fusion dans `main` n’a été effectuée.
