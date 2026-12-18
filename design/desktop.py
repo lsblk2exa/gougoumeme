@@ -7,7 +7,7 @@ from random import Random
 from PIL import Image, ImageDraw, ImageOps
 
 from casting import PAL, PUBLIC, blank, portrait, scale, stamp
-from logo import MASCOT, art_pixels, to_png
+from logo import bust, to_png
 
 OUT = PUBLIC / 'sprites'
 ICONS = {
@@ -209,7 +209,7 @@ def scene(night):
     floor = im
     im = blank(144, 120)
     d = ImageDraw.Draw(im)
-    mascot = to_png(*art_pixels(MASCOT), scale=1)
+    mascot = to_png(*bust(), scale=1)
     if night:
         for side in (-1, 1):
             a = 72 + 22*side
@@ -232,7 +232,7 @@ def scene(night):
         stamp(im, 48, 80, 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW')
         d.rectangle((70, 78, 73, 82), PAL['C'])
     else:
-        im.alpha_composite(scale(mascot, 2), (40, 17))
+        im.alpha_composite(scale(mascot, 2), (40, 19))
         im.alpha_composite(scale(icon('manette'), 3), (42, 60))
         # Les manches de la mascotte et ses pouces sur la manette.
         hand = """

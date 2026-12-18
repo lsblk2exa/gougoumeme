@@ -1,169 +1,130 @@
 #!/usr/bin/env python3
-"""Génère le logo pixel art de gougou (SVG + PNG + favicon).
-
-Usage : python3 design/logo.py            -> écrit dans app/public/logo/ et app/public/favicon.ico
-        python3 design/logo.py --preview  -> écrit aussi un aperçu dans $TMPDIR/gougou-logo-preview.png
-Tout est dessiné ici en ASCII : modifier les grilles puis relancer.
-"""
+"""Logo de gougou : python3 design/logo.py [--preview] (Pillow + CairoSVG)."""
 import os
 import sys
 import tempfile
+from io import BytesIO
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
+
+from elfe import GREY, INK, PAPER, PINK, SILVER, SKIN, portrait
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'app', 'public', 'logo')
+PAL = {'K': INK, 'W': PAPER, 'S': SILVER, 'G': GREY, 'F': SKIN, 'P': PINK}
 
-# Les reflets de la frange et les ombres des lettres partagent les mêmes violets.
-PAL = {
-    'K': '#140e24', 'H': '#251b38', 'D': '#3e2d60',  # encre et cheveux
-    'V': '#7451a4', 'A': '#b68bfa', 'X': '#c293f1',
-    'S': '#ffede8', 'T': '#ffc4c9', 'R': '#ff94a7',  # teint et joues
-    'M': '#70236c', 'U': '#a344a8',                 # maquillage
-    'W': '#fffaff', 'L': '#ffbce6', 'P': '#ff73bc', 'F': '#da388b',
-    'G': '#eadbff', 'N': '#ff9bdf', 'B': '#fa53a1',  # lettres
-    'O': '#221533', 'J': '#ae61e4', 'E': '#7145c9',
-}
-
-# Portrait 32 × 32. Le liseré rose puis lilas détache les cheveux de la barre noire.
+# Le visage est agrandi par rapport au buste à l'encre. L'oreille dépasse
+# de la silhouette ; la diagonale des yeux reprend la tête inclinée.
 MASCOT = """
-............LLLLLLLL............
-..........LLKKKKKKKKLL..........
-..LLLL..LLKKDDHHHHDDKKLL..LLLL..
-.LKKKKLLKKDHHHHHHHHHHDKKLLKKKKL.
-.LKLLPKKKHHHHHHHHHHHHHHKKKPLLKL.
-.LKPPFPKPKHHHDHHHHHHHHKPKPFPPKL.
-.LKPFKPLKKDVVAHHDHHDVDKKLPKFPKL.
-.LKKKLPFKHVDDDHVDVDHHDHKFPLKKKL.
-..LKFPKDDDDHHHHHDHHHHHDDDKPFKL..
-..LKKLHDHHHHHHHHHHHHHHHHDHKKKL..
-.LKKHWHHHHHKHHHHHHHHKHHHVHAHKKL.
-.LKLWWWPHHHKHHHKHHHHKHHHKAHDHKL.
-LKHDKLHKKHKKKKKHKKKKHHKKVHAKDHKL
-LKVHKPHKTKTTTTTKTTTTKKTTKHHKHVKL
-LKDHKPHKMMURRTSSSSTRRUMMKHHKHDKL
-LKHKKHHKKKKKKKSSSSKKKKKKKHHKKHKL
-LKHKDHKSKKWKKKSSSSKWKKKKSKHDKHKL
-LKKKVHKSSKWKDKSSSSKWKDKSSKHVKKKL
-.XKKDHKSSKMUPKSSSSKMUPKSSKHDKKX.
-.XKKDHKTSSKPLKSSSSKLPKSSTKHDKKX.
-.XKKDHKRRRTTTSSSSSSTTTRRRKHDKKX.
-.XKKDHKTWTSSSSMMMMSSSSTWTKHDKKX.
-.XKHHHKKTTSSSSSUUSSSSSTTKKHHHKX.
-XKHDHKKHKKTSSSSSSSSSSTKKHKKHDHKX
-XKKHKKHHHDKKTTTTTTTTKKDHHHKKHKKX
-.XKKKHDKHHHHKKKKKKKKHHHHKDHKKKX.
-..XXXKKKHHHKTSSSSSSTKHHHKKKXXX..
-.....XKKKKKKKKKKKKKKKKKKKKX.....
-......XKHHKDKLPKKPPKDKHHKX......
-.....XKHDHKHKKPPPPKKHKHDHKX.....
-......XKKKKKKKKFFKKKKKKKKX......
-.......XXXXXXXXXXXXXXXXXX.......
+................................
+...........WWWWWWWW.............
+.........WWWWWWWWWWWW...........
+.......WWWWWSSWWWWWWWW..........
+......WWWWSKWWWWWWWWWWW.........
+.....WWWWSKSKKWWWWWWSWWW........
+....WWWWSKGFFSKKSWWWWKWW........
+.WWWWWWSKFSFFFFFGKKWWWKWW.......
+..SSWWSKGFFFFFFGGFFKKWWKW....WW.
+..WWWWKSSSGGFFFFFFFFKSWK.WWWWW..
+.WWSWWKFGGFFFFFGKKKKKWWKWWSSG...
+.WWKWSKFFFFFFFKKKKKKKWWKWGSG....
+..WWSKFFKKKFFFKGWKWWKWWKSGG.....
+.WWSKFGKKKKFFFSKGFFFKWWKPP......
+.WWKKKKGKWSFFGFFFFFFKWWKPKW.....
+.WSKFKGSWWFGFKFFFFFFKWWKWKW.....
+..WKFSFFFFFFFFFFFFFSKWWKWKWW....
+..WSKFFFFFFFKKGFFFFSKWWKWKKW....
+.WWWKFFFFFFKWFFFFFFSWWSWKKWW....
+.WSW.KSFFFFFFFFFFFFKWWSWWWW.....
+.SW..WKSFFFFFFFFFFKWWSWWSWW.....
+WW....WKKGFFFFFFSKKWSWWKSWW.....
+W.......WKKSSSSSKSKWSWWWWWW.....
+...WW..KKSWKKKKKGSKWSWWSKWW.....
+...W.KKKKWWKGGGSSSKWSSWWKWWW....
+....KKKKKSWWKKKKKKKWWSWWWKWW....
+...KKKKKWWSKKKKKKKKSWKWSWWSW....
+..KKKKKWWSKKKGKKKKKKWKKWWWKW....
+.KPKKKWWKKKKKKKGKKKKKKKKSWWW....
+KKKKWSKKKKKKKKKKKGKKKWWKKKKWW...
+KKKKWKKKKKKKKKKKKKKKKKWKKKKKWK..
+KKKKKKKKKKKKKKKKKKKKKKKKKKKPKK..
 """
 
-# À 16 px, redessiner les mèches et les yeux plutôt que réduire le portrait.
+# À 16 px : une seule ligne par paupière et un pixel rose pour le bijou.
 MINI = """
-.....KKKKKK.....
-.KKKKHHHHHHKKKK.
-KLPKHHHHHHHHKPLK
-KPFKDVVDHVDHKFPK
-.KHKHHHHHHHHKHK.
-.KHWKHHKHHKHHHK.
-KKLLLKKTKKTTKHHK
-KHDPTTSSSTTTKHHK
-KHHKKKKSSKKKKHHK
-KHKSWKKSSWKKSKHK
-KHKSKPKSSKPKSKHK
-KHKRRSSSSSSRRKHK
-KHKKTSSMMSSTKKHK
-.KHKKTTSSTTKKHK.
-..KKKKKKKKKKKK..
-....KKKPPKKK....
-"""
-
-# Le 48 × 48 de l’ICO reprend ce dessin intermédiaire en double.
-SMALL = """
-.........KKKKKK.........
-..KKK..KKDHHHHDKK..KKK..
-.KLLPKKHHHHHHHHHHKKPLLK.
-.KPPFPKHHHHHHHHHHKPFPPK.
-.KFKLPKDVVAHHDVDDKPLKFK.
-..KPPKDVDDHVDDHVVDKPPK..
-..KKWHHHHHHHHHHHHKHDKK..
-.KHLWLHHKHHKKHHHHVHADHK.
-KKDKLHHHKHHKKHHHKHAHKDKK
-KHHKPHKKKHKKKKKKHVHAKHHK
-KHDKHKTTTKTTTTTTKTKHKDHK
-KHKHHKMRRRTSSTRRRMKHHKHK
-KHKHKKKKKKSSSSKKKKKKHKHK
-KHKHKSKWKKSSSSKWKKSKHKHK
-KKKHKSKKUKSSSSKKUKSKHKKK
-.KKHKSKUPKSSSSKUPKSKHKK.
-.KKHKRRSTSSSSSSTSRRKHKK.
-.KHHKTWSSSMMMMSSSWTKHHK.
-KHDHKKTTSSSUUSSSTTKKHDHK
-KKHKKHKKTTTTTTTTKKHKKHKK
-.KKKHHHHKKKKKKKKHHHHKKK.
-....KKKKKTSSSSTKKKKK....
-.....KHDKKPLLPKKDHK.....
-....KKKKKKKFFKKKKKKK....
+.....WWWW.......
+...WWWWWWWW.....
+..WWWKSWWWW..W..
+.WWSKFGKGWSW....
+WWKGFFFFSKWW..WW
+WWKFSGGKKKWWWWG.
+WSFGFFFKWFKWGS..
+WKKKKKFFFSKWPW..
+WKGKWFGFSFKWKW..
+WWKFFFFFFSKWKW..
+.WKFFGKKFSKWKW..
+W..KSFFFFKWWWW..
+....KKFSKKSW.W..
+.P..WKKKGKWW.WW.
+..WW......KWW.W.
+..W.........SW..
 """
 
 # Les biseaux font partie des lettres. Chaque point est transparent.
 GLYPHS = {
     'g': """
-..WWWWWWWWA
-.WGGGGGGGGA
-WGGGAAAGGGA
-WGGA...WGGA
-WLLA...WLLA
-WLLJ...WLLJ
-LNNJ...LNNJ
-LPPJ...LPPJ
-PPPJ...PPPJ
-JPPPPPPPPPJ
-.JPPPPPPPPJ
-..JJJJJBBBJ
-.......BBBJ
-.......PPPJ
-PPPP...PPPJ
-LXXXXXXXXXJ
-.JXXXXXXXJ.
-..JJJJJJJ..
+..WWWWWWWWS
+.WWWWWWWWWS
+WWWWSSSWWWS
+WWWS...WWWS
+WWWS...WWWS
+WWWG...WWWG
+WFFG...WFFG
+WSSG...WSSG
+SSSG...SSSG
+GSSSSSSSSSG
+.GSSSSSSSSG
+..GGGGGSSSG
+.......SSSG
+.......SSSG
+SSSS...SSSG
+WFFFFFFFFFG
+.GFFFFFFFG.
+..GGGGGGG..
 """,
     'o': """
-..WWWWWWA..
-.WGGGGGGGA.
-WGGGAAAGGGA
-WGGA...WGGA
-WLLA...WLLA
-WLLJ...WLLJ
-LNNJ...LNNJ
-LPPJ...LPPJ
-PPPJ...PPPJ
-JPPPPPPPPPJ
-.JPPPPPPPJ.
-..JJJJJJJ..
+..WWWWWWS..
+.WWWWWWWWS.
+WWWWSSSWWWS
+WWWS...WWWS
+WWWS...WWWS
+WWWG...WWWG
+WFFG...WFFG
+WSSG...WSSG
+SSSG...SSSG
+GSSSSSSSSSG
+.GSSSSSSSG.
+..GGGGGGG..
 """,
     'u': """
-WWWA...WWWA
-WGGA...WGGA
-WGGA...WGGA
-WGGA...WGGA
-WLLA...WLLA
-WLLJ...WLLJ
-LNNJ...LNNJ
-LPPJ...LPPJ
-PPPJ...PPPJ
-JPPPPPPPPPJ
-.JPPPPPPPPJ
-..JJJJJJJJJ
+WWWS...WWWS
+WWWS...WWWS
+WWWS...WWWS
+WWWS...WWWS
+WWWS...WWWS
+WWWG...WWWG
+WFFG...WFFG
+WSSG...WSSG
+SSSG...SSSG
+GSSSSSSSSSG
+.GSSSSSSSSG
+..GGGGGGGGG
 """,
 }
 
 
 def wordmark():
-    """Lettres givrées, contour encre et double ombre franche."""
+    """Lettres blanches biseautées, contour encre et ombre rose."""
     fill = {}
     x = 2
     for letter in 'gougou':
@@ -176,14 +137,14 @@ def wordmark():
              for dx in range(-2, 3) for dy in range(-2, 3)
              if abs(dx) + abs(dy) <= 3}
     px = {}
-    for offset, color in [(3, 'X'), (2, 'E'), (0, 'O')]:
+    for offset, color in [(3, 'P'), (1, 'G'), (0, 'K')]:
         for a, b in shape:
             px[a + offset, b + offset] = color
     px.update(fill)
     # Deux reflets, sur le premier o et le dernier u.
     for a, b in [(17, 2), (81, 13)]:
         for i in range(-2, 3):
-            px[a + i, b] = px[a, b + i] = 'L' if abs(i) == 2 else 'W'
+            px[a + i, b] = px[a, b + i] = 'P' if abs(i) == 2 else 'W'
     return max(a for a, b in px) + 1, max(b for a, b in px) + 1, px
 
 
@@ -192,6 +153,15 @@ def art_pixels(art):
     if any(len(row) != len(g[0]) for row in g):
         raise ValueError('Grille de pixels irrégulière')
     return len(g[0]), len(g), {(x, y): ch for y, row in enumerate(g) for x, ch in enumerate(row) if ch != '.'}
+
+
+def bust():
+    """Détourer le buste à l'encre pour les fonds clairs du jeu."""
+    w, h, pixels = art_pixels(MASCOT)
+    outline = {(x + dx, y + dy): 'K' for x, y in pixels
+               for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+               if 0 <= x + dx < w and 0 <= y + dy < h}
+    return w, h, {**outline, **pixels}
 
 
 def combine(parts, gap):
@@ -231,26 +201,35 @@ def to_svg(W, H, px, scale=1, bg=None):
     )
 
 
-def to_png(W, H, px, scale, bg=None, pad=0):
-    im = Image.new('RGBA', (W + 2 * pad, H + 2 * pad), bg or (0, 0, 0, 0))
+def to_png(W, H, px, scale, bg=None):
+    im = Image.new('RGBA', (W, H), bg or (0, 0, 0, 0))
     draw = ImageDraw.Draw(im)
     for (x, y), c in px.items():
-        draw.point((x + pad, y + pad), PAL[c])
+        draw.point((x, y), PAL[c])
     return im.resize((im.width * scale, im.height * scale), Image.Resampling.NEAREST)
 
 
-def preview(full, icons, apple):
+def raster(svg, size):
+    """Anticrénelage des traits de plume, jamais des grilles de pixels."""
+    from cairosvg import svg2png
+
+    data = svg2png(bytestring=svg.encode(), output_width=size * 4, output_height=size * 4)
+    return Image.open(BytesIO(data)).convert('RGBA').resize((size, size), Image.Resampling.LANCZOS)
+
+
+def preview(full, icons, apple, drawing):
     """Tailles d'affichage, favicon à 1:1 et détails à la loupe."""
-    sheet = Image.new('RGBA', (1040, 676), '#ffe4f5')
-    sheet.paste('#17132b', (0, 0, sheet.width, 408))
-    sheet.alpha_composite(to_png(*full, scale=8), (24, 24))
-    for scale, x in [(1, 24), (2, 188), (3, 464)]:
-        sheet.alpha_composite(to_png(*full, scale=scale), (x, 344 - scale * 16))
-    for icon, x in zip(icons, (862, 898, 950)):
-        sheet.alpha_composite(icon, (x, 344 - icon.height // 2))
-    for icon, x in [(icons[0], 24), (icons[1], 274), (icons[2], 524)]:
-        sheet.alpha_composite(icon.resize((192, 192), Image.Resampling.NEAREST), (x, 446))
-    sheet.alpha_composite(apple, (812, 452))
+    sheet = Image.new('RGBA', (1120, 780), '#ffe4f5')
+    sheet.paste('#17132b', (0, 0, sheet.width, 508))
+    sheet.alpha_composite(raster(drawing, 464), (22, 22))
+    for scale, y in [(4, 30), (2, 188), (1, 287)]:
+        sheet.alpha_composite(to_png(*full, scale=scale), (536, y))
+    sheet.alpha_composite(apple, (880, 258))
+    for x, icon in zip((536, 612, 706), icons):
+        sheet.alpha_composite(icon, (x, 400 - icon.height // 2))
+    for x, icon in zip((24, 308, 592), icons):
+        sheet.alpha_composite(icon.resize((224, 224), Image.Resampling.NEAREST), (x, 532))
+    sheet.alpha_composite(to_png(*full, scale=2), (854, 617))
     path = os.path.join(tempfile.gettempdir(), 'gougou-logo-preview.png')
     sheet.save(path)
     print('aperçu :', path, full[0], 'x', full[1], 'pixels')
@@ -258,28 +237,32 @@ def preview(full, icons, apple):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    mascot = art_pixels(MASCOT)
+    drawing = portrait()
+    mascot = bust()
     mini = art_pixels(MINI)
-    small = art_pixels(SMALL)
-    full = combine([mascot, wordmark()], gap=4)
-    for name, art, scale, bg in [
-        ('logo', full, 2, None),
-        ('mascot', mascot, 2, None),
-        ('mini', mini, 1, None),
-        ('favicon', mini, 1, PAL['L']),
+    letters = wordmark()
+    full = combine([mascot, letters], gap=4)
+    for name, svg in [
+        ('mascot', drawing),
+        ('wordmark', to_svg(*letters, scale=3)),
+        ('logo', to_svg(*full, scale=2)),
+        ('mini', to_svg(*mini, bg=INK)),
+        ('favicon', to_svg(*mini, bg=INK)),
     ]:
-        with open(os.path.join(OUT, name + '.svg'), 'w') as f:
-            f.write(to_svg(*art, scale=scale, bg=bg))
+        with open(os.path.join(OUT, name + '.svg'), 'w', encoding='utf-8') as f:
+            f.write(svg)
     to_png(*full, scale=3).save(os.path.join(OUT, 'logo.png'))
-    apple = to_png(*mascot, scale=5, bg=PAL['L'], pad=2)
-    apple.save(os.path.join(OUT, 'apple-touch-icon.png'))
-    # ICO : fournir les trois rasters exacts pour éviter le lissage par Pillow.
-    icons = [to_png(*art, scale=k, bg=PAL['L']) for art, k in [(mini, 1), (mascot, 1), (small, 2)]]
+    apple = raster(drawing, 180)
+    apple.convert('RGB').save(os.path.join(OUT, 'apple-touch-icon.png'))
+    # Fournir les trois rasters exacts pour éviter le lissage par Pillow.
+    # Resserrer le cadre à 48 px sans couper la pointe de l'oreille.
+    closeup = raster(portrait('72 22 695 695'), 48).filter(ImageFilter.UnsharpMask(1, 85, 3))
+    icons = [to_png(*mini, scale=1, bg=INK), to_png(*mascot, scale=1, bg=INK), closeup]
     icons[1].save(os.path.join(OUT, 'favicon-32.png'))
     icons[2].save(os.path.join(ROOT, 'app', 'public', 'favicon.ico'), format='ICO',
                   sizes=[icon.size for icon in icons], append_images=icons[:2])
     if '--preview' in sys.argv:
-        preview(full, icons, apple)
+        preview(full, icons, apple, drawing)
 
 
 if __name__ == '__main__':

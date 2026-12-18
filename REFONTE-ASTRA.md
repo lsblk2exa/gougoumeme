@@ -63,31 +63,37 @@ Captures hors dépôt : `/root/homelab/memes/astra-shots/notes-{vide,lecture,edi
 
 ## Logo
 
-Une fille gothique en pixel art remplace le chat rose dans le logo. Ses barrettes en croix,
-sa frange noire, ses yeux maquillés et son collier à cœur reprennent les tons du lettrage
-« gougou » : rose et lilas, contour encre et ombre violette. Gougou reste un compagnon de curseur.
+Sur `logo-elfe`, le logo officiel de gougou est une elfe aux cheveux de platine, vue en
+contre-plongée. Le portrait à l’encre associe aplats noirs, mèches blanches et pétales.
+Le rose `#ff84c7` souligne le bijou, quelques pétales et l’ombre du lettrage. Gougou, le chat
+rose, reste un compagnon de curseur.
 
-- Le logo de 124 × 32 pixels s’affiche à taille entière ou doublée dans la barre de navigation,
-  doublée ou triplée à la connexion et doublée dans les crédits.
-- Le portrait de 32 × 32 pixels apparaît sur la 404, derrière la manette du jeu et dans la
-  télévision de Watch2gether. L’icône iPhone mesure 180 × 180 pixels, fond rose opaque compris.
-- Le dessin simplifié de 16 × 16 pixels sert aux barres de titre et au favicon SVG. Le fichier
-  `favicon.ico` contient les versions 16, 32 et 48 pixels. Cette dernière double une grille de
-  24 pixels pour garder les détails sans lissage.
+- **Portrait** : `design/elfe.py` dessine les courbes et les hachures de `mascot.svg` dans un
+  carré de 800 unités. Le dessin ne lit pas le JPEG de référence. Il apparaît à la connexion,
+  sur la 404, dans les crédits et dans Notes (page vide et sommaire). `wordmark.svg` permet
+  de poser le nom sur le col ou à côté du portrait sans masquer le visage.
+- **Barre de navigation** : `logo.svg` associe le buste en pixel art et les lettres de
+  « gougou » à 124 × 32 ou 248 × 64 px. `logo.png` en est la version 372 × 96 px. La même
+  grille de 32 × 32 px sert à la manette du jeu et à la télévision de Watch2gether.
+- **Icônes** : les grilles de 16 et 32 px sont dessinées séparément. `mini.svg` habille les
+  barres de titre. `favicon.svg` et `favicon-32.png` reprennent les deux grilles sur fond noir.
+  `app/public/favicon.ico` contient aussi un cadrage resserré du portrait à 48 px.
+  `apple-touch-icon.png` reprend le buste complet à 180 × 180 px sur fond opaque.
 
-Depuis la racine du dépôt, exécuter `python3 design/logo.py --preview` avec Pillow, puis
-`python3 design/desktop.py` pour répercuter le portrait dans les deux décors. L’aperçu
-`gougou-logo-preview.png` est écrit dans le répertoire temporaire de Python (`TMPDIR`).
+Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cairo), lancer
+`python3 design/logo.py --preview`, puis `python3 design/desktop.py`. Les sorties sont dans
+`app/public/logo/`, `app/public/favicon.ico` et `app/public/sprites/{arcade,cinema}.png`.
+L’aperçu `gougou-logo-preview.png` est écrit dans le répertoire temporaire de Python (`TMPDIR`).
+Aucune dépendance supplémentaire n’est nécessaire au serveur.
 
-Contrôles locaux : comparaison au pixel près des SVG rendus par Chrome avec les dessins Python,
-vérification des trois tailles de l’ICO et des PNG, régénération à l’identique et vérification
-de l’affichage de 320 à 1400 pixels de large. La 404 revient à l’accueil sur ordinateur et en
-émulation mobile.
+Vérifications locales sur l’image Docker Node 22 avec PostgreSQL 17 jetable : connexion par
+pseudo, retour automatique de la 404, affichage dans Chromium de 320 à 1400 px de large et
+captures en émulation tactile. Comparaison au pixel près des icônes SVG avec l’ICO 16 px et
+du logo SVG avec le PNG aux trois échelles. Régénération des fichiers à l’identique.
 
-Captures du nouveau logo dans `/root/homelab/memes/astra-shots/` (hors dépôt) :
-`logo-apercu.png` pour les tailles réelles et le zoom, `logo-ecrans.png` pour la vue d’ensemble.
-Les captures complètes `logo-{connexion,topbar,404,credits,cinema}-{desktop,mobile}.png`
-remplacent les anciennes vues pour vérifier le logo.
+Captures hors dépôt dans `/root/homelab/memes/astra-shots/` :
+`logo-elfe-comparaison.png` (référence à gauche, portrait, détails et variantes à droite) et
+`logo-elfe-{connexion,topbar,404,credits,cinema,notes}-{desktop,mobile}.png`.
 
 ## Personnages et animations
 
