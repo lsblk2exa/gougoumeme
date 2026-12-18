@@ -7,7 +7,7 @@ from random import Random
 from PIL import Image, ImageDraw, ImageOps
 
 from casting import PAL, PUBLIC, blank, portrait, scale, stamp
-from logo import bust, to_png
+from logo import bust
 
 OUT = PUBLIC / 'sprites'
 ICONS = {
@@ -209,7 +209,7 @@ def scene(night):
     floor = im
     im = blank(144, 120)
     d = ImageDraw.Draw(im)
-    mascot = to_png(*bust(), scale=1)
+    mascot = bust()
     if night:
         for side in (-1, 1):
             a = 72 + 22*side

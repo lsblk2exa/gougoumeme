@@ -63,22 +63,25 @@ Captures hors dépôt : `/root/homelab/memes/astra-shots/notes-{vide,lecture,edi
 
 ## Logo
 
-Sur `logo-elfe`, le logo officiel de gougou est une elfe aux cheveux de platine, vue en
-contre-plongée. Le portrait à l’encre associe aplats noirs, mèches blanches et pétales.
-Le rose `#ff84c7` souligne le bijou, quelques pétales et l’ombre du lettrage. Gougou, le chat
-rose, reste un compagnon de curseur.
+Sur `logo-elfe`, le lettrage du logo est **lsblk2exa**. Le site, ses titres et ses textes
+restent « gougou ». Le chat rose reste un compagnon de curseur.
 
-- **Portrait** : `design/elfe.py` dessine les courbes et les hachures de `mascot.svg` dans un
-  carré de 800 unités. Le dessin ne lit pas le JPEG de référence. Il apparaît à la connexion,
-  sur la 404, dans les crédits et dans Notes (page vide et sommaire). `wordmark.svg` permet
-  de poser le nom sur le col ou à côté du portrait sans masquer le visage.
-- **Barre de navigation** : `logo.svg` associe le buste en pixel art et les lettres de
-  « gougou » à 124 × 32 ou 248 × 64 px. `logo.png` en est la version 372 × 96 px. La même
-  grille de 32 × 32 px sert à la manette du jeu et à la télévision de Watch2gether.
-- **Icônes** : les grilles de 16 et 32 px sont dessinées séparément. `mini.svg` habille les
-  barres de titre. `favicon.svg` et `favicon-32.png` reprennent les deux grilles sur fond noir.
-  `app/public/favicon.ico` contient aussi un cadrage resserré du portrait à 48 px.
-  `apple-touch-icon.png` reprend le buste complet à 180 × 180 px sur fond opaque.
+- **Portrait** : `design/elfe.py` dessine `mascot.svg` dans un carré de 800 unités. L’elfe
+  garde la tête renversée, l’oreille pointue, le pendant d’onyx et le col noir. Deux éclats
+  blancs et un croissant clair se détachent dans chaque iris sous les longs cils noirs.
+  Les mèches sont des découpes noires et blanches, sans hachures, dégradé, flou ni ombre
+  translucide. Seuls le clou d’oreille et deux pétales sont roses (`#ff84c7`). Les deux
+  références locales de `design/ref/` ne sont pas nécessaires à la génération.
+- **Lettrage** : `design/logo.py` trace les neuf caractères sans dépendre d’une police.
+  `wordmark.svg` se place sur le col ou à côté du portrait à la connexion et dans les crédits.
+  La 404 conserve son numéro et Notes son portrait seul. La barre de navigation utilise
+  `logo.svg` avec un buste simplifié à 284 × 64 ou 142 × 32 px. `logo.png` mesure 568 × 128 px.
+- **Icônes** : `mini.svg` (barres de titre) et `favicon.svg` partagent la silhouette dessinée
+  sur une grille de 16 px. Une seconde grille sert à `favicon-32.png`, à la manette du jeu et
+  à la télévision de Watch2gether. `app/public/favicon.ico` contient les deux grilles et le
+  buste vectoriel rendu à 48 px. `apple-touch-icon.png` en reprend une version plus détaillée
+  à 180 × 180 px sur fond opaque. Les exports PNG et ICO du logo utilisent uniquement les
+  trois couleurs, sans tramage.
 
 Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cairo), lancer
 `python3 design/logo.py --preview`, puis `python3 design/desktop.py`. Les sorties sont dans
@@ -86,13 +89,16 @@ Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cair
 L’aperçu `gougou-logo-preview.png` est écrit dans le répertoire temporaire de Python (`TMPDIR`).
 Aucune dépendance supplémentaire n’est nécessaire au serveur.
 
-Vérifications locales sur l’image Docker Node 22 avec PostgreSQL 17 jetable : connexion par
-pseudo, retour automatique de la 404, affichage dans Chromium de 320 à 1400 px de large et
-captures en émulation tactile. Comparaison au pixel près des icônes SVG avec l’ICO 16 px et
-du logo SVG avec le PNG aux trois échelles. Régénération des fichiers à l’identique.
+Vérifications locales : `node --check` sur les neuf fichiers JavaScript et construction
+Docker Node 22 avec PostgreSQL 17 jetable. Dans Chromium, connexion par pseudo, retour de la
+404 et contrôle de la barre sur 124 formats de 320 à 1860 px, avec un pseudo de 24 caractères.
+À 320 px, ni chevauchement ni débordement horizontal. Contrôle de la palette et absence de
+dégradé, filtre ou opacité dans les cinq SVG. Comparaison au pixel près des icônes avec les
+entrées ICO 16 et 32 px, vérification des tracés communs du lettrage et régénération à l’identique.
 
 Captures hors dépôt dans `/root/homelab/memes/astra-shots/` :
-`logo-elfe-comparaison.png` (référence à gauche, portrait, détails et variantes à droite) et
+`logo-elfe-comparaison.png` (deux références à gauche, portrait et déclinaisons à droite,
+regards agrandis côte à côte, favicons à taille réelle et au zoom) et
 `logo-elfe-{connexion,topbar,404,credits,cinema,notes}-{desktop,mobile}.png`.
 
 ## Personnages et animations

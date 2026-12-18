@@ -1,268 +1,244 @@
 #!/usr/bin/env python3
 """Logo de gougou : python3 design/logo.py [--preview] (Pillow + CairoSVG)."""
-import os
 import sys
 import tempfile
 from io import BytesIO
+from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops
 
-from elfe import GREY, INK, PAPER, PINK, SILVER, SKIN, portrait
+from elfe import INK, PAPER, PINK, portrait
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'app', 'public', 'logo')
-PAL = {'K': INK, 'W': PAPER, 'S': SILVER, 'G': GREY, 'F': SKIN, 'P': PINK}
+PUBLIC = Path(__file__).resolve().parents[1] / 'app' / 'public'
+OUT = PUBLIC / 'logo'
+NAME = 'lsblk2exa'
 
-# Le visage est agrandi par rapport au buste à l'encre. L'oreille dépasse
-# de la silhouette ; la diagonale des yeux reprend la tête inclinée.
-MASCOT = """
-................................
-...........WWWWWWWW.............
-.........WWWWWWWWWWWW...........
-.......WWWWWSSWWWWWWWW..........
-......WWWWSKWWWWWWWWWWW.........
-.....WWWWSKSKKWWWWWWSWWW........
-....WWWWSKGFFSKKSWWWWKWW........
-.WWWWWWSKFSFFFFFGKKWWWKWW.......
-..SSWWSKGFFFFFFGGFFKKWWKW....WW.
-..WWWWKSSSGGFFFFFFFFKSWK.WWWWW..
-.WWSWWKFGGFFFFFGKKKKKWWKWWSSG...
-.WWKWSKFFFFFFFKKKKKKKWWKWGSG....
-..WWSKFFKKKFFFKGWKWWKWWKSGG.....
-.WWSKFGKKKKFFFSKGFFFKWWKPP......
-.WWKKKKGKWSFFGFFFFFFKWWKPKW.....
-.WSKFKGSWWFGFKFFFFFFKWWKWKW.....
-..WKFSFFFFFFFFFFFFFSKWWKWKWW....
-..WSKFFFFFFFKKGFFFFSKWWKWKKW....
-.WWWKFFFFFFKWFFFFFFSWWSWKKWW....
-.WSW.KSFFFFFFFFFFFFKWWSWWWW.....
-.SW..WKSFFFFFFFFFFKWWSWWSWW.....
-WW....WKKGFFFFFFSKKWSWWKSWW.....
-W.......WKKSSSSSKSKWSWWWWWW.....
-...WW..KKSWKKKKKGSKWSWWSKWW.....
-...W.KKKKWWKGGGSSSKWSSWWKWWW....
-....KKKKKSWWKKKKKKKWWSWWWKWW....
-...KKKKKWWSKKKKKKKKSWKWSWWSW....
-..KKKKKWWSKKKGKKKKKKWKKWWWKW....
-.KPKKKWWKKKKKKKGKKKKKKKKSWWW....
-KKKKWSKKKKKKKKKKKGKKKWWKKKKWW...
-KKKKWKKKKKKKKKKKKKKKKKWKKKKKWK..
-KKKKKKKKKKKKKKKKKKKKKKKKKKKPKK..
-"""
+# Une case par pixel à 16 px. Pas de réduction du portrait : le contour du
+# visage, la pointe de l’oreille et les deux mèches restent séparés.
+MINI = (
+    '.....####.......',
+    '...########.....',
+    '..###..####.....',
+    '.###.##..##...##',
+    '###.#####.#.###.',
+    '.##.###...#.##..',
+    '##.####.#.#.#...',
+    '#.#...###.#.....',
+    '..##.####.#.P...',
+    '..#######.##.#..',
+    '.#.##..##.##.#..',
+    '.##.####..##.#..',
+    '..##......##.##.',
+    '...##......##.#.',
+    '..##........###.',
+    '.#............#.',
+)
 
-# À 16 px : une seule ligne par paupière et un pixel rose pour le bijou.
-MINI = """
-.....WWWW.......
-...WWWWWWWW.....
-..WWWKSWWWW..W..
-.WWSKFGKGWSW....
-WWKGFFFFSKWW..WW
-WWKFSGGKKKWWWWG.
-WSFGFFFKWFKWGS..
-WKKKKKFFFSKWPW..
-WKGKWFGFSFKWKW..
-WWKFFFFFFSKWKW..
-.WKFFGKKFSKWKW..
-W..KSFFFFKWWWW..
-....KKFSKKSW.W..
-.P..WKKKGKWW.WW.
-..WW......KWW.W.
-..W.........SW..
-"""
+# La grille de 32 px sert aussi aux scènes. Le point est transparent,
+# K marque l’encre, # les réserves et P le clou rose.
+BUST = (
+    '..........KKKKKKK...............',
+    '........KK#######KK.............',
+    '.......K###########K............',
+    '......K#####K###K###K...........',
+    '.....K#######KK##KK##K..........',
+    '....K#########KK##KK##K.........',
+    '....K####KKK####KK#####K........',
+    '...K####KK#KK##########K.....KKK',
+    '..K####KK####KK#########K.KKK##K',
+    '.K###K#K#######KKK######KK####K.',
+    'K###K##K##########KK###KK####K..',
+    '.KKK##K#########K#KK###K####K...',
+    '..K###K######KKKKKKK###K##KK....',
+    '.K###KK######KK#KK#K###KKKK.....',
+    'K####KK##KK##KKKK##K###KPPK.....',
+    '.K##KKKKKKK########K###KPPKK....',
+    'K##KKKKK#K#########K###KKK#K....',
+    'K#KKKK#KK##########K###K#K#K....',
+    '.KK#KK#######KK####K###K#K#K....',
+    '..K##KK####KK######K###K#K#K....',
+    '..K###KK###########K###K#K##K...',
+    '..KK###KK#########KK###K####K...',
+    '..KKK###KKK#####KKKK###KK###K...',
+    '.KKKKK####KKKKKKK##KK###K####K..',
+    '.KKKKKK####KKKKK####K###KK###K..',
+    'KKKKKKK####KKKKKKKKKKK###K####K.',
+    'KKKKKKK###KKKKKKKKKKKKK##KK###K.',
+    'KKKKKK###KKKKKKKKKKKKKKK##KK###K',
+    'KKKKK##KKKKKKKKKKKKKKKKKK#KKK##K',
+    'KKKK#KKKKKKKKKKKKKKKKKKKKKKKKK#K',
+    '.KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.',
+    '..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..',
+)
 
-# Les biseaux font partie des lettres. Chaque point est transparent.
+
+def svg(w, h, art, title=''):
+    caption = f'<title>{title}</title>' if title else ''
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+            f'viewBox="0 0 {w} {h}">\n{caption}\n{art}\n</svg>')
+
+
+def square(size, drawing):
+    return svg(size, size, f'<rect width="{size}" height="{size}" fill="{INK}"/>\n{drawing}')
+
+
+def mini():
+    assert len(MINI) == 16 and all(len(row) == 16 for row in MINI)
+    art = []
+    for mark, color in [('#', PAPER), ('P', PINK)]:
+        dots = ''.join(f'M{x} {y}h1v1h-1z' for y, row in enumerate(MINI)
+                       for x, pixel in enumerate(row) if pixel == mark)
+        art.append(f'<path fill="{color}" d="{dots}"/>')
+    return square(16, '\n'.join(art))
+
+
+def head(detail=False):
+    """Buste vectoriel : grandes réserves, traits supplémentaires à 180 px."""
+    art = []
+
+    def fill(d, color=INK):
+        art.append(f'<path fill="{color}" d="{d}"/>')
+
+    def dot(x, y, r, color):
+        art.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{color}"/>')
+
+    # Silhouette noire pour les fonds clairs du bureau. La diagonale de
+    # l’oreille et la boucle de la frange définissent les bords du signe.
+    fill('M0 41C18 36 14 2 50 1Q87-4 99 36L128 27Q127 44 108 57Q106 85 125 120'
+         'L128 128H0Q-1 104 13 83L0 87L3 63L0 64L6 50L0 51Z')
+    fill('M18 45L3 45C26 38 16 6 50 5Q83 0 95 39L86 35C98 58 78 88 103 116'
+         'Q68 97 81 39Q57 33 42 19Q26 37 23 54'
+         'Q22 65 3 76L14 56L3 60Z', PAPER)
+    fill('M14 48Q26 42 33 23Q29 45 14 48M45 10Q58 13 73 30L61 24L63 29Z'
+         'M62 9L75 19L76 15L88 33L77 25L79 32Z')
+    # Pommette et menton levés, cou dégagé au-dessus du col.
+    fill('M24 64Q27 46 43 26Q57 37 76 43Q69 65 73 82L58 95Q30 86 24 64Z'
+         'M62 99L75 88L80 104ZM19 72C20 90 75 95 19 121C49 92-2 100 19 72Z', PAPER)
+    # Les longs cils noirs débordent de chaque amande. Les deux éclats restent blancs.
+    fill('M16 70Q25 65 27 60L24 55L30 58Q39 50 46 58Q37 68 16 70Z'
+         'M50 57Q52 51 56 48L52 44L59 47Q63 43 71 46L81 42L71 53Q59 57 50 57Z')
+    dot(33.5, 61.5, 2.6, PAPER)
+    dot(60, 50, 2.55, PAPER)
+    fill('M42 79Q47 68 60 72L51 75ZM30 53Q37 43 45 51Q37 49 30 53'
+         'M49 45Q50 35 62 42Q54 40 49 45')
+    # L’oreille passe au-dessus du rideau de cheveux. Réserver du noir
+    # de part et d’autre du pendant pour qu’il se lise même à petite taille.
+    fill('M96 46Q102 41 126 32Q108 54 96 59Z'
+         'M94 72Q92 106 121 122Q106 98 109 57L104 61L103 83L98 89Z', PAPER)
+    dot(97, 65, 4, PINK)
+    if detail:
+        fill('M99 53L115 40Q103 43 99 48ZM97 70Q105 83 99 88Q93 86 97 70'
+             'M85 40Q92 54 82 81Q87 61 85 40'
+             'M20 79Q24 87 36 97Q23 90 20 79')
+        fill('M27 64L22 61L32 60L30 53L37 58M56 50L52 45L61 48L63 42L66 48L73 43L70 50'
+             'M47 59Q44 65 49 68Q41 67 47 59M47 80L55 77L51 80Z')
+        fill('M64 53L66 48L71 50ZM36 65L39 58L43 58ZM47 75L51 72L54 73Z', PAPER)
+        dot(96, 64, 1.7, PAPER)
+    return '\n'.join(art)
+
+
+# Bas de casse géométriques. Le retour du « l » le distingue d’un I et le
+# pied du 2 reste horizontal, même dans la version de 32 px de haut.
 GLYPHS = {
-    'g': """
-..WWWWWWWWS
-.WWWWWWWWWS
-WWWWSSSWWWS
-WWWS...WWWS
-WWWS...WWWS
-WWWG...WWWG
-WFFG...WFFG
-WSSG...WSSG
-SSSG...SSSG
-GSSSSSSSSSG
-.GSSSSSSSSG
-..GGGGGSSSG
-.......SSSG
-.......SSSG
-SSSS...SSSG
-WFFFFFFFFFG
-.GFFFFFFFG.
-..GGGGGGG..
-""",
-    'o': """
-..WWWWWWS..
-.WWWWWWWWS.
-WWWWSSSWWWS
-WWWS...WWWS
-WWWS...WWWS
-WWWG...WWWG
-WFFG...WFFG
-WSSG...WSSG
-SSSG...SSSG
-GSSSSSSSSSG
-.GSSSSSSSG.
-..GGGGGGG..
-""",
-    'u': """
-WWWS...WWWS
-WWWS...WWWS
-WWWS...WWWS
-WWWS...WWWS
-WWWS...WWWS
-WWWG...WWWG
-WFFG...WFFG
-WSSG...WSSG
-SSSG...SSSG
-GSSSSSSSSSG
-.GSSSSSSSSG
-..GGGGGGGGG
-""",
+    'l': (24, 'M1 0H16V48Q16 54 22 54H24V67H16Q1 67 1 51Z'),
+    's': (43, 'M41 23L36 33Q30 29 22 29Q15 29 15 33C15 39 43 34 43 52'
+              'Q43 68 21 68Q8 68 0 62L6 51Q13 56 22 56Q28 56 28 53C28 46 1 52 1 34'
+              'Q1 18 22 18Q34 18 41 23Z'),
+    'b': (48, 'M1 0H16V23C26 12 48 18 48 43C48 66 28 75 15 62L14 67H1Z'
+              'M15 43C15 59 33 59 33 43C33 27 15 27 15 43Z'),
+    'k': (46, 'M0 0H15V37L29 19H46L29 40L46 67H28L18 50L15 54V67H0Z'),
+    '2': (46, 'M0 17Q6 3 24 3C47 3 54 26 36 42L21 54H46V67H1V55L25 33'
+              'C37 21 23 9 10 25Z'),
+    'e': (46, 'M45 47H15Q17 61 36 53L43 62C29 74 0 69 0 43C0 10 51 9 45 47Z'
+              'M15 38H32C32 26 16 26 15 38Z'),
+    'x': (48, 'M0 19H18L25 32L32 19H48L33 42L48 67H31L23 53L16 67H0L15 43Z'),
+    'a': (46, 'M3 23Q10 18 24 18Q45 18 45 38V67H32L31 62C22 73 0 70 0 53'
+              'Q0 37 30 37Q30 25 7 34ZM30 46Q14 46 14 52C14 60 30 59 30 49Z'),
 }
 
 
 def wordmark():
-    """Lettres blanches biseautées, contour encre et ombre rose."""
-    fill = {}
-    x = 2
-    for letter in 'gougou':
-        width, _, pixels = art_pixels(GLYPHS[letter])
-        for (a, b), color in pixels.items():
-            fill[x + a, b + 2] = color
-        x += width + 3
-    # Épaissir le contour de deux pixels en biseautant les coins.
-    shape = {(a + dx, b + dy) for a, b in fill
-             for dx in range(-2, 3) for dy in range(-2, 3)
-             if abs(dx) + abs(dy) <= 3}
-    px = {}
-    for offset, color in [(3, 'P'), (1, 'G'), (0, 'K')]:
-        for a, b in shape:
-            px[a + offset, b + offset] = color
-    px.update(fill)
-    # Deux reflets, sur le premier o et le dernier u.
-    for a, b in [(17, 2), (81, 13)]:
-        for i in range(-2, 3):
-            px[a + i, b] = px[a, b + i] = 'P' if abs(i) == 2 else 'W'
-    return max(a for a, b in px) + 1, max(b for a, b in px) + 1, px
+    letters = []
+    x = 6
+    for letter in NAME:
+        width, path = GLYPHS[letter]
+        letters.append(f'<path transform="translate({x} 6)" d="{path}"/>')
+        x += width + 6
+    paths = '\n'.join(letters)
+    # Le filet passe derrière toutes les lettres, sans recouvrir leurs voisines.
+    return (f'<g fill="{INK}" stroke="{INK}" stroke-linejoin="round" stroke-width="10">{paths}</g>\n'
+            f'<g fill="{PAPER}" fill-rule="evenodd">{paths}</g>')
 
 
-def art_pixels(art):
-    g = art.strip().splitlines()
-    if any(len(row) != len(g[0]) for row in g):
-        raise ValueError('Grille de pixels irrégulière')
-    return len(g[0]), len(g), {(x, y): ch for y, row in enumerate(g) for x, ch in enumerate(row) if ch != '.'}
+def raster(drawing, width, height=None):
+    from cairosvg import svg2png
+
+    data = svg2png(bytestring=drawing.encode(), output_width=width, output_height=height or width)
+    return Image.open(BytesIO(data)).convert('RGBA')
+
+
+def flat(image):
+    """Trois encres, sans tramage, même sur les bords des PNG et de l’ICO."""
+    red, green, _, alpha = image.split()
+    # Détecter le rose par sa saturation, jamais par sa luminosité : les
+    # pixels de bord entre noir et blanc ne doivent pas devenir roses.
+    pink = ImageChops.subtract(red, green).point([0] * 62 + [255] * 194)
+    threshold = [0] * 128 + [255] * 128
+    out = green.point(threshold).convert('RGBA')
+    out.paste(PINK, mask=pink)
+    out.putalpha(alpha.point(threshold))
+    return out
 
 
 def bust():
-    """Détourer le buste à l'encre pour les fonds clairs du jeu."""
-    w, h, pixels = art_pixels(MASCOT)
-    outline = {(x + dx, y + dy): 'K' for x, y in pixels
-               for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-               if 0 <= x + dx < w and 0 <= y + dy < h}
-    return w, h, {**outline, **pixels}
+    """Pour la manette et la télévision, avec contour sur fond transparent."""
+    assert len(BUST) == 32 and all(len(row) == 32 for row in BUST)
+    image = Image.new('RGBA', (32, 32))
+    palette = {'#': PAPER, 'K': INK, 'P': PINK}
+    for y, row in enumerate(BUST):
+        for x, pixel in enumerate(row):
+            if pixel != '.':
+                image.paste(palette[pixel], (x, y, x + 1, y + 1))
+    return image
 
 
-def combine(parts, gap):
-    """Place des blocs de pixels côte à côte, centrés verticalement."""
-    H = max(p[1] for p in parts)
-    W = sum(p[0] for p in parts) + gap * (len(parts) - 1)
-    out = {}
-    x = 0
-    for w, h, px in parts:
-        dy = (H - h) // 2
-        for (a, b), c in px.items():
-            out[(a + x, b + dy)] = c
-        x += w + gap
-    return W, H, out
-
-
-def to_svg(W, H, px, scale=1, bg=None):
-    # Un seul tracé par couleur, un rectangle par suite de pixels contigus.
-    paths = {}
-    for y in range(H):
-        x = 0
-        while x < W:
-            c = px.get((x, y))
-            if not c:
-                x += 1
-                continue
-            end = x + 1
-            while px.get((end, y)) == c:
-                end += 1
-            paths.setdefault(c, []).append(f'M{x} {y}h{end - x}v1H{x}z')
-            x = end
-    back = f'<rect width="{W}" height="{H}" fill="{bg}"/>' if bg else ''
-    art = ''.join(f'<path fill="{PAL[c]}" d="{"".join(runs)}"/>\n' for c, runs in paths.items())
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W * scale}" height="{H * scale}" '
-        f'shape-rendering="crispEdges">\n{back}{art}</svg>\n'
-    )
-
-
-def to_png(W, H, px, scale, bg=None):
-    im = Image.new('RGBA', (W, H), bg or (0, 0, 0, 0))
-    draw = ImageDraw.Draw(im)
-    for (x, y), c in px.items():
-        draw.point((x, y), PAL[c])
-    return im.resize((im.width * scale, im.height * scale), Image.Resampling.NEAREST)
-
-
-def raster(svg, size):
-    """Anticrénelage des traits de plume, jamais des grilles de pixels."""
-    from cairosvg import svg2png
-
-    data = svg2png(bytestring=svg.encode(), output_width=size * 4, output_height=size * 4)
-    return Image.open(BytesIO(data)).convert('RGBA').resize((size, size), Image.Resampling.LANCZOS)
-
-
-def preview(full, icons, apple, drawing):
-    """Tailles d'affichage, favicon à 1:1 et détails à la loupe."""
+def preview(art, icons, apple):
     sheet = Image.new('RGBA', (1120, 780), '#ffe4f5')
     sheet.paste('#17132b', (0, 0, sheet.width, 508))
-    sheet.alpha_composite(raster(drawing, 464), (22, 22))
+    sheet.alpha_composite(raster(art['mascot'], 464), (22, 22))
     for scale, y in [(4, 30), (2, 188), (1, 287)]:
-        sheet.alpha_composite(to_png(*full, scale=scale), (536, y))
+        sheet.alpha_composite(raster(art['logo'], 142 * scale, 32 * scale), (520, y))
     sheet.alpha_composite(apple, (880, 258))
     for x, icon in zip((536, 612, 706), icons):
         sheet.alpha_composite(icon, (x, 400 - icon.height // 2))
     for x, icon in zip((24, 308, 592), icons):
         sheet.alpha_composite(icon.resize((224, 224), Image.Resampling.NEAREST), (x, 532))
-    sheet.alpha_composite(to_png(*full, scale=2), (854, 617))
-    path = os.path.join(tempfile.gettempdir(), 'gougou-logo-preview.png')
+    sheet.alpha_composite(raster(art['logo'], 284, 64), (832, 617))
+    path = Path(tempfile.gettempdir()) / 'gougou-logo-preview.png'
     sheet.save(path)
-    print('aperçu :', path, full[0], 'x', full[1], 'pixels')
+    print('aperçu :', path)
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
-    drawing = portrait()
-    mascot = bust()
-    mini = art_pixels(MINI)
+    OUT.mkdir(exist_ok=True)
     letters = wordmark()
-    full = combine([mascot, letters], gap=4)
-    for name, svg in [
-        ('mascot', drawing),
-        ('wordmark', to_svg(*letters, scale=3)),
-        ('logo', to_svg(*full, scale=2)),
-        ('mini', to_svg(*mini, bg=INK)),
-        ('favicon', to_svg(*mini, bg=INK)),
-    ]:
-        with open(os.path.join(OUT, name + '.svg'), 'w', encoding='utf-8') as f:
-            f.write(svg)
-    to_png(*full, scale=3).save(os.path.join(OUT, 'logo.png'))
-    apple = raster(drawing, 180)
-    apple.convert('RGB').save(os.path.join(OUT, 'apple-touch-icon.png'))
-    # Fournir les trois rasters exacts pour éviter le lissage par Pillow.
-    # Resserrer le cadre à 48 px sans couper la pointe de l'oreille.
-    closeup = raster(portrait('72 22 695 695'), 48).filter(ImageFilter.UnsharpMask(1, 85, 3))
-    icons = [to_png(*mini, scale=1, bg=INK), to_png(*mascot, scale=1, bg=INK), closeup]
-    icons[1].save(os.path.join(OUT, 'favicon-32.png'))
-    icons[2].save(os.path.join(ROOT, 'app', 'public', 'favicon.ico'), format='ICO',
+    small = mini()
+    full = head() + f'\n<g transform="translate(136 24)">{letters}</g>'
+    art = {'mascot': portrait(), 'wordmark': svg(432, 80, letters, title=NAME),
+           'logo': svg(568, 128, full, title=NAME), 'mini': small, 'favicon': small}
+    for name, drawing in art.items():
+        (OUT / f'{name}.svg').write_text(drawing.rstrip() + '\n', encoding='utf-8')
+    flat(raster(art['logo'], 568, 128)).save(OUT / 'logo.png')
+    apple = flat(raster(square(128, head(detail=True)), 180))
+    apple.convert('RGB').save(OUT / 'apple-touch-icon.png')
+    icon32 = Image.new('RGBA', (32, 32), INK)
+    icon32.alpha_composite(bust())
+    icons = [raster(small, 16), icon32, flat(raster(square(128, head()), 48))]
+    icons[1].save(OUT / 'favicon-32.png')
+    icons[2].save(PUBLIC / 'favicon.ico', format='ICO',
                   sizes=[icon.size for icon in icons], append_images=icons[:2])
     if '--preview' in sys.argv:
-        preview(full, icons, apple, drawing)
+        preview(art, icons, apple)
 
 
 if __name__ == '__main__':
