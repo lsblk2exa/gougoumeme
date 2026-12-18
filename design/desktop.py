@@ -7,7 +7,6 @@ from random import Random
 from PIL import Image, ImageDraw, ImageOps
 
 from casting import PAL, PUBLIC, blank, portrait, scale, stamp
-from logo import MASCOT, art_pixels, to_png
 
 OUT = PUBLIC / 'sprites'
 ICONS = {
@@ -194,6 +193,43 @@ def sky(w, h, night=False):
     return im
 
 
+# Un portrait en couleurs sur la même grille et avec la même encre que
+# Suzu et Menthe. La télévision le reprend à l’échelle 1, sans la manette.
+ELF = '''
+............KKKKKKKK............
+.........KKKhhhhhhhhKKK.........
+.......KKhhWWWWWWWWWWhhK........
+......KhWWWWWWWWWWWWWWWhK.......
+.....KhWhhhWWhWWWWWWWWWWhK......
+....KhWhWWWWWWhhWWhhWWWWWhK.....
+....KWhWWWWWWWWWhWWWhhhhWhK.....
+...KhhWWWhWWWWWWhhWWWWWWWhK..KKK
+...KWWWWWWhhhWWWWhhhWWWWhKKKKFFK
+...KWWdWWWWWWWWWWWWhhKKKKFFFFSK.
+...KhWdhdWWWWWWhWWWddFFFFSSFSK..
+...KhKdSSdddhWWhWWWdFFSSSRFSK...
+...KhKdFddFFShhWWWdFFSRRFFSK....
+....KhKFFFFFFdWWhWdFSRFFSSKhK...
+.....KKFFFKKKKWWhhdFFFSKKdWhK...
+......KFKgKggdWWhdFPPKdWhdWhK...
+......KFWgggdWWhdFFBPKdWhdWhK...
+.....KFFFKKdhWhdFSFKShdWhdWhK...
+....KFFFFFRRhhdFFFFKShdWhhWhdK..
+.....KKFFFFhdFFFFFFKShdWWhWhdK..
+......KFKKFdFFFFFFKBKhdWWhdWhK..
+.......KFFFFFFFFSSKPKhdWWhdWhK..
+.......KKFFFFFFSKKKKKdhWWhdWhK..
+.......KhhKSSKKKDDDKKdhWWhdWhdK.
+......KhhddhKKDDDKKKKKdhWhdWhdK.
+.....KhhWWdKKKKDDDKKKKKdWhhdhdK.
+....KdhhWdKDDKPPKKDDDDKKdWhdhdK.
+....KdhhdKDDKPYYPKKKDDDKKdhhddK.
+...KdhhdKDKKKKPPKKKKKKKKDKdhhdK.
+...KdhddKKKKKKKKKKKKKKKKKKdhhdK.
+...KhddKKKKKKKKKKKKKKKKKKKKdhhK.
+....KKKKKKKKKKKKKKKKKKKKKKKKKKK.'''
+
+
 def scene(night):
     im = sky(160, 120, night)
     d = ImageDraw.Draw(im)
@@ -209,7 +245,8 @@ def scene(night):
     floor = im
     im = blank(144, 120)
     d = ImageDraw.Draw(im)
-    mascot = to_png(*art_pixels(MASCOT), scale=1)
+    mascot = blank(32)
+    stamp(mascot, 0, 0, ELF, {**PAL, 'h': '#cfdcff', 'd': '#8684c2', 'g': '#adcede'})
     if night:
         for side in (-1, 1):
             a = 72 + 22*side
@@ -232,7 +269,8 @@ def scene(night):
         stamp(im, 48, 80, 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW')
         d.rectangle((70, 78, 73, 82), PAL['C'])
     else:
-        im.alpha_composite(scale(mascot, 2), (40, 17))
+        # Garder le nez détaché du nœud de Suzu, devant le plan de la ville.
+        im.alpha_composite(scale(mascot, 2), (48, 19))
         im.alpha_composite(scale(icon('manette'), 3), (42, 60))
         # Les manches de la mascotte et ses pouces sur la manette.
         hand = """
@@ -257,7 +295,7 @@ KKKKSSSSSKKK..
         im.alpha_composite(ImageOps.mirror(girl) if side else girl, (94 if side else -3, 36))
     for x, y in [(17, 30), (143, 23), (82, 11)]:
         im.alpha_composite(icon('etoile' if night else 'coeur'), (x-10, y-10))
-    for x, y in [(28, 38), (104, 24), (55, 15), (33, 12), (56, 106), (94, 111), (8, 92)]:
+    for x, y in [(28, 38), (104 if night else 110, 24), (55, 15), (33, 12), (56, 106), (94, 111), (8, 92)]:
         stamp(im, x, y, '...W...\n...W...\n..WYW..\nWWYCYWW\n..WYW..\n...W...\n...W...')
     return im
 

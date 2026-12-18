@@ -63,31 +63,65 @@ Captures hors dépôt : `/root/homelab/memes/astra-shots/notes-{vide,lecture,edi
 
 ## Logo
 
-Une fille gothique en pixel art remplace le chat rose dans le logo. Ses barrettes en croix,
-sa frange noire, ses yeux maquillés et son collier à cœur reprennent les tons du lettrage
-« gougou » : rose et lilas, contour encre et ombre violette. Gougou reste un compagnon de curseur.
+Sur `logo-elfe`, le lettrage du logo est **lsblk2exa**. Le site, ses titres et ses textes
+restent « gougou ». Le chat rose reste un compagnon de curseur.
 
-- Le logo de 124 × 32 pixels s’affiche à taille entière ou doublée dans la barre de navigation,
-  doublée ou triplée à la connexion et doublée dans les crédits.
-- Le portrait de 32 × 32 pixels apparaît sur la 404, derrière la manette du jeu et dans la
-  télévision de Watch2gether. L’icône iPhone mesure 180 × 180 pixels, fond rose opaque compris.
-- Le dessin simplifié de 16 × 16 pixels sert aux barres de titre et au favicon SVG. Le fichier
-  `favicon.ico` contient les versions 16, 32 et 48 pixels. Cette dernière double une grille de
-  24 pixels pour garder les détails sans lissage.
+- **Portrait** : `design/elfe.py` trace le profil gauche dans `mascot.svg` (800 × 800).
+  La tête, les cheveux et le regard restent ceux de `7631a3d` : paupière basse sur l’iris
+  gris clair (`#d6d6d6`), petite pupille noire sans reflet. Le rose (`#ff84c7`) est réservé
+  à la boucle d’oreille. Les références `logo-elfe-profil-ref.jpg` et `style-aplat-ref.png`
+  restent en local dans `design/ref/`, hors du générateur.
+- **Buste** : un filet blanc suit le bord du col roulé et le devant du pull. Les plis
+  s’affinent vers la nuque. La couture de la manche rejoint l’épaule puis suit la pente
+  du dos sous les cheveux. Le bas du cadre coupe le buste sans les deux arcs isolés.
+  En superposition, la signature et le numéro 404 occupent l’espace noir à gauche du col
+  pour laisser les plis visibles.
+- **Exports** : dans `app/public/logo/`, `elfe-profil-noir.svg` est identique à `mascot.svg`.
+  `elfe-profil-transparent.svg` remplace le fond par une silhouette noire qui suit le vêtement
+  et les mèches. Chaque version existe aussi en PNG de 512, 1024 et 2048 px.
+- **Navigation** : `design/logo.py` associe un profil simplifié au lettrage vectoriel de
+  `wordmark.svg`. Les neuf caractères sont tracés sans police externe. `logo.svg` s’affiche
+  à 284 × 64 ou 142 × 32 px ; `logo.png` mesure 568 × 128 px. Le portrait et la signature
+  restent séparés à la connexion et dans les crédits. La 404 conserve son numéro.
+- **Icônes** : à 16 px, `mini.svg` (barres de titre) et `favicon.svg` gardent une seule
+  mèche devant la joue, un trait de cils, l’oreille effilée et la goutte rose. Les entrées
+  32 et 48 px de `app/public/favicon.ico` reprennent le buste de la barre de navigation ;
+  celle de 16 px reprend `favicon.svg`. `favicon-32.png` est identique à l’entrée 32 px.
+  `apple-touch-icon.png` reprend le grand portrait sur noir à 180 × 180 px.
+- **Rendu** : les PNG et l’ICO sont suréchantillonnés avec CairoSVG, puis réduits avec
+  Lanczos. Les images du logo et le pseudo-élément qui affiche `--app-icon` utilisent
+  `image-rendering: auto`. Le reste du site garde son rendu pixel, y compris les illustrations
+  de Jeu et de Watch2gether, indépendantes du logo.
 
-Depuis la racine du dépôt, exécuter `python3 design/logo.py --preview` avec Pillow, puis
-`python3 design/desktop.py` pour répercuter le portrait dans les deux décors. L’aperçu
-`gougou-logo-preview.png` est écrit dans le répertoire temporaire de Python (`TMPDIR`).
+Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cairo) :
 
-Contrôles locaux : comparaison au pixel près des SVG rendus par Chrome avec les dessins Python,
-vérification des trois tailles de l’ICO et des PNG, régénération à l’identique et vérification
-de l’affichage de 320 à 1400 pixels de large. La 404 revient à l’accueil sur ordinateur et en
-émulation mobile.
+```sh
+python3 design/logo.py --preview --export /root/homelab/memes/logo-elfe-export/
+```
 
-Captures du nouveau logo dans `/root/homelab/memes/astra-shots/` (hors dépôt) :
-`logo-apercu.png` pour les tailles réelles et le zoom, `logo-ecrans.png` pour la vue d’ensemble.
-Les captures complètes `logo-{connexion,topbar,404,credits,cinema}-{desktop,mobile}.png`
-remplacent les anciennes vues pour vérifier le logo.
+Sans options, le script régénère `app/public/logo/` et `app/public/favicon.ico`.
+`--preview` écrit `gougou-logo-preview.png` dans le répertoire temporaire de Python.
+`--export` copie les deux SVG et les six PNG `elfe-profil-*` dans le dossier indiqué.
+Aucune dépendance côté serveur.
+
+Vérifications locales : régénération à l’identique, contrôle de la découpe des trois PNG
+transparents et comparaison des entrées ICO avec les rendus SVG. Aucun dégradé, attribut
+d’opacité ou `crispEdges` dans les SVG. Par rapport à `7631a3d`, les 1360 premières lignes
+des deux portraits de 2048 px sont identiques, tout comme les petites icônes et le logo
+de navigation. L’icône Apple reprend le nouveau buste.
+
+`node --check` sur les neuf fichiers JavaScript. Dans Chromium : connexion par pseudo,
+retour de la 404 et contrôle du placement de la signature et du numéro sur huit formats.
+Aucun chevauchement ni débordement de la barre de navigation à 130 largeurs de 320 à
+1860 px avec un pseudo de 24 caractères.
+
+Captures hors dépôt dans `/root/homelab/memes/astra-shots/` :
+
+- `logo-elfe-torse-avant-apres.png` : gros plans du buste avant et après sur noir et sur blanc.
+- `logo-elfe-comparaison.png` : référence, portrait, déclinaisons, œil à ×4, favicons à
+  taille réelle et à ×4, puis détails vectoriels.
+- `logo-elfe-transparent.png` : portrait sur blanc, rose `#ff84c7`, damier et bleu nuit `#0b1230`.
+- `logo-elfe-{connexion,topbar,jeu,404,credits,cinema,notes}-{desktop,mobile}.png`.
 
 ## Personnages et animations
 
