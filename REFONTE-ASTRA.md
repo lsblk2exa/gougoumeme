@@ -66,22 +66,26 @@ Captures hors dépôt : `/root/homelab/memes/astra-shots/notes-{vide,lecture,edi
 Sur `logo-elfe`, le lettrage du logo est **lsblk2exa**. Le site, ses titres et ses textes
 restent « gougou ». Le chat rose reste un compagnon de curseur.
 
-- **Portrait** : `design/elfe.py` dessine `mascot.svg` dans un carré de 800 unités. L’elfe
-  garde la tête renversée, l’oreille pointue, le pendant d’onyx et le col noir. Deux éclats
-  blancs et un croissant clair se détachent dans chaque iris sous les longs cils noirs.
-  Les mèches sont des découpes noires et blanches, sans hachures, dégradé, flou ni ombre
-  translucide. Seuls le clou d’oreille et deux pétales sont roses (`#ff84c7`). Les deux
-  références locales de `design/ref/` ne sont pas nécessaires à la génération.
+- **Portrait** : `design/elfe.py` trace le profil gauche dans `mascot.svg` (800 × 800).
+  La frange encadre l’œil en amande. La paupière supérieure, légèrement abaissée, recouvre
+  le haut de l’iris blanc au contour fin. La petite pupille n’a aucun reflet. Les cheveux lisses
+  descendent derrière le col roulé. Le clou rond au-dessus de la goutte d’onyx est le
+  seul aplat rose (`#ff84c7`). Les deux modèles de travail, `logo-elfe-profil-ref.jpg`
+  et `style-aplat-ref.png`, restent dans `design/ref/` en local, hors du générateur.
 - **Lettrage** : `design/logo.py` trace les neuf caractères sans dépendre d’une police.
   `wordmark.svg` se place sur le col ou à côté du portrait à la connexion et dans les crédits.
   La 404 conserve son numéro et Notes son portrait seul. La barre de navigation utilise
   `logo.svg` avec un buste simplifié à 284 × 64 ou 142 × 32 px. `logo.png` mesure 568 × 128 px.
-- **Icônes** : `mini.svg` (barres de titre) et `favicon.svg` partagent la silhouette dessinée
-  sur une grille de 16 px. Une seconde grille sert à `favicon-32.png`, à la manette du jeu et
-  à la télévision de Watch2gether. `app/public/favicon.ico` contient les deux grilles et le
-  buste vectoriel rendu à 48 px. `apple-touch-icon.png` en reprend une version plus détaillée
-  à 180 × 180 px sur fond opaque. Les exports PNG et ICO du logo utilisent uniquement les
-  trois couleurs, sans tramage.
+- **Icônes** : `app/public/favicon.ico` contient trois dessins sur des grilles distinctes.
+  À 16 px, un trait noir sépare la pointe de l’oreille des cheveux. `mini.svg` (barres de
+  titre) et `favicon.svg` reprennent cette grille. À 32 px, le pavillon est ajouré, comme
+  dans `favicon-32.png`. À 48 px, l’œil retrouve sa pupille. `apple-touch-icon.png` reprend
+  le buste vectoriel détaillé à 180 × 180 px sur fond opaque. Les exports PNG et ICO du logo
+  utilisent les trois mêmes couleurs, sans tramage.
+- **Jeu** : `design/desktop.py` dessine l’elfe en couleurs, indépendamment des favicons.
+  Elle partage le contour violet et les tons de peau de Suzu et Menthe. Son profil est
+  décalé pour que le nœud de Suzu ne masque pas le nez. La télévision de Watch2gether
+  reprend le même portrait de 32 × 32 px à taille réelle.
 
 Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cairo), lancer
 `python3 design/logo.py --preview`, puis `python3 design/desktop.py`. Les sorties sont dans
@@ -97,9 +101,9 @@ dégradé, filtre ou opacité dans les cinq SVG. Comparaison au pixel près des 
 entrées ICO 16 et 32 px, vérification des tracés communs du lettrage et régénération à l’identique.
 
 Captures hors dépôt dans `/root/homelab/memes/astra-shots/` :
-`logo-elfe-comparaison.png` (deux références à gauche, portrait et déclinaisons à droite,
-regards agrandis côte à côte, favicons à taille réelle et au zoom) et
-`logo-elfe-{connexion,topbar,404,credits,cinema,notes}-{desktop,mobile}.png`.
+`logo-elfe-comparaison.png` (référence de profil à gauche, portrait et déclinaisons à droite,
+œil comparé au même cadrage × 4, favicons à taille réelle et au zoom, Jeu et cinéma) et
+`logo-elfe-{connexion,topbar,jeu,404,credits,cinema,notes}-{desktop,mobile}.png`.
 
 ## Personnages et animations
 
