@@ -26,6 +26,41 @@ Le serveur, les protocoles de jeu et de synchronisation vidéo et le déploiemen
 Les premiers commits de la refonte sont `feb3393` (graphismes et générateurs) et `7e94e2a`
 (interface et animations).
 
+## Notes
+
+La branche `notes` ajoute `#notes` à côté de Jeu, Memes et Watch2gether. Une page Markdown
+unique permet de chercher un lien et de réordonner les rubriques sans ouvrir plusieurs fiches.
+Les titres de niveaux 1 à 3 forment le sommaire de `notes.exe`, affiché à gauche sur ordinateur
+et repliable sur téléphone. La date de modification s’affiche dans l’heure locale du lecteur.
+
+- **Lecture** : toute session connectée peut lire la page et ses images. Le serveur envoie
+  `notes:changed` sur le WebSocket existant ; les lecteurs de l’onglet actif rechargent le texte.
+  La page est aussi relue à l’ouverture de l’onglet et à la reconnexion du socket.
+- **Édition** : les outils n’apparaissent que pour une session admin. L’aperçu suit la saisie
+  à droite ou dans l’onglet Aperçu sur mobile. `Ctrl+S` ou `Cmd+S` enregistre. Quitter avec
+  des modifications déclenche un avertissement. Une révision dépassée renvoie `409` sans
+  remplacer le brouillon : le copier avant de reprendre la dernière version.
+- **Stockage** : `app/db.js` initialise `notes` (une ligne, 100 000 caractères maximum côté API)
+  et `note_images` (BYTEA). `PUT /api/notes` et `POST /api/notes/images` passent par `auth` et
+  `admin`, en plus du contrôle d’origine du site. Import, dépôt et collage insèrent une URL
+  privée `/n/…` après validation du format et de la signature (PNG, JPEG, GIF, WebP ; 8 Mo max).
+  L’import écrit immédiatement en base ; annuler le texte ne supprime pas l’image.
+- **Rendu** : `app/public/notes.js` charge Marked et DOMPurify depuis l’application, sans CDN.
+  Lecture et aperçu ignorent le HTML brut, filtrent les balises, les attributs et les URL.
+  Les liens externes s’ouvrent avec `noopener noreferrer`. Seule la directive `img-src` de la
+  CSP a été élargie pour les images HTTPS, chargées sans référent par le navigateur.
+
+Essais locaux sur l’image Docker Node 22 avec PostgreSQL 17 jetable : contrôle par `curl`
+des réponses `401` sans session, `403` pour les deux écritures sans droits ou avec une origine
+étrangère, y compris deux sessions de même pseudo. Vérification du contenu binaire après import,
+des limites et des conflits de version. Dans Chromium : connexion admin par le chemin local,
+barre d’outils, trois modes d’import, image HTTPS, raccourci, avertissements et mise à jour des
+lecteurs. Aucun script, gestionnaire `onerror` ou lien `javascript:` / `data:` actif en aperçu,
+en lecture ou après rechargement. Contrôle de la disposition de 320 à 1860 px, mobile émulé.
+
+Captures hors dépôt : `/root/homelab/memes/astra-shots/notes-{vide,lecture,edition,image}-{desktop,mobile}.png`,
+`notes-apercu-mobile.png` et `notes-sommaire-mobile.png`.
+
 ## Logo
 
 Une fille gothique en pixel art remplace le chat rose dans le logo. Ses barrettes en croix,
