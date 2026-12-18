@@ -22,7 +22,7 @@ const app = express();
 app.set('trust proxy', true);
 app.disable('x-powered-by');
 
-const PUBLIC_HOST = process.env.PUBLIC_HOST || 'gougoumeme.milfhunter.mom';
+const PUBLIC_HOST = process.env.PUBLIC_HOST || 'gougou.milfhunter.mom';
 const PROD = process.env.NODE_ENV === 'production';
 
 // IP réelle du client (Cloudflare), sinon IP de la connexion

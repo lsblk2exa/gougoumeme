@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SITE_URL: https://gougoumeme.milfhunter.mom
+  SITE_URL: https://gougou.milfhunter.mom
 
 jobs:
   check:

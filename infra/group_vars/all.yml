@@ -3,7 +3,7 @@
 secrets_dir: "{{ lookup('env', 'MEMES_SECRETS') | default('/root/homelab/memes', true) }}"
 
 repo_url: https://github.com/lsblk2exa/gougoumeme.git
-public_host: gougoumeme.milfhunter.mom
+public_host: gougou.milfhunter.mom
 
 app_ip: "{{ hostvars['memes-app'].ansible_host }}"
 db_ip: "{{ hostvars['memes-db'].ansible_host }}"
