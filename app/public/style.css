@@ -93,6 +93,7 @@ input, textarea { cursor: var(--cur-text, text); }
   font: 700 16px/var(--title-h) 'Pixelify Sans', monospace;
   color: var(--ink); letter-spacing: .3px; text-shadow: 1px 1px #ffffff95;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
+  image-rendering: auto;
   background: var(--app-icon) no-repeat 10px center / 16px 16px,
     linear-gradient(90deg, var(--bar), #ffbee8 46%, #c4b8ff 85%);
   border-bottom: 2px solid var(--edge);

@@ -67,43 +67,51 @@ Sur `logo-elfe`, le lettrage du logo est **lsblk2exa**. Le site, ses titres et s
 restent « gougou ». Le chat rose reste un compagnon de curseur.
 
 - **Portrait** : `design/elfe.py` trace le profil gauche dans `mascot.svg` (800 × 800).
-  La frange encadre l’œil en amande. La paupière supérieure, légèrement abaissée, recouvre
-  le haut de l’iris blanc au contour fin. La petite pupille n’a aucun reflet. Les cheveux lisses
-  descendent derrière le col roulé. Le clou rond au-dessus de la goutte d’onyx est le
-  seul aplat rose (`#ff84c7`). Les deux modèles de travail, `logo-elfe-profil-ref.jpg`
-  et `style-aplat-ref.png`, restent dans `design/ref/` en local, hors du générateur.
-- **Lettrage** : `design/logo.py` trace les neuf caractères sans dépendre d’une police.
-  `wordmark.svg` se place sur le col ou à côté du portrait à la connexion et dans les crédits.
-  La 404 conserve son numéro et Notes son portrait seul. La barre de navigation utilise
-  `logo.svg` avec un buste simplifié à 284 × 64 ou 142 × 32 px. `logo.png` mesure 568 × 128 px.
-- **Icônes** : `app/public/favicon.ico` contient trois dessins sur des grilles distinctes.
-  À 16 px, un trait noir sépare la pointe de l’oreille des cheveux. `mini.svg` (barres de
-  titre) et `favicon.svg` reprennent cette grille. À 32 px, le pavillon est ajouré, comme
-  dans `favicon-32.png`. À 48 px, l’œil retrouve sa pupille. `apple-touch-icon.png` reprend
-  le buste vectoriel détaillé à 180 × 180 px sur fond opaque. Les exports PNG et ICO du logo
-  utilisent les trois mêmes couleurs, sans tramage.
-- **Jeu** : `design/desktop.py` dessine l’elfe en couleurs, indépendamment des favicons.
-  Elle partage le contour violet et les tons de peau de Suzu et Menthe. Son profil est
-  décalé pour que le nœud de Suzu ne masque pas le nez. La télévision de Watch2gether
-  reprend le même portrait de 32 × 32 px à taille réelle.
+  Seul le regard a changé par rapport à `cabbc85` : la paupière supérieure descend sur
+  l’iris gris clair (`#d6d6d6`). La petite pupille noire n’a pas de reflet. Le rose
+  (`#ff84c7`) est réservé à la boucle d’oreille. Les références `logo-elfe-profil-ref.jpg`
+  et `style-aplat-ref.png` restent en local dans `design/ref/`, hors du générateur.
+- **Portrait sans fond** : `elfe-profil-transparent.svg` reprend les mêmes tracés, sans
+  rectangle de fond. Une silhouette noire sous le dessin préserve le col, les ombres et
+  le contour des mèches. Les PNG transparents `elfe-profil-transparent-{512,1024,2048}.png`
+  sont rendus depuis ce SVG.
+- **Navigation** : `design/logo.py` associe un profil simplifié au lettrage vectoriel de
+  `wordmark.svg`. Les neuf caractères sont tracés sans police externe. `logo.svg` s’affiche
+  à 284 × 64 ou 142 × 32 px ; `logo.png` mesure 568 × 128 px. Le portrait et la signature
+  restent séparés à la connexion et dans les crédits. La 404 conserve son numéro.
+- **Icônes** : à 16 px, `mini.svg` (barres de titre) et `favicon.svg` gardent une seule
+  mèche devant la joue, un trait de cils, l’oreille effilée et la goutte rose. Les entrées
+  32 et 48 px de `app/public/favicon.ico` reprennent le buste de la barre de navigation ;
+  celle de 16 px reprend `favicon.svg`. `favicon-32.png` est identique à l’entrée 32 px.
+  `apple-touch-icon.png` reprend le grand portrait sur noir à 180 × 180 px.
+- **Rendu** : les PNG et l’ICO sont suréchantillonnés avec CairoSVG, puis réduits avec
+  Lanczos. Les images du logo et le pseudo-élément qui affiche `--app-icon` utilisent
+  `image-rendering: auto`. Le reste du site garde son rendu pixel, y compris les illustrations
+  de Jeu et de Watch2gether, indépendantes du logo.
 
-Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cairo), lancer
-`python3 design/logo.py --preview`, puis `python3 design/desktop.py`. Les sorties sont dans
-`app/public/logo/`, `app/public/favicon.ico` et `app/public/sprites/{arcade,cinema}.png`.
-L’aperçu `gougou-logo-preview.png` est écrit dans le répertoire temporaire de Python (`TMPDIR`).
-Aucune dépendance supplémentaire n’est nécessaire au serveur.
+Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cairo) :
 
-Vérifications locales : `node --check` sur les neuf fichiers JavaScript et construction
-Docker Node 22 avec PostgreSQL 17 jetable. Dans Chromium, connexion par pseudo, retour de la
-404 et contrôle de la barre sur 124 formats de 320 à 1860 px, avec un pseudo de 24 caractères.
-À 320 px, ni chevauchement ni débordement horizontal. Contrôle de la palette et absence de
-dégradé, filtre ou opacité dans les cinq SVG. Comparaison au pixel près des icônes avec les
-entrées ICO 16 et 32 px, vérification des tracés communs du lettrage et régénération à l’identique.
+```sh
+python3 design/logo.py --preview --export /root/homelab/memes/logo-elfe-export/
+```
+
+Sans options, le script régénère `app/public/logo/` et `app/public/favicon.ico`.
+`--preview` écrit `gougou-logo-preview.png` dans le répertoire temporaire de Python.
+`--export` copie le SVG et les trois PNG transparents dans le dossier indiqué et y ajoute
+`elfe-profil-noir.svg` et `elfe-profil-noir-2048.png`. Aucune dépendance côté serveur.
+
+Vérifications locales : `node --check` sur les neuf fichiers JavaScript, régénération à
+l’identique, comparaison des trois entrées ICO avec les rendus SVG et contrôle du canal
+alpha des trois PNG détourés. Aucun dégradé ni `crispEdges` dans les six SVG. Dans Chromium,
+contrôle des styles calculés, connexion par pseudo, retour de la 404 et barre de navigation
+sans chevauchement ni débordement à 130 largeurs de 320 à 1860 px, pseudo de 24 caractères.
 
 Captures hors dépôt dans `/root/homelab/memes/astra-shots/` :
-`logo-elfe-comparaison.png` (référence de profil à gauche, portrait et déclinaisons à droite,
-œil comparé au même cadrage × 4, favicons à taille réelle et au zoom, Jeu et cinéma) et
-`logo-elfe-{connexion,topbar,jeu,404,credits,cinema,notes}-{desktop,mobile}.png`.
+
+- `logo-elfe-comparaison.png` : référence, portrait, déclinaisons, œil à ×4, favicons à
+  taille réelle et à ×4, puis détails vectoriels.
+- `logo-elfe-transparent.png` : portrait sur blanc, rose `#ff84c7`, damier et bleu nuit `#0b1230`.
+- `logo-elfe-{connexion,topbar,jeu,404,credits,cinema,notes}-{desktop,mobile}.png`.
 
 ## Personnages et animations
 

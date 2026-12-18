@@ -3,18 +3,32 @@
 INK = '#000000'
 PAPER = '#ffffff'
 PINK = '#ff84c7'
+IRIS = '#d6d6d6'
 
 
-def portrait():
+def portrait(*, transparent=False):
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">',
-           '<title>lsblk2exa — l’elfe aux cheveux de platine</title>',
-           f'<rect width="800" height="800" fill="{INK}"/>']
+           '<title>lsblk2exa — l’elfe aux cheveux de platine</title>']
 
     def fill(d, color=INK):
         svg.append(f'<path fill="{color}" d="{d}"/>')
 
     def dot(x, y, r, color):
         svg.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{color}"/>')
+
+    if transparent:
+        # Sous-couche d’encre : calotte, masse des cheveux, épaule et col.
+        # S’arrêter à la tempe : le profil ci-dessous dessine déjà son contour.
+        fill('M118 410C73 351 70 203 147 130Q241 7 388 28'
+             'C520 32 579 94 611 213C671 420 689 605 765 821H114'
+             'Q121 753 184 728C244 704 272 664 285 567Q253 600 226 607'
+             'L232 595Q214 603 198 603Q232 571 231 529L237 439Z')
+        # Les mèches libres ont leur propre filet, avec de l’air entre les pointes.
+        fill('M109 403Q23 216 171 103Q50 218 109 403Z'
+             'M550 101C639 195 678 546 763 716C658 536 634 223 550 101Z'
+             'M656 460Q749 740 788 793Q716 739 656 460Z')
+    else:
+        svg.append(f'<rect width="800" height="800" fill="{INK}"/>')
 
     # Le rideau du fond descend derrière le col. Deux pointes claires se
     # détachent à gauche de la nuque ; le centre reste noir pour le nom.
@@ -90,18 +104,19 @@ def portrait():
     # courbes se perdent dans la tempe, sans cerner le blanc de l’œil.
     fill('M159 320Q175 297 228 297C191 300 175 306 166 327Q166 320 171 314Z'
          'M174 331Q197 313 246 306Q197 316 174 331')
-    # Iris en réserve de papier, mordu en haut par la paupière et en bas
-    # par la diagonale du ras des cils. Pas de point de lumière dans la pupille.
-    fill('M218 352C204 342 208 321 223 317Q245 311 245 335L241 337'
-         'Q241 316 222 324Q205 334 221 350Z')
-    dot(226.5, 331.6, 4.7, INK)
-    fill('M175 354C190 340 183 329 215 317C240 308 245 315 282 302'
-         'Q262 311 248 328Q248 325 252 320Q238 319 228 322C209 326 194 332 191 355'
+    # Seul le bas de l’iris pâle apparaît entre la paupière lourde et les
+    # cils inférieurs. La pupille reste un point d’encre, sans reflet.
+    fill('M211 326Q208 340 219 350Q235 342 244 335Q245 326 240 321Z', IRIS)
+    fill('M210 326Q207 342 218 352L221 350Q211 341 214 325Z'
+         'M239 323Q243 329 242 337L245 335Q246 327 242 322Z')
+    dot(226.5, 334, 2.6, INK)
+    fill('M175 354C193 342 185 332 215 324C239 317 253 320 282 302'
+         'Q263 320 249 331L252 325Q238 325 227 329C210 334 197 336 191 355'
          'Q189 351 190 347L184 355L186 347Q181 353 175 354')
-    fill('M193 338Q178 345 170 339Q180 342 194 332M197 332Q185 331 180 323Q188 329 201 328'
-         'M203 324Q198 323 193 315Q202 321 209 321M212 320Q207 314 209 304Q211 314 217 318'
-         'M228 315Q234 307 234 297Q237 306 232 315M240 315Q245 310 247 305Q248 310 245 313'
-         'M251 312L257 303L256 312')
+    fill('M194 341Q178 349 170 342Q181 345 195 335M198 336Q185 336 180 327Q188 333 202 332'
+         'M204 330Q197 328 193 319Q202 327 210 326M213 326Q207 318 209 308Q211 319 218 324'
+         'M228 322Q234 313 234 303Q237 312 232 321M240 320Q245 315 247 308Q248 313 245 319'
+         'M251 317L257 306L256 315')
     fill('M197 366Q201 359 221 348Q240 338 252 328Q247 337 221 351L217 358L217 354'
          'Q209 357 197 366')
     fill('M226 347Q228 349 231 350L229 344M231 344Q234 347 238 347L234 342'
