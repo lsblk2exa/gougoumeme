@@ -12,7 +12,9 @@
     "node": ">=20"
   },
   "dependencies": {
+    "dompurify": "^3.5.1",
     "express": "^4.21.2",
+    "marked": "^18.4.2",
     "pg": "^8.13.1",
     "ws": "^8.23.2"
   }

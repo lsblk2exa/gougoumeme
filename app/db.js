@@ -38,6 +38,19 @@ const MIGRATIONS = [
      user_id INT REFERENCES users(id) ON DELETE SET NULL,
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  `CREATE TABLE IF NOT EXISTS notes (
+     singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+     markdown TEXT NOT NULL DEFAULT '',
+     revision INT NOT NULL DEFAULT 0,
+     updated_at TIMESTAMPTZ
+   )`,
+  `INSERT INTO notes DEFAULT VALUES ON CONFLICT DO NOTHING`,
+  `CREATE TABLE IF NOT EXISTS note_images (
+     id TEXT PRIMARY KEY,
+     mime TEXT NOT NULL,
+     image BYTEA NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
   `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`,
   `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE`,
   `UPDATE users SET is_admin = FALSE WHERE is_admin`,

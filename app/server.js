@@ -48,9 +48,9 @@ app.use((req, res, next) => {
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
-    // YouTube autorisé uniquement pour le lecteur du Watch2gether (iframe + script de l'API IFrame)
+    // Images HTTPS des Notes ; seuls les scripts et cadres de Watch2gether font exception à 'self'.
     'Content-Security-Policy':
-      "default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com; style-src 'self'; font-src 'self'; " +
+      "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self'; font-src 'self'; " +
       "script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; " +
       "media-src 'self' https: blob:; " +
       `connect-src 'self' wss://${PUBLIC_HOST}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`,
@@ -436,10 +436,41 @@ app.post(
   })
 );
 
+// ---------- Notes : un document partagé, les droits suivent la session ----------
+app.get('/api/notes', auth, wrap(async (req, res) => {
+  const { rows } = await pool.query('SELECT markdown, revision, updated_at FROM notes');
+  res.set('Cache-Control', 'no-store').json({ ...rows[0], canEdit: req.user.is_admin });
+}));
+
+app.put('/api/notes', auth, admin, wrap(async (req, res) => {
+  const { markdown, revision } = req.body;
+  if (typeof markdown !== 'string' || markdown.includes('\0') || markdown.length > 100000)
+    return res.status(400).json({ error: 'Texte invalide (100 000 caractères maximum).' });
+  if (!Number.isInteger(revision) || revision < 0 || revision > 2147483647)
+    return res.status(400).json({ error: 'Numéro de version invalide.' });
+  // Deux onglets d'administration ne doivent pas écraser leurs modifications.
+  const { rows } = await pool.query(
+    `UPDATE notes SET markdown = $1, revision = revision + 1, updated_at = now()
+     WHERE revision = $2 RETURNING revision, updated_at`, [markdown, revision]
+  );
+  if (!rows.length) return res.status(409).json({ error: 'La page a changé. Copie ton brouillon avant de la recharger.' });
+  rt.broadcast({ t: 'notes:changed', revision: rows[0].revision });
+  res.json(rows[0]);
+}));
+
+app.post('/api/notes/images', auth, admin, rateLimit(20, 10 * 60 * 1000), wrap(async (req, res) => {
+  const img = decodeImage(req.body?.data);
+  if (!img) return res.status(400).json({ error: 'Image invalide (png/jpeg/webp/gif, 8 Mo max).' });
+  // Ne pas rendre les images d'un brouillon devinables à partir des précédentes.
+  const id = crypto.randomBytes(12).toString('hex');
+  await pool.query('INSERT INTO note_images (id, mime, image) VALUES ($1,$2,$3)', [id, img.mime, img.buf]);
+  res.json({ url: `/n/${id}` });
+}));
+
 // ---------- images (privées, derrière auth) ----------
-function serveImage(table) {
+function serveImage(table, parseId = toInt) {
   return wrap(async (req, res) => {
-    const { rows } = await pool.query(`SELECT mime, image FROM ${table} WHERE id = $1`, [toInt(req.params.id)]);
+    const { rows } = await pool.query(`SELECT mime, image FROM ${table} WHERE id = $1`, [parseId(req.params.id)]);
     if (!rows[0]) return res.status(404).end();
     const ext = rows[0].mime.split('/')[1].replace('jpeg', 'jpg');
     if (req.query.dl === '1') res.attachment(`meme-${req.params.id}.${ext}`);
@@ -458,6 +489,7 @@ const authOrHome = wrap(async (req, res, next) => {
 });
 app.get('/m/:id', authOrHome, serveImage('memes'));
 app.get('/t/:id', authOrHome, serveImage('templates'));
+app.get('/n/:id([a-f0-9]{24})', auth, serveImage('note_images', (id) => id));
 
 // recherche YouTube pour le Watch2gether
 app.get(
@@ -494,6 +526,11 @@ if (ADMIN_PATH.length >= 8)
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).send(ADMIN_HTML)
   );
 
+// Deux modules navigateur uniquement, sans exposer node_modules.
+app.get('/vendor/marked.js', (req, res) => res.sendFile(require.resolve('marked')));
+app.get('/vendor/purify.js', (req, res) =>
+  res.sendFile(path.join(path.dirname(require.resolve('dompurify')), 'purify.es.mjs'))
+);
 app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), { maxAge: '30d' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
 
@@ -512,10 +549,11 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Erreur serveur' });
 });
 
+let rt;
 migrate()
   .then(() => {
     const server = app.listen(PORT, () => console.log(`memes écoute sur :${PORT}`));
-    const rt = setupRealtime(server, { userFromCookie, PUBLIC_HOST, PROD });
+    rt = setupRealtime(server, { userFromCookie, PUBLIC_HOST, PROD });
     rt.use(createWatch({ sendTo: rt.sendTo, sendWs: rt.sendWs }));
     rt.use(createGame({ sendTo: rt.sendTo, getTemplates, saveMeme }));
   })

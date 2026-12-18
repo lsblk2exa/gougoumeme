@@ -97,6 +97,10 @@ module.exports = function setupRealtime(server, { userFromCookie, PUBLIC_HOST, P
   return {
     sendTo,
     sendWs,
+    broadcast(msg) {
+      const data = JSON.stringify(msg);
+      for (const ws of wss.clients) sendWs(ws, data);
+    },
     isOnline: (userId) => sockets.has(userId),
     use(mod) {
       modules.push(mod);
