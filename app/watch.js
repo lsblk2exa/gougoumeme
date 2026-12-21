@@ -223,6 +223,35 @@ async function searchYouTube(q) {
   return items;
 }
 
+// ---------- sous-titres disponibles (l'API iframe ne liste pas les pistes générées automatiquement) ----------
+const ccCache = new Map();
+async function captionTracks(id) {
+  if (!YT_ID.test(id)) return [];
+  const hit = ccCache.get(id);
+  if (hit && Date.now() - hit.at < 60 * 60 * 1000) return hit.tracks;
+  const r = await fetch(`https://www.youtube.com/watch?v=${id}&hl=fr`, {
+    headers: { 'user-agent': UA, 'accept-language': 'fr-FR,fr;q=0.9', cookie: 'SOCS=CAI' },
+    signal: AbortSignal.timeout(8000),
+  });
+  const html = await r.text();
+  if (!/ytInitialPlayerResponse/.test(html)) throw new Error('format de page YouTube inconnu');
+  const m = /"captionTracks":(\[.*?\])/.exec(html);
+  let tracks = [];
+  if (m)
+    tracks = JSON.parse(m[1])
+      .map((t) => ({
+        languageCode: String(t.languageCode || '').slice(0, 20),
+        kind: t.kind === 'asr' ? 'asr' : '',
+        name: cleanText(t.name?.simpleText || t.name?.runs?.[0]?.text || t.languageCode, 80),
+        translatable: t.isTranslatable !== false,
+      }))
+      .filter((t) => /^[A-Za-z0-9-]+$/.test(t.languageCode))
+      .slice(0, 200);
+  if (ccCache.size > 1000) ccCache.clear();
+  ccCache.set(id, { at: Date.now(), tracks });
+  return tracks;
+}
+
 // ---------- salons ----------
 function createWatch({ sendTo, sendWs }) {
   const rooms = new Map(); // code -> room
@@ -701,3 +730,4 @@ function createWatch({ sendTo, sendWs }) {
 module.exports = createWatch;
 module.exports.parseVideo = parseVideo;
 module.exports.searchYouTube = searchYouTube;
+module.exports.captionTracks = captionTracks;

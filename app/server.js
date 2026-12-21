@@ -6,7 +6,7 @@ const { pool, migrate } = require('./db');
 const setupRealtime = require('./realtime');
 const createGame = require('./game');
 const createWatch = require('./watch');
-const { searchYouTube } = createWatch;
+const { searchYouTube, captionTracks } = createWatch;
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_DAYS = 30;
@@ -504,6 +504,20 @@ app.get(
     } catch (e) {
       console.error('recherche YouTube', e.message);
       res.status(502).json({ error: 'Recherche YouTube indisponible : colle directement un lien.' });
+    }
+  })
+);
+
+app.get(
+  '/api/watch/captions/:id([A-Za-z0-9_-]{11})',
+  auth,
+  rateLimit(120, 10 * 60 * 1000),
+  wrap(async (req, res) => {
+    try {
+      res.json(await captionTracks(req.params.id));
+    } catch (e) {
+      console.error('sous-titres YouTube', e.message);
+      res.status(502).json({ error: 'Liste des sous-titres indisponible.' });
     }
   })
 );

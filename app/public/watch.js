@@ -190,6 +190,7 @@
   class YTPlayer {
     constructor(host, item, startAt, cb) {
       this.kind = 'yt';
+      this.id = item.id;
       this.ready = false;
       this.started = false;
       this.failed = false;
@@ -308,25 +309,21 @@
         return [];
       }
     }
-    ccTranslatable() {
-      try {
-        return (this.p.getOption('captions', 'translationLanguages') || []).length > 0;
-      } catch {
-        return false;
-      }
-    }
     ccLoad() {
       try {
         this.p.loadModule('captions');
       } catch {}
     }
-    // t = null (désactivés) ou { code, from } (from = langue source si traduction auto)
+    // t = null (désactivés) ou { code, kind, from, fromKind } (from = piste source si traduction auto)
     ccSet(t) {
       this.cc = t;
       try {
         if (!t) return this.p.unloadModule('captions');
         this.p.loadModule('captions');
-        this.p.setOption('captions', 'track', t.from ? { languageCode: t.from, translationLanguage: { languageCode: t.code } } : { languageCode: t.code });
+        const tr = t.from
+          ? { languageCode: t.from, kind: t.fromKind || '', translationLanguage: { languageCode: t.code, languageName: new Intl.DisplayNames(['fr'], { type: 'language' }).of(t.code) } }
+          : { languageCode: t.code, kind: t.kind || '' };
+        this.p.setOption('captions', 'track', tr);
       } catch {}
     }
     destroy() {
@@ -750,36 +747,52 @@
   // ---------- sous-titres (perso, pas pour tout le salon) ----------
   // préférence : '' = désactivés, sinon code de langue voulu (« fr »…)
   const ccPref = () => localStorage.getItem('w-cc') || '';
-  const ccName = (t) => (t.displayName || t.languageName || t.languageCode) + (t.kind === 'asr' && !/auto/i.test(t.displayName || '') ? ' (auto)' : '');
-  // attend que YouTube ait chargé la liste des pistes (quelques centaines de ms après loadModule)
-  function ccWait(p, then, tries = 30) {
-    if (p !== S.player || p.dead) return;
-    const list = p.ccTracks();
-    if (list.length || tries <= 0) return then(list);
-    setTimeout(() => ccWait(p, then, tries - 1), 250);
+  const langName = (c) => {
+    try {
+      return new Intl.DisplayNames(['fr'], { type: 'language' }).of(c);
+    } catch {
+      return c;
+    }
+  };
+  // liste des pistes : demandée au serveur (l'API iframe ne voit pas les sous-titres générés automatiquement)
+  function ccList(p) {
+    if (!p.ccListP)
+      p.ccListP = (async () => {
+        try {
+          const r = await fetch(`/api/watch/captions/${encodeURIComponent(p.id)}`);
+          if (r.ok) return await r.json();
+        } catch {}
+        // secours : ce que voit le lecteur (pistes manuelles seulement)
+        p.ccLoad();
+        await new Promise((ok) => setTimeout(ok, 1500));
+        const list = p.ccTracks().map((t) => ({ languageCode: t.languageCode, kind: t.kind === 'asr' ? 'asr' : '', name: t.displayName || t.languageName || t.languageCode, translatable: t.is_translateable !== false }));
+        if (!p.cc) p.ccSet(null);
+        return list;
+      })();
+    return p.ccListP;
   }
-  function ccPick(list, want, p) {
-    const base = (c) => String(c || '').toLowerCase().split('-')[0];
+  const base = (c) => String(c || '').toLowerCase().split('-')[0];
+  // choisit la piste pour la langue voulue : manuelle, sinon auto, sinon traduction auto
+  function ccPick(list, want) {
     const same = list.filter((t) => base(t.languageCode) === base(want));
     const hit = same.find((t) => t.kind !== 'asr') || same[0];
-    if (hit) return { code: hit.languageCode };
-    const src = list.find((t) => t.kind !== 'asr' && t.is_translateable !== false) || list.find((t) => t.is_translateable !== false);
-    if (src && p.ccTranslatable()) return { code: want, from: src.languageCode };
-    return list[0] ? { code: list[0].languageCode } : null;
+    if (hit) return { code: hit.languageCode, kind: hit.kind };
+    const src = list.find((t) => t.kind !== 'asr' && t.translatable) || list.find((t) => t.translatable);
+    if (src) return { code: want, from: src.languageCode, fromKind: src.kind };
+    return list[0] ? { code: list[0].languageCode, kind: list[0].kind } : null;
   }
+  const ccSame = (a, b) => !!a && !!b && a.code === b.code && (a.kind || '') === (b.kind || '') && (a.from || '') === (b.from || '');
   // nouvelle vidéo YouTube : on remet les sous-titres si l'utilisateur les avait activés
-  function ccAuto() {
+  async function ccAuto() {
     const p = S.player;
     renderCc();
     if (p?.kind !== 'yt') return;
     const want = ccPref();
-    if (!want) return;
-    p.ccLoad();
-    ccWait(p, (list) => {
-      if (ccPref() !== want) return;
-      p.ccSet(ccPick(list, want, p));
-      renderCc();
-    });
+    if (!want) return p.ccSet(null); // YouTube peut les activer tout seul (réglage du compte)
+    const list = await ccList(p);
+    if (p !== S.player || ccPref() !== want) return;
+    p.ccSet(ccPick(list, want));
+    renderCc();
   }
   function ccChoose(t) {
     const p = S.player;
@@ -789,15 +802,16 @@
     localStorage.setItem('w-cc', t ? t.code : '');
     renderCc();
   }
-  function toggleCc() {
+  async function toggleCc() {
     const p = S.player;
     if (p?.kind !== 'yt' || !p.ready) return;
     if (p.cc) return ccChoose(null);
-    const want = localStorage.getItem('w-cc-last') || 'fr';
-    p.ccLoad();
-    ccWait(p, (list) => list.length ? ccChoose(ccPick(list, want, p)) : (p.ccSet(null), toast('Pas de sous-titres pour cette vidéo.')));
+    const list = await ccList(p);
+    if (p !== S.player) return;
+    if (!list.length) return toast('Pas de sous-titres pour cette vidéo.');
+    ccChoose(ccPick(list, localStorage.getItem('w-cc-last') || 'fr'));
   }
-  function renderCc() {
+  async function renderCc() {
     const p = S.player;
     const yt = p?.kind === 'yt';
     const on = !!(yt && p.cc);
@@ -808,43 +822,32 @@
     if (pop.classList.contains('hidden')) return;
     const box = $('#w-cclist');
     const info = $('#w-ccinfo');
-    box.replaceChildren();
-    if (!yt) {
-      info.textContent = S.room?.cur ? 'Les sous-titres ne marchent que pour les vidéos YouTube.' : 'Lance une vidéo d’abord.';
-      return;
-    }
-    const list = p.ready ? p.ccTracks() : [];
-    if (!list.length && p.ready && !p.ccListing) {
-      // la liste n'arrive qu'une fois le module chargé : on le charge puis on le recoupe si rien n'était activé
-      p.ccListing = true;
-      info.textContent = 'Recherche des sous-titres…';
-      p.ccLoad();
-      ccWait(p, () => {
-        p.ccListing = false;
-        if (!p.cc) p.ccSet(null);
-        renderCc();
-      }, 16);
-      return;
-    }
-    if (p.ccListing) return;
-    const cur = p.cc;
-    const opt = (label, t, sel) => {
+    const opt = (label, t) => {
+      const sel = t ? ccSame(t, p?.cc) : !p?.cc;
       const b = el('button', { type: 'button', className: 'w-ccopt' + (sel ? ' on' : ''), textContent: label });
       b.addEventListener('click', () => ccChoose(t));
       return b;
     };
-    box.append(opt('Désactivés', null, !cur));
-    if (!list.length) {
-      info.textContent = 'Aucun sous-titre pour cette vidéo.';
+    if (!yt || !p.ready) {
+      box.replaceChildren();
+      info.textContent = !S.room?.cur ? 'Lance une vidéo d’abord.' : yt ? 'Chargement du lecteur…' : 'Les sous-titres ne marchent que pour les vidéos YouTube.';
       return;
     }
-    const hasFr = list.some((t) => /^fr/i.test(t.languageCode));
-    const src = list.find((t) => t.kind !== 'asr' && t.is_translateable !== false) || list.find((t) => t.is_translateable !== false);
-    if (!hasFr && src && p.ccTranslatable())
-      box.append(opt('Français (traduction auto)', { code: 'fr', from: src.languageCode }, cur?.from && cur.code === 'fr'));
-    const sorted = [...list].sort((a, b) => (/^fr/i.test(b.languageCode) ? 1 : 0) - (/^fr/i.test(a.languageCode) ? 1 : 0));
-    for (const t of sorted) box.append(opt(ccName(t), { code: t.languageCode }, cur && !cur.from && cur.code === t.languageCode));
-    info.textContent = `${list.length} langue${list.length > 1 ? 's' : ''} · réglage perso, pas pour tout le salon.`;
+    // « Désactivés » tout de suite, même pendant que la liste arrive
+    box.replaceChildren(opt('Désactivés', null));
+    info.textContent = 'Recherche des sous-titres…';
+    const list = await ccList(p);
+    if (p !== S.player || pop.classList.contains('hidden')) return;
+    const items = [opt('Désactivés', null)];
+    const hasFr = list.some((t) => base(t.languageCode) === 'fr');
+    const src = list.find((t) => t.kind !== 'asr' && t.translatable) || list.find((t) => t.translatable);
+    if (!hasFr && src) items.push(opt('Français (traduction auto)', { code: 'fr', from: src.languageCode, fromKind: src.kind }));
+    const sorted = [...list].sort((a, b) => (base(b.languageCode) === 'fr') - (base(a.languageCode) === 'fr'));
+    for (const t of sorted) items.push(opt(t.name || langName(t.languageCode), { code: t.languageCode, kind: t.kind }));
+    box.replaceChildren(...items);
+    info.textContent = list.length
+      ? `${list.length} langue${list.length > 1 ? 's' : ''} · réglage perso, pas pour tout le salon.`
+      : 'Aucun sous-titre pour cette vidéo.';
   }
   function applyVolume() {
     const muted = S.muted || S.autoMuted || S.volume === 0;
