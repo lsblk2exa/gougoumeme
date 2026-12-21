@@ -825,7 +825,11 @@
     const opt = (label, t) => {
       const sel = t ? ccSame(t, p?.cc) : !p?.cc;
       const b = el('button', { type: 'button', className: 'w-ccopt' + (sel ? ' on' : ''), textContent: label });
-      b.addEventListener('click', () => ccChoose(t));
+      b.addEventListener('click', () => {
+        ccChoose(t);
+        $('#w-ccpop').classList.add('hidden');
+        $('#w-ccbtn').classList.remove('on');
+      });
       return b;
     };
     if (!yt || !p.ready) {
@@ -1408,11 +1412,20 @@
       !ctl.matches(':hover') &&
       !ctl.contains(document.activeElement?.tagName === 'SELECT' ? document.activeElement : null) &&
       !S.dragging &&
-      $('#w-sbpop').classList.contains('hidden') &&
-      $('#w-ccpop').classList.contains('hidden');
+      !$('#w-sbpop').matches(':hover') &&
+      !$('#w-ccpop').matches(':hover');
     const arm = () => {
       clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => (canHide() ? box.classList.add('w-idle') : arm()), 2000);
+      idleTimer = setTimeout(() => {
+        if (!canHide()) return arm();
+        box.classList.add('w-idle');
+        // comme sur YouTube : les menus ouverts se referment avec la barre
+        for (const [pop, btn] of [['#w-sbpop', '#w-sbbtn'], ['#w-ccpop', '#w-ccbtn']]) {
+          $(pop).classList.add('hidden');
+          $(btn).classList.remove('on');
+        }
+        if (ctl.contains(document.activeElement)) document.activeElement.blur();
+      }, 2000);
     };
     const wake = () => {
       box.classList.remove('w-idle');
