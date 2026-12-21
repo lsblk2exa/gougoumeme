@@ -300,6 +300,35 @@
         else this.p.unMute();
       } catch {}
     }
+    // sous-titres (module « captions » de l'API iframe, non documenté mais stable)
+    ccTracks() {
+      try {
+        return this.p.getOption('captions', 'tracklist') || [];
+      } catch {
+        return [];
+      }
+    }
+    ccTranslatable() {
+      try {
+        return (this.p.getOption('captions', 'translationLanguages') || []).length > 0;
+      } catch {
+        return false;
+      }
+    }
+    ccLoad() {
+      try {
+        this.p.loadModule('captions');
+      } catch {}
+    }
+    // t = null (désactivés) ou { code, from } (from = langue source si traduction auto)
+    ccSet(t) {
+      this.cc = t;
+      try {
+        if (!t) return this.p.unloadModule('captions');
+        this.p.loadModule('captions');
+        this.p.setOption('captions', 'track', t.from ? { languageCode: t.from, translationLanguage: { languageCode: t.code } } : { languageCode: t.code });
+      } catch {}
+    }
     destroy() {
       this.dead = true;
       try {
@@ -407,7 +436,10 @@
       return;
     }
     const cb = (ev, data) => {
-      if (ev === 'ready') applyVolume();
+      if (ev === 'ready') {
+        applyVolume();
+        ccAuto();
+      }
       if (ev === 'recovered') setErr(null);
       if (ev === 'state') log('state', data);
       if (ev === 'error') {
@@ -713,6 +745,106 @@
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else if (box.requestFullscreen) box.requestFullscreen().catch(() => {});
     else S.player?.v?.webkitEnterFullscreen?.();
+  }
+
+  // ---------- sous-titres (perso, pas pour tout le salon) ----------
+  // préférence : '' = désactivés, sinon code de langue voulu (« fr »…)
+  const ccPref = () => localStorage.getItem('w-cc') || '';
+  const ccName = (t) => (t.displayName || t.languageName || t.languageCode) + (t.kind === 'asr' && !/auto/i.test(t.displayName || '') ? ' (auto)' : '');
+  // attend que YouTube ait chargé la liste des pistes (quelques centaines de ms après loadModule)
+  function ccWait(p, then, tries = 30) {
+    if (p !== S.player || p.dead) return;
+    const list = p.ccTracks();
+    if (list.length || tries <= 0) return then(list);
+    setTimeout(() => ccWait(p, then, tries - 1), 250);
+  }
+  function ccPick(list, want, p) {
+    const base = (c) => String(c || '').toLowerCase().split('-')[0];
+    const same = list.filter((t) => base(t.languageCode) === base(want));
+    const hit = same.find((t) => t.kind !== 'asr') || same[0];
+    if (hit) return { code: hit.languageCode };
+    const src = list.find((t) => t.kind !== 'asr' && t.is_translateable !== false) || list.find((t) => t.is_translateable !== false);
+    if (src && p.ccTranslatable()) return { code: want, from: src.languageCode };
+    return list[0] ? { code: list[0].languageCode } : null;
+  }
+  // nouvelle vidéo YouTube : on remet les sous-titres si l'utilisateur les avait activés
+  function ccAuto() {
+    const p = S.player;
+    renderCc();
+    if (p?.kind !== 'yt') return;
+    const want = ccPref();
+    if (!want) return;
+    p.ccLoad();
+    ccWait(p, (list) => {
+      if (ccPref() !== want) return;
+      p.ccSet(ccPick(list, want, p));
+      renderCc();
+    });
+  }
+  function ccChoose(t) {
+    const p = S.player;
+    if (p?.kind !== 'yt' || !p.ready) return;
+    p.ccSet(t);
+    if (t) localStorage.setItem('w-cc-last', t.code);
+    localStorage.setItem('w-cc', t ? t.code : '');
+    renderCc();
+  }
+  function toggleCc() {
+    const p = S.player;
+    if (p?.kind !== 'yt' || !p.ready) return;
+    if (p.cc) return ccChoose(null);
+    const want = localStorage.getItem('w-cc-last') || 'fr';
+    p.ccLoad();
+    ccWait(p, (list) => list.length ? ccChoose(ccPick(list, want, p)) : (p.ccSet(null), toast('Pas de sous-titres pour cette vidéo.')));
+  }
+  function renderCc() {
+    const p = S.player;
+    const yt = p?.kind === 'yt';
+    const on = !!(yt && p.cc);
+    const btn = $('#w-ccbtn');
+    btn.classList.toggle('has', on);
+    btn.setAttribute('aria-pressed', String(on));
+    const pop = $('#w-ccpop');
+    if (pop.classList.contains('hidden')) return;
+    const box = $('#w-cclist');
+    const info = $('#w-ccinfo');
+    box.replaceChildren();
+    if (!yt) {
+      info.textContent = S.room?.cur ? 'Les sous-titres ne marchent que pour les vidéos YouTube.' : 'Lance une vidéo d’abord.';
+      return;
+    }
+    const list = p.ready ? p.ccTracks() : [];
+    if (!list.length && p.ready && !p.ccListing) {
+      // la liste n'arrive qu'une fois le module chargé : on le charge puis on le recoupe si rien n'était activé
+      p.ccListing = true;
+      info.textContent = 'Recherche des sous-titres…';
+      p.ccLoad();
+      ccWait(p, () => {
+        p.ccListing = false;
+        if (!p.cc) p.ccSet(null);
+        renderCc();
+      }, 16);
+      return;
+    }
+    if (p.ccListing) return;
+    const cur = p.cc;
+    const opt = (label, t, sel) => {
+      const b = el('button', { type: 'button', className: 'w-ccopt' + (sel ? ' on' : ''), textContent: label });
+      b.addEventListener('click', () => ccChoose(t));
+      return b;
+    };
+    box.append(opt('Désactivés', null, !cur));
+    if (!list.length) {
+      info.textContent = 'Aucun sous-titre pour cette vidéo.';
+      return;
+    }
+    const hasFr = list.some((t) => /^fr/i.test(t.languageCode));
+    const src = list.find((t) => t.kind !== 'asr' && t.is_translateable !== false) || list.find((t) => t.is_translateable !== false);
+    if (!hasFr && src && p.ccTranslatable())
+      box.append(opt('Français (traduction auto)', { code: 'fr', from: src.languageCode }, cur?.from && cur.code === 'fr'));
+    const sorted = [...list].sort((a, b) => (/^fr/i.test(b.languageCode) ? 1 : 0) - (/^fr/i.test(a.languageCode) ? 1 : 0));
+    for (const t of sorted) box.append(opt(ccName(t), { code: t.languageCode }, cur && !cur.from && cur.code === t.languageCode));
+    info.textContent = `${list.length} langue${list.length > 1 ? 's' : ''} · réglage perso, pas pour tout le salon.`;
   }
   function applyVolume() {
     const muted = S.muted || S.autoMuted || S.volume === 0;
@@ -1082,6 +1214,7 @@
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     closeResults();
     $('#w-sbpop').classList.add('hidden');
+    $('#w-ccpop').classList.add('hidden');
     hideSkip();
     S.segKey = '';
     showHome();
@@ -1180,6 +1313,19 @@
     pop.classList.add('hidden');
     $('#w-sbbtn').classList.remove('on');
   });
+  $('#w-ccbtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const pop = $('#w-ccpop');
+    pop.classList.toggle('hidden');
+    $('#w-ccbtn').classList.toggle('on', !pop.classList.contains('hidden'));
+    renderCc();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    const pop = $('#w-ccpop');
+    if (pop.classList.contains('hidden') || pop.contains(e.target) || e.target === $('#w-ccbtn')) return;
+    pop.classList.add('hidden');
+    $('#w-ccbtn').classList.remove('on');
+  });
   $('#w-unskip').addEventListener('click', () => {
     const r = S.room;
     const seg = r?.sb?.find((x) => x.id === S.skipUuid);
@@ -1259,7 +1405,8 @@
       !ctl.matches(':hover') &&
       !ctl.contains(document.activeElement?.tagName === 'SELECT' ? document.activeElement : null) &&
       !S.dragging &&
-      $('#w-sbpop').classList.contains('hidden');
+      $('#w-sbpop').classList.contains('hidden') &&
+      $('#w-ccpop').classList.contains('hidden');
     const arm = () => {
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => (canHide() ? box.classList.add('w-idle') : arm()), 2000);
@@ -1307,6 +1454,7 @@
       seekBy(k === 'l' ? 10 : 5);
     } else if (k === 'f') toggleFs();
     else if (k === 'm') toggleMute();
+    else if (k === 'c') toggleCc();
   });
 
   // ajout : un lien est lu / mis en file, du texte lance une recherche YouTube
@@ -1432,6 +1580,9 @@
     },
     get log() {
       return LOG.slice();
+    },
+    get player() {
+      return S.player;
     },
     // mesure : [heure murale, position du lecteur, état du lecteur, position attendue]
     sample() {

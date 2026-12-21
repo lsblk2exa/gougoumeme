@@ -232,10 +232,15 @@
                 </div>
                 <button id="w-sync" class="w-sync" title="Cliquer pour se resynchroniser tout de suite" aria-label="Resynchroniser"></button>
                 <button id="w-sbbtn" class="w-sbbtn" title="SponsorBlock : passages sautés automatiquement" aria-label="SponsorBlock">SB</button>
+                <button id="w-ccbtn" class="w-sbbtn w-ccbtn" title="Sous-titres (c)" aria-label="Sous-titres" aria-pressed="false">CC</button>
                 <select id="w-rate" class="w-rate" aria-label="Vitesse" title="Vitesse (pour tout le monde)"></select>
                 <button id="w-mute" class="w-ico i-vol" title="Couper le son (m)" aria-label="Son"></button>
                 <input id="w-vol" class="w-vol" type="range" min="0" max="100" value="80" aria-label="Volume">
                 <button id="w-fs" class="w-ico i-fs" title="Plein écran (f)" aria-label="Plein écran"></button>
+              </div>
+              <div id="w-ccpop" class="win w-sbpop w-ccpop hidden" data-title="sous_titres.exe">
+                <div id="w-cclist" class="w-cclist"></div>
+                <p id="w-ccinfo" class="muted small"></p>
               </div>
               <div id="w-sbpop" class="win w-sbpop hidden" data-title="sponsorblock.exe">
                 <p class="small w-sbhelp">Passages sautés automatiquement, pour tout le salon :</p>
