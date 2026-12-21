@@ -539,6 +539,12 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .w-vol { width: 84px; flex: none; accent-color: var(--neon); }
 .w-box:fullscreen { display: flex; flex-direction: column; width: 100vw; height: 100vh; border: 0; }
 .w-box:fullscreen .w-stage { flex: 1; aspect-ratio: auto; }
+/* plein écran : la barre passe par-dessus la vidéo et se cache (avec le curseur) quand la souris ne bouge plus */
+.w-box:fullscreen .w-controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; transition: opacity .25s, transform .25s; }
+.w-box:fullscreen .w-skipbar, .w-box:fullscreen .w-sound { bottom: 64px; transition: bottom .25s; }
+.w-box.w-idle .w-controls { opacity: 0; transform: translateY(100%); pointer-events: none; }
+.w-box.w-idle :is(.w-skipbar, .w-sound) { bottom: 12px; }
+.w-box.w-idle, .w-box.w-idle * { cursor: none !important; }
 
 /* ajout / recherche */
 .w-form input { flex: 1; min-width: 0; }

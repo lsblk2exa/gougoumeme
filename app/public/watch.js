@@ -1248,6 +1248,34 @@
     clickTimer = null;
     toggleFs();
   });
+  // plein écran : barre et curseur masqués après 2 s sans bouger la souris
+  {
+    const box = $('#w-box');
+    const ctl = box.querySelector('.w-controls');
+    let idleTimer = null;
+    const canHide = () =>
+      document.fullscreenElement === box &&
+      S.room?.playing &&
+      !ctl.matches(':hover') &&
+      !ctl.contains(document.activeElement?.tagName === 'SELECT' ? document.activeElement : null) &&
+      !S.dragging &&
+      $('#w-sbpop').classList.contains('hidden');
+    const arm = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => (canHide() ? box.classList.add('w-idle') : arm()), 2000);
+    };
+    const wake = () => {
+      box.classList.remove('w-idle');
+      if (document.fullscreenElement === box) arm();
+    };
+    for (const ev of ['pointermove', 'pointerdown', 'wheel', 'touchstart']) box.addEventListener(ev, wake, { passive: true });
+    document.addEventListener('keydown', () => document.fullscreenElement === box && wake(), true);
+    document.addEventListener('fullscreenchange', () => {
+      clearTimeout(idleTimer);
+      box.classList.remove('w-idle');
+      if (document.fullscreenElement === box) arm();
+    });
+  }
   $('#w-sound').addEventListener('click', unAutoMute);
   for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => S.autoMuted && hasActivation() && unAutoMute(), true);
   $('#w-unlock').addEventListener('click', () => {
