@@ -227,6 +227,11 @@
               onStateChange: (e) => {
                 this.st = e.data;
                 if (e.data === 1 || e.data === 2 || e.data === 3 || e.data === 0) this.started = true;
+                // YouTube peut rallumer les sous-titres au lancement : on les recoupe si personne ne les a demandés
+                if (e.data === 1 && !this.cc && !this.ccOffDone) {
+                  this.ccOffDone = true;
+                  this.ccSet(null);
+                }
                 // certaines erreurs (5) sont passagères : si la lecture repart, on oublie l'erreur
                 if (e.data === 1 && this.failed) {
                   this.failed = false;
@@ -745,8 +750,7 @@
   }
 
   // ---------- sous-titres (perso, pas pour tout le salon) ----------
-  // préférence : '' = désactivés, sinon code de langue voulu (« fr »…)
-  const ccPref = () => localStorage.getItem('w-cc') || '';
+  // désactivés par défaut à chaque vidéo ; on retient seulement la dernière langue choisie (pour la touche c)
   const langName = (c) => {
     try {
       return new Intl.DisplayNames(['fr'], { type: 'language' }).of(c);
@@ -782,24 +786,17 @@
     return list[0] ? { code: list[0].languageCode, kind: list[0].kind } : null;
   }
   const ccSame = (a, b) => !!a && !!b && a.code === b.code && (a.kind || '') === (b.kind || '') && (a.from || '') === (b.from || '');
-  // nouvelle vidéo YouTube : on remet les sous-titres si l'utilisateur les avait activés
-  async function ccAuto() {
+  // nouvelle vidéo YouTube : sous-titres toujours désactivés au départ (YouTube les active parfois tout seul)
+  function ccAuto() {
     const p = S.player;
     renderCc();
-    if (p?.kind !== 'yt') return;
-    const want = ccPref();
-    if (!want) return p.ccSet(null); // YouTube peut les activer tout seul (réglage du compte)
-    const list = await ccList(p);
-    if (p !== S.player || ccPref() !== want) return;
-    p.ccSet(ccPick(list, want));
-    renderCc();
+    if (p?.kind === 'yt') p.ccSet(null);
   }
   function ccChoose(t) {
     const p = S.player;
     if (p?.kind !== 'yt' || !p.ready) return;
     p.ccSet(t);
     if (t) localStorage.setItem('w-cc-last', t.code);
-    localStorage.setItem('w-cc', t ? t.code : '');
     renderCc();
   }
   async function toggleCc() {
