@@ -13,6 +13,8 @@
 html.sleep #play-panel *, html.sleep #play-panel *::before, html.sleep #play-panel *::after { animation-play-state: paused !important; }
 
 /* Échecs */
+.moving .sq:is(.go,.take)::after { display: none; }
+.moving .sq.on { --tint: transparent; }
 .sq .held { filter: drop-shadow(0 9px 0 #2a1b4744); }
 .sq .fallen { transform: rotate(92deg) translate(-4%, -4%); }
 .sq.own:hover .chess-piece:not(.held) { transform: translateY(-7%); }

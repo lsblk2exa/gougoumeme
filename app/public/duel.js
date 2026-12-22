@@ -247,6 +247,7 @@ function setupDuel() {
     } else if (live && old && played(s) === played(old) + 1) {
       if (await run(Show.play[kind], old)) return;
     } else paint();
+    if (skippedMove && skippedMove === s?.fen) { skippedMove = null; return; }
     if (view === next && live && visible() && !queue.length && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
   }
   async function run(number, old, extra) {
@@ -426,6 +427,7 @@ function setupDuel() {
   const LETTERS = ' pnbrqk';
   let selected = null;
   let drag = null;
+  let skippedMove;
   function chessPiece(letter) {
     const i = el('i', { className: 'chess-piece' });
     const kind = letter.toLowerCase();
@@ -476,7 +478,7 @@ function setupDuel() {
     busy = true;
     submit({ move: uci });
     try {
-      if (visible()) await run(Show.play.echecs, old, { dropped });
+      if (visible()) skippedMove = (await run(Show.play.echecs, old, { dropped })) ? pos.fen() : null;
       else paint();
     } finally {
       busy = false;
@@ -525,7 +527,11 @@ function setupDuel() {
       sq.addEventListener('pointerdown', (e) => {
         if (e.button) return;
         e.preventDefault();
-        if (busy || !sq.isConnected) return;
+        if (busy) return;
+        if (!sq.isConnected) {
+          stage.querySelector(`[data-k="${name}"]`)?.click();
+          return;
+        }
         if (!own || (selected && targets.includes(name))) return boardTap(name, own, targets);
         const again = selected === name;
         selected = name;

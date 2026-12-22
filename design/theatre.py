@@ -64,7 +64,13 @@ def props():
 
 def build():
     data = {n: doll(n) for n in cast.CAST}
-    data['props'] = {k: paths(v) for k, v in props().items()}
+    from desktop import piece
+    art = props()
+    for key in 'pnbrqkPNBRQK':
+        art[key] = move(piece(key.upper(), key.isupper()), -50, -50)
+    art['gate'] = ''.join(shape(f'M{x-4}-134H{x+4}V32L{x} 47L{x-4} 32Z', '#8273ca', 3) for x in range(-36, 37, 18))
+    art['gate'] += shape('M-47-39H47V-28H-47Z', '#ff84c7', 4) + ''.join(ellipse(x, -34, 3, 3, '#ffe579', 2) for x in range(-36, 37, 18))
+    data['props'] = {k: paths(v) for k, v in art.items()}
     text = ',\n'.join(f'  {k}: ' + json.dumps(v, separators=(',', ':')) for k, v in data.items())
     (PUBLIC / 'sprites/traits.js').write_text('// Généré par design/theatre.py\nconst Traits = {\n' + text + '\n};\n')
 
