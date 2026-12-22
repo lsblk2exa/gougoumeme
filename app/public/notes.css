@@ -41,7 +41,7 @@ body[data-tab=notes] .topbar { flex: none; }
 .paper > :first-child { margin-top: 0; }
 .paper h1 { font-size: 36px; }
 .paper h2 { font-size: 26px; text-shadow: none; }
-.paper h2::before { content: ''; display: inline-block; vertical-align: middle; width: 20px; height: 20px; margin-right: 8px; background: url('/sprites/icones.svg') -120px 0 / auto 20px; }
+.paper h2::before { content: ''; display: inline-block; vertical-align: middle; width: 20px; height: 20px; margin-right: 8px; background: url('/sprites/icones.svg?0e9455') -120px 0 / auto 20px; }
 .paper h3 { font-size: 19px; color: var(--edge); }
 .paper h4, .paper h5, .paper h6 { font-size: 1em; }
 .paper a { font-weight: 700; text-decoration-thickness: 2px; }

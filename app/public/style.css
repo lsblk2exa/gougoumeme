@@ -142,7 +142,7 @@ button:disabled, select:disabled { opacity: .56; box-shadow: inset 2px 2px #a592
 input[type=range] { padding: 0; border: 0; box-shadow: none; background: transparent; accent-color: var(--edge); }
 input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--edge); box-shadow: none; }
 .badge { font-size: 11px; font-weight: 700; line-height: 1.2; color: #fff; background: var(--edge); padding: 4px 6px; }
-.icon { flex: none; display: inline-block; vertical-align: middle; width: 20px; height: 20px; background: url('/sprites/icones.svg') no-repeat 0 0 / auto 20px; }
+.icon { flex: none; display: inline-block; vertical-align: middle; width: 20px; height: 20px; background: url('/sprites/icones.svg?0e9455') no-repeat 0 0 / auto 20px; }
 .folder { background-position: -20px 0; } .tv { background-position: -40px 0; }
 .heart { background-position: -60px 0; } .exit { background-position: -80px 0; }
 .plus { background-position: -100px 0; } .star { background-position: -120px 0; }
@@ -191,7 +191,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 #auth-view { min-height: 100dvh; padding: 20px 14px 40px; grid-template-columns: minmax(0, 1fr); }
 .auth-card { width: min(474px, 100%); padding: 46px 10px 10px; text-align: center; }
 .brand, .skyline, .scene {
-  position: relative; overflow: hidden; background: #bfb9ff url('/sprites/ciel.svg') center / cover;
+  position: relative; overflow: hidden; background: #bfb9ff url('/sprites/ciel.svg?cea8f2') center / cover;
   border: 2px solid var(--ink); box-shadow: 2px 2px white;
 }
 /* La signature ou le numéro 404 tient sous le menton, à gauche du col. */
@@ -224,8 +224,8 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 #play-home, #watch-home, #play-lobby, #play-results { flex: 1; grid-template-columns: minmax(0, 1fr); padding-bottom: 4vh; }
 .play-hero { display: grid; grid-template-columns: minmax(0, 484px) minmax(330px, 1fr); width: min(944px, 100%); padding: 48px 12px 12px; align-items: center; }
 .scene { width: 100%; aspect-ratio: 4 / 3; }
-.arcade { background-image: url('/sprites/arcade.svg'); }
-.cinema { background-image: url('/sprites/cinema.svg'); }
+.arcade { background-image: url('/sprites/arcade.svg?e85a0c'); }
+.cinema { background-image: url('/sprites/cinema.svg?6740a4'); }
 .launch { display: grid; gap: 15px; padding: 18px clamp(18px, 2.4vw, 38px); }
 .eyebrow, .divider { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; color: var(--edge); }
 .launch h2 { font-size: clamp(28px, 2.4vw, 34px); letter-spacing: -.4px; }
@@ -337,7 +337,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .players li, .scores li { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--win-2); border: 2px solid var(--lav); font-weight: 700; }
 .players li.me, .scores li.me { border-color: #ef66ac; background: #ffcfec; }
 .players li > span:first-child, .scores li span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#lobby-players li::before, .scores li::before { content: ''; width: 20px; height: 20px; background: url('/sprites/icones.svg') -120px 0 / auto 20px; }
+#lobby-players li::before, .scores li::before { content: ''; width: 20px; height: 20px; background: url('/sprites/icones.svg?0e9455') -120px 0 / auto 20px; }
 .setting { margin-bottom: 9px; font-weight: 700; }
 .setting select { width: 108px; padding: 7px; }
 .lobby-actions { justify-content: center; flex-wrap: wrap; }
