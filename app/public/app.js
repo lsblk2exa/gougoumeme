@@ -46,6 +46,7 @@ $('#logout').addEventListener('click', async () => {
 
 function showAuth() {
   notes.reset();
+  duel.reset();
   me = null;
   if (window.Watch) Watch.reset();
   if (ws) ws.close();
@@ -66,7 +67,7 @@ async function boot() {
   if (location.hash === '#notes') showView('notes');
   else if (adminUrl) showView('admin');
   else if (params.get('watch')) showView('watch');
-  else if (params.get('room')) showView('play');
+  else if (params.get('room') || params.get('duel')) showView('play');
   else showView(HASH_VIEW[location.hash.slice(1)] || 'play');
   $('#auth-view').classList.add('hidden');
   $('#app-view').classList.remove('hidden');
@@ -78,6 +79,7 @@ async function boot() {
 // ===================== NAV =====================
 // Jeu / Memes (Galerie, Templates, Studio libre) / Watch2gether / Notes (+ Admin caché)
 const notes = setupNotes();
+const duel = setupDuel();
 let galleryMode = 'gallery';
 let lastMemesView = 'gallery';
 const VIEW_TAB = { play: 'jeu', gallery: 'memes', templates: 'memes', create: 'memes', watch: 'watch', notes: 'notes', admin: 'admin' };
@@ -115,6 +117,7 @@ function showView(v) {
   $('#watch-panel').classList.toggle('hidden', v !== 'watch');
   $('#notes-panel').classList.toggle('hidden', v !== 'notes');
   document.body.dataset.tab = tab;
+  duel.seen();
   if (v === 'notes') notes.refresh();
   if (v === 'admin') openAdmin();
   if (v === 'templates') renderAllTemplates();
@@ -813,6 +816,7 @@ function connectGame() {
     if (m.t === 'notes:changed') return notes.refresh(m.revision);
     // messages du Watch2gether (même connexion que le jeu)
     if (typeof m.t === 'string' && m.t.startsWith('w:')) return window.Watch && Watch.onMessage(m);
+    if (m.t.startsWith('d:')) return duel.onMessage(m);
     onGameMessage(m);
   };
   ws.onclose = () => {
@@ -888,7 +892,7 @@ function renderRoom(r) {
   room = r;
   if (!r) {
     sessionStorage.removeItem('room');
-    return showStep('play-home');
+    return showStep(duel.active() ? 'play-duel' : 'play-home');
   }
   sessionStorage.setItem('room', r.code);
   if (new URLSearchParams(location.search).get('room') !== r.code) setUrlParam('room', r.code);
@@ -940,10 +944,11 @@ for (const id of ['#set-rounds', '#set-time', '#set-rerolls'])
   $(id).addEventListener('change', () =>
     send({ t: 'settings', rounds: $('#set-rounds').value, time: $('#set-time').value, rerolls: $('#set-rerolls').value })
   );
-$('#room-create').addEventListener('click', () => send({ t: 'create' }));
+$('#room-create').addEventListener('click', () => (duel.game() === 'memes' ? send({ t: 'create' }) : duel.create()));
 $('#room-join').addEventListener('click', () => {
   const code = $('#room-code').value.trim().toUpperCase();
-  if (code.length === 4) send({ t: 'join', code });
+  // Le serveur dit à quel jeu appartient le code.
+  if (code.length === 4) send({ t: 'd:find', code });
   else $('#play-error').textContent = 'Le code fait 4 lettres.';
 });
 $('#room-code').addEventListener('keydown', (e) => e.key === 'Enter' && $('#room-join').click());

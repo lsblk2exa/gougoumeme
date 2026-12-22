@@ -21,7 +21,7 @@ const shuffle = (a) => {
 };
 
 // Le transport (WebSocket) est géré par realtime.js : ce module ne fait que la logique de jeu.
-module.exports = function createGame({ sendTo, getTemplates, saveMeme }) {
+module.exports = function createGame({ sendTo, getTemplates, saveMeme, taken }) {
   const rooms = new Map(); // code -> room
   const userRoom = new Map(); // userId -> code
 
@@ -78,7 +78,7 @@ module.exports = function createGame({ sendTo, getTemplates, saveMeme }) {
   function newCode() {
     let c;
     do c = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
-    while (rooms.has(c));
+    while (rooms.has(c) || taken(c));
     return c;
   }
 
@@ -342,6 +342,7 @@ module.exports = function createGame({ sendTo, getTemplates, saveMeme }) {
 
   // ---------- connexions ----------
   return {
+    has: (code) => rooms.has(code),
     onOpen(user, ws) {
       ws.send(JSON.stringify({ t: 'hello', you: user.id, room: userRoom.get(user.id) || null }));
     },

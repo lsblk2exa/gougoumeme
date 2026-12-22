@@ -6,6 +6,7 @@ const { pool, migrate } = require('./db');
 const setupRealtime = require('./realtime');
 const createGame = require('./game');
 const createWatch = require('./watch');
+const createDuel = require('./duel');
 const { searchYouTube, captionTracks } = createWatch;
 
 const PORT = Number(process.env.PORT || 3000);
@@ -569,7 +570,10 @@ migrate()
     const server = app.listen(PORT, () => console.log(`memes écoute sur :${PORT}`));
     rt = setupRealtime(server, { userFromCookie, PUBLIC_HOST, PROD });
     rt.use(createWatch({ sendTo: rt.sendTo, sendWs: rt.sendWs }));
-    rt.use(createGame({ sendTo: rt.sendTo, getTemplates, saveMeme }));
+    const game = createGame({ sendTo: rt.sendTo, getTemplates, saveMeme, taken: (code) => duel.has(code) });
+    const duel = createDuel({ sendTo: rt.sendTo, gameHas: game.has });
+    rt.use(game);
+    rt.use(duel);
   })
   .catch((e) => {
     console.error('Migration impossible', e);

@@ -8,9 +8,11 @@
   <link rel="icon" href="/logo/favicon.svg?v=__V__" sizes="16x16" type="image/svg+xml">
   <link rel="icon" href="/logo/favicon-32.png?v=__V__" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" sizes="180x180" href="/logo/apple-touch-icon.png?v=__V__">
-  <link rel="preload" href="/fonts/PixelifySans.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/MPlusRounded-Medium.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/MPlusRounded-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css?v=__V__">
   <link rel="stylesheet" href="/notes.css?v=__V__">
+  <link rel="stylesheet" href="/duel.css?v=__V__">
 </head>
 <body>
   <!-- ===== Connexion ===== -->
@@ -86,13 +88,18 @@
     <main id="play-panel" class="panel">
       <!-- accueil -->
       <section id="play-home" class="play-step">
-        <div class="play-hero" data-title="partie.exe">
+        <div class="win games" data-title="jeux.exe"><div id="game-list" role="group" aria-label="Choix du jeu"></div></div>
+        <div id="game-hero" class="play-hero" data-title="partie.exe">
           <div class="scene arcade" aria-hidden="true"></div>
           <div class="launch">
-            <div class="eyebrow"><i class="icon pad"></i>2 à 16 joueurs</div>
-            <h2>Partie entre potes</h2>
-            <p>Une image au hasard, un chrono et tes meilleures vannes. Crée ton meme, puis note ceux des autres.</p>
-            <button id="room-create" class="primary big"><i class="icon plus"></i>Créer un salon</button>
+            <div id="game-count" class="eyebrow"></div>
+            <h2 id="game-title"></h2>
+            <p id="game-text"></p>
+            <label id="game-setting" class="setting hidden">Réglage <select></select></label>
+            <div class="launch-row">
+              <button id="room-create" class="primary big"><i class="icon plus"></i>Créer un salon</button>
+              <button id="bot-start" class="big hidden"><i class="icon robot"></i>Contre l’ordi</button>
+            </div>
             <label class="divider" for="room-code">Ou avec un code</label>
             <div class="row join-row">
               <input id="room-code" placeholder="CODE" aria-label="Code du salon" maxlength="4" spellcheck="false" autocomplete="off" autocapitalize="characters">
@@ -100,6 +107,27 @@
             </div>
             <p id="play-error" class="error" role="alert"></p>
           </div>
+        </div>
+      </section>
+
+      <!-- jeux à deux -->
+      <section id="play-duel" class="play-step hidden">
+        <div class="duel-bar">
+          <span id="duel-name" class="pill"></span>
+          <span id="duel-status" role="status"></span>
+          <button id="duel-again" class="primary hidden">Revanche</button>
+          <button id="duel-resign" class="hidden"><i class="icon flag"></i>Abandonner</button>
+          <button id="duel-quit">Quitter</button>
+        </div>
+        <div class="duel-layout">
+          <div id="duel-win" class="win" data-title="echecs.exe"><div id="duel-stage"></div></div>
+          <aside class="duel-side">
+            <div class="win" data-title="joueurs.exe">
+              <ul id="duel-players" class="players"></ul>
+              <div id="duel-code" class="hidden"><b></b><button id="duel-copy">Copier le lien</button></div>
+            </div>
+            <div id="duel-log-win" class="win" data-title="coups.txt"><ol id="duel-log"></ol></div>
+          </aside>
         </div>
       </section>
 
@@ -404,6 +432,9 @@
   <a class="credits-link" href="/credits.html" target="_blank" rel="noopener">Crédits</a>
   <script src="/mascot.js?v=__V__"></script>
   <script src="/notes.js?v=__V__"></script>
+  <script src="/chess.js?v=__V__"></script>
+  <script src="/duel-rules.js?v=__V__"></script>
+  <script src="/duel.js?v=__V__"></script>
   <script src="/app.js?v=__V__"></script>
   <script src="/watch.js?v=__V__"></script>
 </body>

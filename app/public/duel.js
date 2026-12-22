@@ -1,0 +1,673 @@
+'use strict';
+
+// Jeux à deux, en salon ou contre l'ordi. Les règles sont dans duel-rules.js.
+function setupDuel() {
+  const Rules = window.DuelRules;
+  const version = new URL(document.currentScript.src).search;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const EASE = 'cubic-bezier(.2, .7, .3, 1)';
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const icon = (name) => el('i', { className: `icon ${name}` });
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const LEVELS = [['facile', 'Facile'], ['normal', 'Normal'], ['difficile', 'Difficile']];
+  const GAMES = {
+    memes: {
+      icon: 'picture', label: 'Memes', file: 'partie.exe', scene: 'arcade', count: '2 à 16 joueurs', title: 'Partie entre potes',
+      text: 'Une image au hasard, un chrono et tes meilleures vannes. Crée ton meme, puis note ceux des autres.',
+    },
+    echecs: {
+      icon: 'knight', label: 'Échecs', file: 'echecs.exe', scene: 'echecs', title: 'Échecs', levels: true, resign: true,
+      text: 'Clique ou glisse tes pièces : les coups possibles s’affichent. Les Blancs sont tirés au sort, puis ça alterne.',
+    },
+    naval: {
+      icon: 'boat', label: 'Bataille navale', file: 'bataille_navale.exe', scene: 'naval', title: 'Bataille navale', levels: true, resign: true,
+      text: 'Cache tes cinq navires, puis trouve ceux d’en face. Un tir chacun, le premier qui coule toute la flotte gagne.',
+    },
+    chifoumi: {
+      icon: 'hand', label: 'Chifoumi', file: 'chifoumi.exe', scene: 'chifoumi', title: 'Pierre-papier-ciseaux',
+      text: 'Choisissez en même temps, sans voir la main de l’autre. Une égalité se rejoue.',
+    },
+    piece: {
+      icon: 'coin', label: 'Pile ou face', file: 'pile_ou_face.exe', scene: 'piece', title: 'Pile ou face',
+      text: 'Annonce un côté, la pièce tranche. Bien vu, le point est pour toi. Raté, il va à l’autre.',
+    },
+  };
+
+  const stage = $('#duel-stage');
+  let game = GAMES[localStorage.getItem('jeu')] ? localStorage.getItem('jeu') : 'memes';
+  let view = null; // ce qu'on affiche, vu de ma place
+  let local = null; // partie contre l'ordi : l'état complet reste dans la page
+  let revealing = false; // une animation joue : on attend sa fin pour afficher la suite
+  let notice = '';
+
+  // ===================== CHOIX DU JEU =====================
+  const setting = $('#game-setting');
+  const select = setting.querySelector('select');
+  const pickers = Object.entries(GAMES).map(([id, g]) => {
+    const b = el('button', { type: 'button' }, icon(g.icon), g.label);
+    b.addEventListener('click', () => choose(id));
+    return [id, b];
+  });
+  $('#game-list').append(...pickers.map(([, b]) => b));
+  function choose(id) {
+    game = id;
+    localStorage.setItem('jeu', id);
+    const g = GAMES[id];
+    for (const [k, b] of pickers) b.setAttribute('aria-pressed', k === id);
+    $('#game-hero').dataset.title = g.file;
+    $('#game-hero .scene').className = `scene ${g.scene}`;
+    $('#game-count').replaceChildren(icon(g.icon), g.count || '2 joueurs, ou contre l’ordi');
+    $('#game-title').textContent = g.title;
+    $('#game-text').textContent = g.text;
+    $('#play-error').textContent = '';
+    const duo = id !== 'memes';
+    setting.classList.toggle('hidden', !duo);
+    $('#bot-start').classList.toggle('hidden', !duo);
+    if (!duo) return;
+    setting.firstChild.textContent = g.levels ? 'Niveau de l’ordi ' : 'Premier à ';
+    const options = g.levels ? LEVELS : Rules.GOALS.map((n) => [n, `${n} point${n > 1 ? 's' : ''}`]);
+    select.replaceChildren(...options.map(([value, textContent]) => el('option', { value, textContent })));
+    select.value = localStorage.getItem(g.levels ? 'niveau' : 'points') || (g.levels ? 'normal' : 3);
+  }
+  select.addEventListener('change', () => localStorage.setItem(GAMES[game].levels ? 'niveau' : 'points', select.value));
+  choose(game);
+
+  // ===================== CONTRE L'ORDI =====================
+  $('#bot-start').addEventListener('click', () => {
+    local = { kind: game, goal: Number(select.value), level: select.value, first: Math.random() < 0.5 ? 0 : 1, game: 1 };
+    local.state = Rules.create(local.kind, local.first, local.goal);
+    showLocal();
+  });
+  function showLocal() {
+    const { kind, goal, state, level } = local;
+    sessionStorage.setItem('ordi', JSON.stringify(local));
+    const seats = [{ name: me.username, connected: true }, { name: 'L’ordi', connected: true }];
+    update({ kind, goal, level, game: local.game, you: 0, seats, again: [false, false], state: structuredClone(Rules.view(kind, state, 0)) });
+    botTurn(local);
+  }
+
+  let brain = null;
+  function think(data) {
+    brain ||= new Worker('/chess-worker.js' + version);
+    return new Promise((ok, ko) => {
+      brain.onmessage = (e) => ok(e.data);
+      brain.onerror = ko;
+      brain.postMessage(data);
+    });
+  }
+  // Ne regarde que sa propre vue : l'ordi ne connaît pas la flotte du joueur.
+  function aim({ foe }, level) {
+    const { SIZE, FLEET, cells, inside } = Rules;
+    const free = [...Array(SIZE * SIZE).keys()].filter((c) => !foe.shots.includes(c));
+    if (Math.random() > { facile: 0.35, normal: 0.8, difficile: 1 }[level]) return pick(free);
+    const wreck = new Set(foe.fleet.flatMap((s, i) => (s ? cells(s, FLEET[i].n) : [])));
+    const open = new Set(foe.hits.filter((c) => !wreck.has(c)));
+    const heat = Array(SIZE * SIZE).fill(0);
+    FLEET.forEach(({ n }, i) => {
+      if (foe.sunk[i]) return;
+      for (const c of heat.keys())
+        for (const v of [false, true]) {
+          const ship = { x: c % SIZE, y: Math.floor(c / SIZE), v };
+          if (!inside(ship, n)) continue;
+          const spot = cells(ship, n);
+          if (spot.some((x) => foe.shots.includes(x) && !open.has(x))) continue;
+          const weight = 40 ** spot.filter((x) => open.has(x)).length;
+          for (const x of spot) heat[x] += weight;
+        }
+    });
+    const top = Math.max(...free.map((c) => heat[c]));
+    return pick(free.filter((c) => heat[c] === top));
+  }
+  async function botTurn(g) {
+    const { kind, state: s, level } = g;
+    if (s.phase === 'end' || g.busy) return;
+    let action;
+    let delay = 0;
+    g.busy = true;
+    try {
+      if (kind === 'echecs' && Rules.turn(kind, s) === 1) {
+        [action] = await Promise.all([think({ fen: s.fen, level, seen: s.seen }).then((move) => ({ move })), wait(500)]);
+      } else if (kind === 'naval' && s.phase === 'setup' && !s.fleets[1]) action = { fleet: Rules.randomFleet() };
+      else if (kind === 'naval' && Rules.turn(kind, s) === 1) [action, delay] = [{ shot: aim(Rules.view(kind, s, 1), level) }, 900];
+      else if (kind === 'chifoumi' && s.picks[1] === null) action = { pick: pick([0, 1, 2]) };
+      else if (kind === 'piece' && s.turn === 1) [action, delay] = [{ call: pick(['pile', 'face']) }, s.log.length ? 3200 : 1200];
+      if (delay) await wait(delay);
+    } finally {
+      g.busy = false;
+    }
+    // La partie a pu être quittée ou abandonnée pendant la réflexion.
+    if (!action || local !== g || g.state !== s || s.phase === 'end') return;
+    Rules.act(kind, s, 1, action);
+    showLocal();
+  }
+
+  // ===================== ACTIONS =====================
+  function act(a) {
+    notice = '';
+    if (!local) return send({ t: 'd:act', a });
+    notice = Rules.act(local.kind, local.state, 0, a) || '';
+    showLocal();
+  }
+  function again() {
+    if (!local) return send({ t: 'd:again' });
+    local.game += 1;
+    local.first = 1 - local.first;
+    local.state = Rules.create(local.kind, local.first, local.goal);
+    showLocal();
+  }
+  function quit(ask) {
+    const live = view?.state && view.state.phase !== 'end';
+    if (ask && live && !confirm('Quitter la partie en cours ?')) return;
+    if (!local && view) send({ t: 'd:leave' });
+    close();
+    showStep('play-home');
+  }
+  function close() {
+    view = local = null;
+    notice = '';
+    brain?.terminate();
+    brain = null;
+    sessionStorage.removeItem('ordi');
+    sessionStorage.removeItem('duel');
+    setUrlParam('duel', null);
+    $('.nav[data-tab=jeu]').classList.remove('live');
+  }
+  $('#duel-again').addEventListener('click', again);
+  $('#duel-quit').addEventListener('click', () => quit(true));
+  $('#duel-resign').addEventListener('click', () => confirm('Abandonner la partie ?') && act({ resign: true }));
+
+  // ===================== AFFICHAGE COMMUN =====================
+  async function update(next) {
+    const before = view;
+    const opening = !before || before.game !== next.game || before.code !== next.code || before.kind !== next.kind;
+    view = next;
+    if (opening) {
+      selected = null;
+      draft = null;
+      if (room) leaveRoom(); // un seul jeu à la fois
+      if (next.state) notice = '';
+    }
+    showStep('play-duel');
+    if (revealing || drag) return;
+    const news = !opening && (next.state?.log?.length || 0) > (before.state?.log?.length || 0);
+    if (news && !calm.matches && !$('#play-panel').classList.contains('hidden')) {
+      revealing = true;
+      $('#duel-status').textContent = next.kind === 'piece' ? 'La pièce est en l’air…' : 'Pierre, papier, ciseaux…';
+      $('#duel-status').classList.remove('mine');
+      try {
+        await (next.kind === 'piece' ? tossCoin(next.state.log.at(-1)) : shakeHands());
+      } finally {
+        revealing = false;
+      }
+      if (!view) return;
+    }
+    paint(opening ? null : before);
+  }
+
+  const foeName = () => view.seats[1 - view.you]?.name || 'L’autre';
+  const foeInside = () => (local ? 'l’ordi' : view.seats[1 - view.you]?.name || 'l’autre'); // au milieu d'une phrase
+  function status() {
+    const { kind, state: s, seats, you } = view;
+    const foe = seats[1 - you];
+    if (!s) return 'En attente d’un adversaire';
+    if (s.phase === 'end') {
+      if (s.winner === null) return `Partie nulle : ${s.reason}`;
+      const won = s.winner === you;
+      if (s.reason === 'abandon') return won ? `${foeName()} abandonne, tu gagnes` : 'Tu as abandonné';
+      if (s.reason === 'mat') return won ? 'Échec et mat, tu gagnes' : `Échec et mat, ${foeInside()} gagne`;
+      if (s.reason === 'flotte coulée') return won ? 'Flotte adverse coulée, tu gagnes' : `Ta flotte est coulée, ${foeInside()} gagne`;
+      return won ? `Tu gagnes ${s.reason}` : `${foeName()} gagne ${s.reason}`;
+    }
+    if (!foe.connected) return `${foe.name} est déconnecté, sa place est gardée 2 minutes`;
+    if (kind === 'naval' && s.phase === 'setup') return s.ready[you] ? `${foe.name} place sa flotte…` : 'Place ta flotte';
+    if (kind === 'chifoumi') return s.picks[you] === null ? 'Choisis ta main' : `${foe.name} choisit…`;
+    const mine = Rules.turn(kind, s) === you;
+    if (kind === 'piece') return mine ? 'À toi d’annoncer' : `${foe.name} annonce…`;
+    const check = kind === 'echecs' && new Chess.Position(s.fen).inCheck();
+    if (mine) return check ? 'Échec au roi, à toi de jouer' : 'À toi de jouer';
+    return local ? 'L’ordi réfléchit…' : `Au tour de ${foe.name}`;
+  }
+  function myTurn() {
+    const s = view?.state;
+    if (!s || s.phase === 'end') return false;
+    if (s.phase === 'setup') return !s.ready[view.you];
+    return view.kind === 'chifoumi' ? s.picks[view.you] === null : Rules.turn(view.kind, s) === view.you;
+  }
+
+  function paint(before) {
+    if (!view) return;
+    const { kind, state: s, seats, you, code } = view;
+    const g = GAMES[kind];
+    const over = s?.phase === 'end';
+    $('#play-duel').dataset.kind = s ? kind : 'attente';
+    $('#play-duel').classList.toggle('over', !!over);
+    $('#duel-win').dataset.title = s ? g.file : 'salon.exe';
+    $('#duel-name').textContent = g.label;
+    $('#duel-status').textContent = notice || status();
+    $('#duel-status').classList.toggle('mine', myTurn() || (over && s.winner === you));
+    $('#duel-resign').classList.toggle('hidden', !g.resign || !s || s.phase !== 'play');
+    const rematch = $('#duel-again');
+    rematch.classList.toggle('hidden', !over || seats.includes(null));
+    rematch.disabled = view.again[you];
+    rematch.textContent = view.again[you] ? 'Demande envoyée' : view.again[1 - you] ? 'Accepter la revanche' : 'Revanche';
+    $('.nav[data-tab=jeu]').classList.toggle('live', myTurn() && document.body.dataset.tab !== 'jeu');
+
+    $('#duel-code').classList.toggle('hidden', !code || !s || !seats.includes(null)); // place libérée : on peut réinviter
+    $('#duel-code b').textContent = code || '';
+    $('#duel-players').replaceChildren(...[you, 1 - you].map((i) => player(i)));
+    const focus = document.activeElement?.dataset?.k;
+    stage.replaceChildren(...(s ? PAINT[kind](s, before?.state) : [waiting(g)]));
+    if (focus) stage.querySelector(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
+    const log = s ? LOG[kind](s) : [];
+    $('#duel-log-win').classList.toggle('hidden', !s);
+    $('#duel-log-win').dataset.title = kind === 'naval' ? 'flotte_adverse.txt' : kind === 'echecs' ? 'coups.txt' : 'manches.txt';
+    $('#duel-log').replaceChildren(...log);
+    $('#duel-log').scrollTop = kind === 'naval' ? 0 : 1e6;
+  }
+
+  function player(i) {
+    const { kind, state: s, seats, you } = view;
+    const p = seats[i];
+    const li = el('li', { className: i === you ? 'me' : '' });
+    if (kind === 'echecs' && s) li.append(chessPiece(s.white === i ? 'P' : 'p'));
+    li.append(el('span', { className: 'duel-who', textContent: p ? p.name : 'Place libre' }));
+    if (kind === 'echecs' && s) li.append(captured(s, i));
+    if (s && s.phase !== 'end' && Rules.turn(kind, s) === i) li.append(el('span', { className: 'badge', textContent: 'joue' }));
+    if (s?.score) li.append(el('b', { className: 'duel-score', textContent: `${s.score[i]}` }));
+    return li;
+  }
+
+  async function copyLink(btn) {
+    const link = `${location.origin}/?duel=${view.code}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      const old = btn.textContent;
+      btn.textContent = 'Lien copié';
+      setTimeout(() => (btn.textContent = old), 2000);
+    } catch {
+      prompt('Copie ce lien :', link);
+    }
+  }
+  $('#duel-copy').addEventListener('click', (e) => copyLink(e.currentTarget));
+  function waiting(g) {
+    const btn = el('button', { className: 'primary big', textContent: 'Copier le lien' });
+    btn.addEventListener('click', () => copyLink(btn));
+    return el(
+      'div', { className: 'duel-wait' },
+      el('div', { className: `scene ${g.scene}` }),
+      el('p', { textContent: 'Envoie ce code ou le lien à ton pote, la partie démarre dès qu’il arrive.' }),
+      el('div', { className: 'room-code', textContent: view.code }), btn
+    );
+  }
+
+  // ===================== ÉCHECS =====================
+  const NAMES = { p: 'pion', n: 'cavalier', b: 'fou', r: 'tour', q: 'dame', k: 'roi' };
+  const LETTERS = ' pnbrqk';
+  let selected = null;
+  let drag = null;
+  function chessPiece(letter) {
+    const i = el('i', { className: 'chess-piece' });
+    const kind = letter.toLowerCase();
+    i.style.setProperty('--x', `${'kqrbnp'.indexOf(kind) * 20}%`);
+    i.style.setProperty('--y', letter === kind ? '100%' : '0%');
+    return i;
+  }
+  const letterAt = (pos, s) => {
+    const p = pos.b[s];
+    return p && (p > 8 ? LETTERS[p - 8] : LETTERS[p].toUpperCase());
+  };
+  function captured(s, seat) {
+    const own = s.white === seat ? 'PNBRQ' : 'pnbrq';
+    const left = s.fen.split(' ')[0];
+    const box = el('span', { className: 'duel-taken' });
+    // Ce que ce joueur a pris : les pièces qui manquent en face.
+    [...own].forEach((c, i) => {
+      const lost = c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase();
+      const n = [8, 2, 2, 2, 1][i] - [...left].filter((x) => x === lost).length;
+      for (let k = 0; k < n; k++) box.append(chessPiece(lost));
+    });
+    return box;
+  }
+  function playMove(from, to) {
+    const pos = new Chess.Position(view.state.fen);
+    const options = pos.moves().filter((m) => Chess.name(m.from) === from && Chess.name(m.to) === to);
+    selected = null;
+    if (!options.length) return paint(view);
+    if (options.length === 1) return commit(pos, options[0]);
+    const box = el('div', { className: 'chess-promo', role: 'dialog', ariaLabel: 'Promotion' }, el('p', { textContent: 'Promouvoir en' }));
+    for (const m of options) {
+      const letter = LETTERS[m.promo];
+      const b = el('button', { type: 'button', title: NAMES[letter], ariaLabel: NAMES[letter] }, chessPiece(pos.turn ? letter : letter.toUpperCase()));
+      b.addEventListener('click', () => commit(pos, m));
+      box.append(b);
+    }
+    paint(view);
+    stage.append(box);
+    box.querySelector('button').focus();
+  }
+  function commit(pos, m) {
+    // On pose la pièce tout de suite ; l'arbitre confirme juste après.
+    const uci = Chess.code(m);
+    const san = pos.san(m);
+    pos.make(m);
+    view.state = { ...view.state, fen: pos.fen(), moves: [...view.state.moves, { uci, san }] };
+    paint(view);
+    act({ move: uci });
+  }
+  function boardTap(name, own, targets) {
+    if (selected && targets.includes(name)) return playMove(selected, name);
+    selected = own && selected !== name ? name : null;
+    paint(view);
+  }
+  function paintChess(s, old) {
+    const pos = new Chess.Position(s.fen);
+    const white = s.white === view.you;
+    const mine = s.phase === 'play' && Rules.turn('echecs', s) === view.you;
+    const legal = mine ? pos.moves() : [];
+    const targets = selected ? legal.filter((m) => Chess.name(m.from) === selected).map((m) => Chess.name(m.to)) : [];
+    const last = s.moves.at(-1)?.uci;
+    const alarm = pos.inCheck() ? Chess.name(pos.kings[pos.turn]) : '';
+    const board = el('div', { className: 'chess' });
+    for (let i = 0; i < 64; i++) {
+      const k = white ? i : 63 - i;
+      const at = (k >> 3) * 16 + (k & 7);
+      const name = Chess.name(at);
+      const letter = letterAt(pos, at);
+      const own = mine && letter && (letter === letter.toUpperCase()) === white;
+      const sq = el('button', { type: 'button', className: 'sq' });
+      sq.dataset.k = name;
+      sq.ariaLabel = letter ? `${name}, ${NAMES[letter.toLowerCase()]} ${letter === letter.toUpperCase() ? 'blanc' : 'noir'}` : name;
+      if (((k >> 3) + k) & 1) sq.classList.add('dark');
+      if (own) sq.classList.add('own');
+      if (last && (last.startsWith(name) || last.slice(2, 4) === name)) sq.classList.add('last');
+      if (name === selected) sq.classList.add('on');
+      if (name === alarm) sq.classList.add('check');
+      if (targets.includes(name)) sq.classList.add(letter ? 'take' : 'go');
+      if (i % 8 === 0) sq.append(el('small', { className: 'rank', textContent: name[1] }));
+      if (i > 55) sq.append(el('small', { className: 'file', textContent: name[0] }));
+      if (letter) {
+        const piece = chessPiece(letter);
+        sq.append(piece);
+        if (old?.moves && s.moves.length === old.moves.length + 1 && last.slice(2, 4) === name && !calm.matches) {
+          const from = Chess.square(last);
+          const way = white ? 1 : -1;
+          const [dx, dy] = [((from & 7) - (at & 7)) * way, ((from >> 4) - (at >> 4)) * way];
+          piece.animate([{ transform: `translate(${dx * 100}%, ${dy * 100}%)` }, { transform: 'none' }], { duration: 190, easing: EASE });
+        }
+      }
+      // Au clavier : Entrée ou Espace. Souris et doigt passent par pointerdown.
+      sq.addEventListener('click', (e) => e.detail === 0 && boardTap(name, own, targets));
+      sq.addEventListener('pointerdown', (e) => {
+        if (e.button) return;
+        e.preventDefault();
+        if (!own || (selected && targets.includes(name))) return boardTap(name, own, targets);
+        const again = selected === name;
+        selected = name;
+        paint(view);
+        const piece = stage.querySelector(`[data-k="${name}"] .chess-piece`);
+        drag = { name, piece, x: e.clientX, y: e.clientY, again, moved: false };
+      });
+      board.append(sq);
+    }
+    return [board];
+  }
+  addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true;
+    drag.piece.classList.add('held');
+    drag.piece.style.transform = `translate(${dx}px, ${dy}px) scale(1.12)`;
+  });
+  function drop(e) {
+    if (!drag) return;
+    const { name, moved, again: twice } = drag;
+    drag = null;
+    if (moved) {
+      const to = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq')?.dataset.k;
+      if (to && to !== name && myTurn()) return playMove(name, to);
+    } else if (twice) selected = null;
+    paint(view);
+  }
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+
+  // ===================== BATAILLE NAVALE =====================
+  let draft = null; // ma flotte tant qu'elle n'est pas validée
+  const { SIZE, FLEET } = Rules;
+  const cellName = (c) => `${'ABCDEFGHIJ'[c % SIZE]}${Math.floor(c / SIZE) + 1}`;
+  function shipArt(i, { x, y, v }, tag = 'div') {
+    const art = el(tag, { className: `ship ${FLEET[i].id}` });
+    for (const [k, value] of [['--x', x], ['--y', y], ['--n', FLEET[i].n]]) art.style.setProperty(k, value);
+    if (v) art.classList.add('down');
+    return art;
+  }
+  // Position valable la plus proche de celle demandée.
+  function settle(i, want) {
+    const spots = [...Array(SIZE * SIZE).keys()].map((c) => ({ x: c % SIZE, y: Math.floor(c / SIZE), v: want.v }));
+    spots.sort((a, b) => Math.hypot(a.x - want.x, a.y - want.y) - Math.hypot(b.x - want.x, b.y - want.y));
+    const spot = spots.find((s) => Rules.validFleet(draft.map((old, k) => (k === i ? s : old))));
+    if (spot) draft[i] = spot;
+  }
+  function sea(title, cells, ships) {
+    const grid = el('div', { className: 'sea' }, ...cells, ...ships);
+    return el(
+      'section', { className: 'sea-box' }, el('h3', { textContent: title }),
+      el('div', { className: 'sea-frame' },
+        el('div', { className: 'sea-cols', ariaHidden: 'true' }, ...[...'ABCDEFGHIJ'].map((c) => el('span', { textContent: c }))),
+        el('div', { className: 'sea-rows', ariaHidden: 'true' }, ...Array.from({ length: SIZE }, (_, i) => el('span', { textContent: i + 1 }))), grid)
+    );
+  }
+  function paintSetup(s) {
+    const ready = s.ready[view.you];
+    draft ||= Rules.randomFleet();
+    const fleet = ready ? s.mine.fleet : draft;
+    const ships = fleet.map((ship, i) => {
+      const b = shipArt(i, ship, ready ? 'div' : 'button');
+      if (ready) return b;
+      b.type = 'button';
+      b.dataset.k = FLEET[i].id;
+      b.ariaLabel = `${FLEET[i].name}, ${cellName(ship.y * SIZE + ship.x)}, ${ship.v ? 'vertical' : 'horizontal'}`;
+      const turn = () => {
+        settle(i, { ...draft[i], v: !draft[i].v });
+        paint(view);
+      };
+      b.addEventListener('keydown', (e) => {
+        const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        const next = { ...draft[i], x: draft[i].x + d[0], y: draft[i].y + d[1] };
+        if (Rules.validFleet(draft.map((old, k) => (k === i ? next : old)))) draft[i] = next;
+        paint(view);
+      });
+      b.addEventListener('click', (e) => e.detail === 0 && turn());
+      b.addEventListener('pointerdown', (e) => {
+        if (e.button) return;
+        const step = b.parentElement.clientWidth / SIZE;
+        const shift = (ev) => [Math.round((ev.clientX - e.clientX) / step), Math.round((ev.clientY - e.clientY) / step)];
+        let moved = false;
+        b.setPointerCapture(e.pointerId);
+        b.classList.add('held');
+        b.onpointermove = (ev) => {
+          const [dx, dy] = shift(ev);
+          if (dx || dy) moved = true;
+          b.style.setProperty('--x', ship.x + dx);
+          b.style.setProperty('--y', ship.y + dy);
+        };
+        b.onpointerup = b.onpointercancel = (ev) => {
+          b.onpointermove = b.onpointerup = b.onpointercancel = null;
+          if (!view || view.state?.phase !== 'setup') return;
+          const [dx, dy] = shift(ev);
+          if (!moved && ev.type === 'pointerup') return turn();
+          settle(i, { x: ship.x + dx, y: ship.y + dy, v: ship.v });
+          paint(view);
+        };
+      });
+      return b;
+    });
+    const cells = Array.from({ length: SIZE * SIZE }, () => el('div', { className: 'cell' }));
+    const shuffle = el('button', { type: 'button', textContent: 'Au hasard', disabled: ready });
+    shuffle.addEventListener('click', () => {
+      draft = Rules.randomFleet();
+      paint(view);
+    });
+    const go = el('button', { type: 'button', className: 'primary', textContent: ready ? 'Flotte en place' : 'Prêt à tirer', disabled: ready });
+    go.addEventListener('click', () => act({ fleet: draft }));
+    return [
+      el('div', { className: 'naval setup' }, sea('Ta flotte', cells, ships),
+        el('div', { className: 'naval-help' }, el('p', { textContent: 'Glisse un navire pour le déplacer, clique dessus pour le tourner.' }), el('div', { className: 'row' }, shuffle, go))),
+    ];
+  }
+  function paintNaval(s) {
+    if (s.phase === 'setup') return paintSetup(s);
+    const { you } = view;
+    const mine = s.phase === 'play' && s.turn === you;
+    const marks = (shots, hit, wreck, live, latest) =>
+      Array.from({ length: SIZE * SIZE }, (_, c) => {
+        const shot = shots.includes(c);
+        const cell = el(live ? 'button' : 'div', { className: 'cell' });
+        if (shot) cell.classList.add(hit(c) ? 'hit' : 'miss');
+        if (wreck.has(c)) cell.classList.add('wreck');
+        if (c === latest) cell.classList.add('new');
+        if (live) {
+          cell.type = 'button';
+          cell.dataset.k = `t${c}`;
+          cell.disabled = shot || !mine;
+          cell.ariaLabel = `${cellName(c)}${shot ? (hit(c) ? ', touché' : ', à l’eau') : ''}`;
+          cell.addEventListener('click', () => act({ shot: c }));
+        }
+        return cell;
+      });
+    const wreckage = (fleet, down) => new Set(fleet.flatMap((ship, i) => (ship && down[i] ? Rules.cells(ship, FLEET[i].n) : [])));
+    const own = new Set(s.mine.fleet ? s.mine.fleet.flatMap((ship, i) => Rules.cells(ship, FLEET[i].n)) : []);
+    const latest = (seat) => (s.last?.seat === seat ? s.last.cell : -1);
+    const foeSea = sea(`Chez ${foeInside()}`, marks(s.foe.shots, (c) => s.foe.hits.includes(c), wreckage(s.foe.fleet, s.foe.sunk), true, latest(you)),
+      s.foe.fleet.flatMap((ship, i) => (ship ? [shipArt(i, ship)] : [])));
+    foeSea.classList.toggle('aim', mine);
+    const mySea = sea('Ta flotte', marks(s.mine.shots, (c) => own.has(c), wreckage(s.mine.fleet || [], s.mine.sunk), false, latest(1 - you)),
+      (s.mine.fleet || []).map((ship, i) => shipArt(i, ship)));
+    return [el('div', { className: 'naval' }, foeSea, mySea)];
+  }
+
+  // ===================== PIERRE-PAPIER-CISEAUX =====================
+  const handArt = (sign) => {
+    const i = el('i', { className: 'fist' });
+    i.style.setProperty('--x', `${sign * 50}%`);
+    return i;
+  };
+  function paintHands(s) {
+    const { you } = view;
+    const last = s.log.at(-1);
+    const chosen = s.picks[you];
+    // Tant que je n'ai pas rejoué, le résultat précédent reste affiché.
+    const show = chosen === null ? last : null;
+    const sign = (seat) => (show ? show.picks[seat] : seat === you && chosen !== null ? chosen : 0);
+    const verdict = !show ? (chosen === null ? 'Prêt ?' : 'C’est parti') : show.winner === null ? 'Égalité' : show.winner === you ? 'Pour toi' : `Pour ${foeInside()}`;
+    const side = (seat, cls) => el('div', { className: `fist-side ${cls}${show && show.winner === seat ? ' won' : ''}` }, handArt(sign(seat)), el('span', { textContent: show || (seat === you && chosen !== null) ? Rules.SIGNS[sign(seat)] : '…' }));
+    const picks = Rules.SIGNS.map((name, i) => {
+      const b = el('button', { type: 'button', disabled: s.phase === 'end' || chosen !== null }, handArt(i), name);
+      if (chosen === i) b.classList.add('on');
+      b.dataset.k = `m${i}`;
+      b.addEventListener('click', () => act({ pick: i }));
+      return b;
+    });
+    return [el('div', { className: 'fists' }, side(you, 'left'), el('strong', { textContent: verdict }), side(1 - you, 'right')), el('div', { className: 'fist-picks' }, ...picks)];
+  }
+  async function shakeHands() {
+    const sides = [...stage.querySelectorAll('.fist-side')];
+    if (!sides.length) return;
+    stage.querySelector('strong').textContent = 'Pierre, papier…';
+    for (const b of stage.querySelectorAll('.fist-picks button')) b.disabled = true;
+    await Promise.all(sides.map((side) => {
+      side.classList.remove('won');
+      side.querySelector('span').textContent = '…';
+      side.querySelector('.fist').style.setProperty('--x', '0%');
+      return side.animate([{ rotate: '0deg' }, { rotate: side.matches('.left') ? '-16deg' : '16deg' }, { rotate: '0deg' }], { duration: 300, iterations: 3, easing: 'ease-in-out' }).finished;
+    }));
+  }
+
+  // ===================== PILE OU FACE =====================
+  const coinTurn = (side) => (side === 'pile' ? 180 : 0);
+  function paintCoin(s) {
+    const { you } = view;
+    const last = s.log.at(-1);
+    const coin = el('div', { className: 'coin-flat' }, el('img', { src: '/sprites/face.svg' + version, alt: '' }), el('img', { src: '/sprites/pile.svg' + version, alt: '' }));
+    coin.style.transform = `rotateX(${coinTurn(last?.side)}deg)`;
+    const said = last && `${last.seat === you ? 'Tu as dit' : `${view.seats[last.seat]?.name || 'L’autre'} a dit`} ${last.call}, c’est ${last.side}`;
+    const buttons = ['pile', 'face'].map((call) => {
+      const b = el('button', { type: 'button', className: 'big', textContent: call === 'pile' ? 'Pile' : 'Face', disabled: s.phase === 'end' || s.turn !== you });
+      b.dataset.k = call;
+      b.addEventListener('click', () => act({ call }));
+      return b;
+    });
+    return [el('div', { className: 'coin-sky' }, el('div', { className: 'coin-air' }, coin)), el('p', { className: 'coin-said', textContent: said || 'Face, c’est l’elfe. Pile, c’est le 1.' }), el('div', { className: 'row' }, ...buttons)];
+  }
+  async function tossCoin({ seat, call, side }) {
+    const coin = stage.querySelector('.coin-flat');
+    if (!coin) return;
+    for (const b of stage.querySelectorAll('.row button')) b.disabled = true;
+    stage.querySelector('.coin-said').textContent = `${seat === view.you ? 'Tu annonces' : `${view.seats[seat]?.name || 'L’autre'} annonce`} ${call}…`;
+    const from = Number(/rotateX\((\d+)/.exec(coin.style.transform)?.[1]) || 0;
+    coin.parentElement.animate([{ translate: '0 0', easing: 'cubic-bezier(.2,.7,.4,1)' }, { translate: '0 -34%', easing: 'cubic-bezier(.6,0,.8,.4)' }, { translate: '0 0' }], { duration: 1500 });
+    await coin.animate([{ transform: `rotateX(${from}deg)` }, { transform: `rotateX(${1800 + coinTurn(side)}deg)` }], { duration: 1500, easing: 'cubic-bezier(.3,.5,.6,1)' }).finished;
+  }
+
+  const PAINT = { echecs: paintChess, naval: paintNaval, chifoumi: paintHands, piece: paintCoin };
+  const row = (n, ...kids) => el('li', {}, el('small', { textContent: n }), ...kids);
+  const rounds = (s, text) => s.log.map((r, i) => {
+    const li = row(`${i + 1}`, el('span', { textContent: text(r) }));
+    if (r.winner === view.you) li.className = 'me';
+    return li;
+  });
+  const LOG = {
+    echecs: (s) => Array.from({ length: Math.ceil(s.moves.length / 2) }, (_, i) =>
+      row(`${i + 1}`, ...s.moves.slice(2 * i, 2 * i + 2).map((m) => el('span', { textContent: m.san })))),
+    naval: (s) => (s.phase === 'setup' ? [] : FLEET.map((f, i) => {
+      const li = row(`${f.n}`, el('span', { textContent: f.name }), s.foe.sunk[i] ? el('span', { className: 'badge', textContent: 'coulé' }) : '');
+      if (s.foe.sunk[i]) li.className = 'me';
+      return li;
+    })),
+    chifoumi: (s) => rounds(s, ({ picks: [a, b], winner }) => (winner === null ? `Égalité, ${Rules.SIGNS[a]}` : `${Rules.SIGNS[winner ? b : a]} bat ${Rules.SIGNS[winner ? a : b]}`)),
+    piece: (s) => rounds(s, ({ call, side }) => `Annonce ${call}, tombe sur ${side}`),
+  };
+
+  // ===================== SERVEUR =====================
+  function onMessage(m) {
+    if (m.t === 'd:hello') {
+      const url = new URLSearchParams(location.search);
+      const code = m.code || sessionStorage.getItem('duel') || url.get('duel');
+      if (code) return send({ t: 'd:join', code });
+      const saved = !local && !room && !url.get('room') && sessionStorage.getItem('ordi');
+      if (!saved) return;
+      local = { ...JSON.parse(saved), busy: false };
+      showLocal();
+    } else if (m.t === 'd:state') {
+      if (local) return;
+      sessionStorage.setItem('duel', m.room.code);
+      if (new URLSearchParams(location.search).get('duel') !== m.room.code) setUrlParam('duel', m.room.code);
+      update(m.room);
+    } else if (m.t === 'd:found') {
+      send({ t: m.duel ? 'd:join' : 'join', code: m.code });
+    } else if (m.t === 'd:error') {
+      if (/introuvable|complet/.test(m.msg)) {
+        if (view && !local) {
+          close();
+          showStep('play-home');
+        }
+        sessionStorage.removeItem('duel');
+        setUrlParam('duel', null);
+      }
+      if (view) notice = m.msg;
+      else $('#play-error').textContent = m.msg;
+    }
+  }
+
+  return {
+    onMessage,
+    active: () => !!view,
+    game: () => game,
+    create: () => send({ t: 'd:create', kind: game, goal: Number(select.value) || 3 }),
+    reset: () => view && close(),
+    seen: () => view && !revealing && !drag && paint(view),
+  };
+}

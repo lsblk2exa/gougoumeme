@@ -6,8 +6,9 @@ originaux. Aucun déploiement en production ni fusion dans `main`.
 ## Ce qui change
 
 - **Connexion et navigation** : le pseudo reste le seul champ.
-  Les fenêtres reprennent les barres de titre Windows 98, les biseaux rose et cyan, les ombres
-  franches et les polices Pixelify Sans et Silkscreen sur un fond mauve en zigzag.
+  Les fenêtres reprennent les barres de titre Windows 98, les biseaux rose et cyan et les ombres
+  franches, sur un fond mauve en zigzag. Depuis le 22 décembre, plus rien n’est en pixel :
+  texte en M PLUS Rounded 1c, codes et chronos en M PLUS 1 Code, dessins en aplats lissés.
   Les boutons ont des états de survol, de pression, de focus clavier et de chargement.
 - **Jeu** : accueil illustré, salon, réglages, création, attente, votes, révélations et podium.
   Le chrono et sa barre de progression restent visibles pendant la création sur téléphone.
@@ -25,6 +26,24 @@ originaux. Aucun déploiement en production ni fusion dans `main`.
 Le serveur, les protocoles de jeu et de synchronisation vidéo et le déploiement n’ont pas changé.
 Les premiers commits de la refonte sont `feb3393` (graphismes et générateurs) et `7e94e2a`
 (interface et animations).
+
+## Jeux à deux
+
+L’accueil de Jeu propose les memes, les échecs, la bataille navale, pierre-papier-ciseaux et
+pile ou face, contre l’ordi ou dans un salon à code (`/?duel=CODE`). Un même champ accepte
+les codes de tous les jeux : le serveur répond quel jeu correspond.
+
+- **Règles** : `app/public/duel-rules.js` et `app/public/chess.js` tournent des deux côtés.
+  Le serveur arbitre les salons ; la page arbitre seule les parties contre l’ordi.
+  L’état est du JSON, `view()` retire ce que l’adversaire ne doit pas voir.
+- **Salons** : `app/duel.js`, messages `d:*` sur le WebSocket commun, en mémoire. Une place
+  est gardée deux minutes après une coupure. La revanche demande l’accord des deux et inverse
+  les Blancs ou le premier tour. Le tirage de la pièce utilise `crypto.randomInt`.
+- **Ordi** : aux échecs, recherche alpha-bêta dans `chess-worker.js` (1,4 s au plus en
+  Difficile). À la bataille navale, carte de probabilités, sans accès à ta flotte.
+  La partie en cours survit à un rechargement grâce à `sessionStorage`.
+- **Tests** : `cd app && node --test`, lancé aussi par GitHub Actions. Les comptages de
+  positions d’échecs viennent de chessprogramming.org.
 
 ## Notes
 
@@ -90,8 +109,7 @@ restent « gougou ». Le chat rose reste un compagnon de curseur.
   `apple-touch-icon.png` reprend le grand portrait sur noir à 180 × 180 px.
 - **Rendu** : les PNG et l’ICO sont suréchantillonnés avec CairoSVG, puis réduits avec
   Lanczos. Les images du logo et le pseudo-élément qui affiche `--app-icon` utilisent
-  `image-rendering: auto`. Le reste du site garde son rendu pixel, y compris les illustrations
-  de Jeu et de Watch2gether, indépendantes du logo.
+  un lissage normal, comme le reste du site.
 
 Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cairo) :
 
@@ -142,16 +160,17 @@ animées. Chacune comporte entre trois et six images distinctes. Les appareils u
 tactiles gardent le pointeur natif. La réduction des animations et leur reprise ont été testées.
 
 **Tika**, la gardienne du temps, se promène librement sur le fond du jeu. Sa planche
-`app/public/sprites/tika.png` contient 64 images de 80 × 64 pixels, huit par action :
+`app/public/sprites/tika.webp` contient 64 images de 320 × 256 pixels, huit par action :
 repos, marche dans les deux sens par symétrie, regard autour d’elle, chute, ramassage du
 sablier, panique sous dix secondes, retournement et célébration en fin de manche et au podium.
 Le verre est dessiné dans chaque pose. Les coordonnées et la rotation de `app/public/sprites/tika.json`
-permettent aux grains de suivre le verre en vol. Le niveau du sable suit le temps restant de la phase.
+permettent au sable de suivre le verre en vol. Le niveau du sable suit le temps restant de la phase.
 
 ### Régénérer les graphismes
 
-Depuis la racine du dépôt, avec Python 3 et Pillow, exécuter les trois commandes suivantes.
-Les PNG et manifestes sont déjà versionnés : le serveur n’a pas besoin de Python.
+Depuis la racine du dépôt, avec Python 3, Pillow et CairoSVG, exécuter les trois commandes
+suivantes. `design/trait.py` contient l’encre, les formes et l’export communs. Les fichiers
+produits sont déjà versionnés : le serveur n’a pas besoin de Python.
 
 ```sh
 python3 design/casting.py --preview "$TMPDIR/astra-shots"

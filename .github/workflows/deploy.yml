@@ -31,6 +31,7 @@ jobs:
         run: |
           npm ci --omit=dev
           for file in *.js public/*.js; do node --check "$file"; done
+          node --test
           python3 -m py_compile ../infra/roles/app/files/deploy-hook.py
 
       - name: Build de l'image Docker (test)
