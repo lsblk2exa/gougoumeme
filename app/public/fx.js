@@ -404,6 +404,7 @@
       cut(next) {
         if (state !== 'live') return;
         state = next;
+        scenes.delete(self);
         for (const end of [...cuts]) end();
         for (const fn of clean) fn();
         clean.clear();

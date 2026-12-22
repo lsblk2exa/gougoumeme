@@ -64,8 +64,15 @@ def props():
 
 def build():
     data = {n: doll(n) for n in cast.CAST}
-    from desktop import piece
+    from desktop import piece, side_ship, cloud
     art = props()
+    for i, colors in enumerate([('#b9a0ff','#8065d0'), ('#ff9fd0','#e0609f'), ('#ffe579','#e0a545'), ('#92f5ff','#49bbda'), ('#fffaff','#b9a0ff')]):
+        art['hull'+str(i)] = side_ship(*colors)
+    art['hullUnknown'] = side_ship('#c6d9fc','#8a81cf')
+    art['bank'] = cloud(-120, 0, 1, False)
+    art['shell'] = shape('M-28-15H6Q25-13 36 0Q25 13 6 15H-28Z','#ff84c7',6) + shape('M-14-14L-38-25V25L-14 14Z','#ffe579',5) + shape('M-6-7H11', w=6, ink='#fff')
+    art['flame'] = shape('M0 0C-62 0-51-66-34-91Q-25-61-18-64Q-29-116 13-145Q5-94 32-75Q35-97 42-96C57-62 69 0 0 0Z','#ff526f',6) + shape('M0-5Q-36-5-26-56L-12-43Q-16-71 6-89Q9-66 26-40Q36-9 0-5Z','#ffe579',0)
+    art['foam'] = shape('M-114 0Q-63-4-95-82Q-54-78-43-48C-63-109-3-129-7-191Q35-157 16-97Q37-121 71-121Q43-84 47-46Q62-66 95-59Q76-19 116 0Z','#fffaff',6) + shape('M-74 0L-63-41L-32-14Q-31-80-9-112Q-11-46 6-41L27-68Q23-32 40-17L60-31L75 0Z','#92f5ff',0)
     for key in 'pnbrqkPNBRQK':
         art[key] = move(piece(key.upper(), key.isupper()), -50, -50)
     art['gate'] = ''.join(shape(f'M{x-4}-134H{x+4}V32L{x} 47L{x-4} 32Z', '#8273ca', 3) for x in range(-36, 37, 18))

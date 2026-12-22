@@ -25,9 +25,17 @@ html.sleep #play-panel *, html.sleep #play-panel *::before, html.sleep #play-pan
 
 /* Mer */
 .sea { isolation: isolate; }
-.ship.sunk { opacity: .6; }
-.cell.new { box-shadow: inset 0 0 0 3px #fff; }
-.hit::after { inset: 16%; background: #ff526f; border: 2px solid #2a1b47; border-radius: 50%; }
+.swell { position: absolute; inset: 0; overflow: hidden; z-index: -1; }
+.swell::before, .swell::after { content: ''; position: absolute; inset: 0 -90px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='67' fill='none' stroke-linecap='round' stroke-width='3'%3E%3Cpath stroke='%23afe7ff' d='M4 13q7 6 14 0t14 0t14 0M59 46h13'/%3E%3C/svg%3E"); animation: drift 6s linear infinite; animation-delay: var(--now); }
+.swell::after { inset: -35px -130px; animation-duration: 10s; animation-direction: reverse; opacity: .48; }
+@keyframes drift { to { transform: translateX(90px); } }
+.ship:not(.sunk,.held) { animation: moor 3s ease-in-out infinite alternate; animation-delay: var(--now); }
+@keyframes moor { from { translate: 0 -2%; } to { translate: 0 2%; } }
+.ship.sunk { opacity: .73; clip-path: polygon(0 0,47% 0,51% 37%,42% 52%,48% 100%,0 100%,0 0,53% 0,57% 36%,50% 52%,55% 100%,100% 100%,100% 0); }
+.cell.new { outline: 3px solid white; outline-offset: -3px; }
+.hit::after { inset: 15%; background: #ff526f; border: 2px solid #2a1b47; clip-path: polygon(0 22%,22% 0,50% 29%,78% 0,100% 22%,71% 50%,100% 78%,78% 100%,50% 71%,22% 100%,0 78%,29% 50%); }
+.wreck.hit::after { inset: 26%; background: #2a1b47; }
+.naval:not(.scene) { overflow: clip; overflow-clip-margin: 4px; }
 
 /* Spectateurs */
 .fists { position: relative; }

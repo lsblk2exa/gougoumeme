@@ -209,6 +209,21 @@ function setupDuel() {
 
   // ===================== AFFICHAGE COMMUN =====================
   const visible = () => !FX.calm.matches && !document.hidden && !$('#play-panel').classList.contains('hidden');
+  // Un reveal entre l'appui et le relâchement remplace le bouton et perd le clic natif.
+  let press;
+  addEventListener('pointerdown', (e) => {
+    const button = e.target.closest?.('[data-k]');
+    press = !e.button && busy && button && stage.contains(button) && !button.classList.contains('sq')
+      ? { button, x: e.clientX, y: e.clientY } : null;
+  }, true);
+  addEventListener('pointercancel', () => { press = null; });
+  addEventListener('pointerup', (e) => {
+    const start = press;
+    press = null;
+    if (!start || start.button.isConnected || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return;
+    const current = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-k]');
+    if (current && stage.contains(current) && current.dataset.k === start.button.dataset.k) current.click();
+  });
   function update(next) {
     queue.push(next);
     return pump();
@@ -644,9 +659,10 @@ function setupDuel() {
       const was = draft;
       draft = Rules.randomFleet();
       paint();
-      if (FX.calm.matches) return;
-      [...stage.querySelectorAll('.ship')].forEach((ship, i) =>
-        ship.animate([{ translate: `calc(var(--cell) * ${was[i].x - draft[i].x}) calc(var(--cell) * ${was[i].y - draft[i].y})`, rotate: `${was[i].v === draft[i].v ? 360 : 450}deg` }, { translate: '0 0', rotate: '0deg' }], { duration: 520, delay: i * 30, fill: 'backwards', easing: 'cubic-bezier(.3,1.3,.5,1)' }));
+      if (!visible()) return;
+      const scene = FX.scene();
+      Promise.all([...stage.querySelectorAll('.ship')].map((ship, i) =>
+        scene.anim(ship, [{ translate: `calc(var(--cell) * ${was[i].x - draft[i].x}) calc(var(--cell) * ${was[i].y - draft[i].y})`, rotate: `${was[i].v === draft[i].v ? 0 : -90}deg` }, { translate: '0 0', rotate: '0deg' }], { duration: 420, delay: i * 27, fill: 'backwards' }))).then(() => scene.end());
     });
     const go = el('button', { type: 'button', className: 'primary', textContent: ready ? 'Flotte en place' : 'Prêt à tirer', disabled: ready });
     go.addEventListener('click', () => act({ fleet: draft }));
