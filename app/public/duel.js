@@ -4,8 +4,6 @@
 function setupDuel() {
   const Rules = window.DuelRules;
   const version = new URL(document.currentScript.src).search;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const EASE = 'cubic-bezier(.2, .7, .3, 1)';
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const icon = (name) => el('i', { className: `icon ${name}` });
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -37,7 +35,8 @@ function setupDuel() {
   let game = GAMES[localStorage.getItem('jeu')] ? localStorage.getItem('jeu') : 'memes';
   let view = null; // ce qu'on affiche, vu de ma place
   let local = null; // partie contre l'ordi : l'état complet reste dans la page
-  let revealing = false; // une animation joue : on attend sa fin pour afficher la suite
+  let busy = false; // une animation joue : les états suivants attendent dans la file
+  const queue = [];
   let notice = '';
 
   // ===================== CHOIX DU JEU =====================
@@ -75,13 +74,14 @@ function setupDuel() {
   // ===================== CONTRE L'ORDI =====================
   $('#bot-start').addEventListener('click', () => {
     local = { kind: game, goal: Number(select.value), level: select.value, first: Math.random() < 0.5 ? 0 : 1, game: 1 };
+    local.perso = pick(Show.CAST.filter((name) => name !== Show.mine()));
     local.state = Rules.create(local.kind, local.first, local.goal);
     showLocal();
   });
   function showLocal() {
     const { kind, goal, state, level } = local;
     sessionStorage.setItem('ordi', JSON.stringify(local));
-    const seats = [{ name: me.username, connected: true }, { name: 'L’ordi', connected: true }];
+    const seats = [{ name: me.username, connected: true }, { name: 'L’ordi', connected: true, perso: local.perso }];
     update({ kind, goal, level, game: local.game, you: 0, seats, again: [false, false], state: structuredClone(Rules.view(kind, state, 0)) });
     botTurn(local);
   }
@@ -128,9 +128,9 @@ function setupDuel() {
       if (kind === 'echecs' && Rules.turn(kind, s) === 1) {
         [action] = await Promise.all([think({ fen: s.fen, level, seen: s.seen }).then((move) => ({ move })), wait(500)]);
       } else if (kind === 'naval' && s.phase === 'setup' && !s.fleets[1]) action = { fleet: Rules.randomFleet() };
-      else if (kind === 'naval' && Rules.turn(kind, s) === 1) [action, delay] = [{ shot: aim(Rules.view(kind, s, 1), level) }, 900];
+      else if (kind === 'naval' && Rules.turn(kind, s) === 1) [action, delay] = [{ shot: aim(Rules.view(kind, s, 1), level) }, 500];
       else if (kind === 'chifoumi' && s.picks[1] === null) action = { pick: pick([0, 1, 2]) };
-      else if (kind === 'piece' && s.turn === 1) [action, delay] = [{ call: pick(['pile', 'face']) }, s.log.length ? 3200 : 1200];
+      else if (kind === 'piece' && s.turn === 1) [action, delay] = [{ call: pick(['pile', 'face']) }, s.log.length ? 2600 : 900];
       if (delay) await wait(delay);
     } finally {
       g.busy = false;
@@ -143,6 +143,9 @@ function setupDuel() {
 
   // ===================== ACTIONS =====================
   function act(a) {
+    if (!busy) submit(a);
+  }
+  function submit(a) {
     notice = '';
     if (!local) return send({ t: 'd:act', a });
     notice = Rules.act(local.kind, local.state, 0, a) || '';
@@ -163,6 +166,9 @@ function setupDuel() {
     showStep('play-home');
   }
   function close() {
+    queue.length = 0;
+    FX.clear();
+    faces = ['pret', 'pret'];
     view = local = null;
     notice = '';
     brain?.terminate();
@@ -174,34 +180,109 @@ function setupDuel() {
   }
   $('#duel-again').addEventListener('click', again);
   $('#duel-quit').addEventListener('click', () => quit(true));
-  $('#duel-resign').addEventListener('click', () => confirm('Abandonner la partie ?') && act({ resign: true }));
+  $('#duel-resign').addEventListener('click', () => confirm('Abandonner la partie ?') && submit({ resign: true }));
 
   // ===================== AFFICHAGE COMMUN =====================
-  async function update(next) {
+  const visible = () => !FX.calm.matches && !document.hidden && !$('#play-panel').classList.contains('hidden');
+  function update(next) {
+    queue.push(next);
+    return pump();
+  }
+  // Un état à la fois : chacun joue son animation avant de laisser la place au suivant.
+  async function pump() {
+    if (busy || drag) return;
+    busy = true;
+    try {
+      while (queue.length && !drag) await present(queue.shift());
+    } finally {
+      busy = false;
+    }
+  }
+  const played = (s) => s?.moves?.length ?? s?.log?.length ?? (s?.phase === 'setup' ? 0 : 1 + s?.foe.shots.length + s?.mine.shots.length);
+  async function present(next) {
     const before = view;
     const opening = !before || before.game !== next.game || before.code !== next.code || before.kind !== next.kind;
     view = next;
     if (opening) {
       selected = null;
       draft = null;
+      FX.clear();
+      faces = ['pret', 'pret'];
       if (room) leaveRoom(); // un seul jeu à la fois
       if (next.state) notice = '';
     }
     showStep('play-duel');
-    if (revealing || drag) return;
-    const news = !opening && (next.state?.log?.length || 0) > (before.state?.log?.length || 0);
-    if (news && !calm.matches && !$('#play-panel').classList.contains('hidden')) {
-      revealing = true;
-      $('#duel-status').textContent = next.kind === 'piece' ? 'La pièce est en l’air…' : 'Pierre, papier, ciseaux…';
-      $('#duel-status').classList.remove('mine');
-      try {
-        await (next.kind === 'piece' ? tossCoin(next.state.log.at(-1)) : shakeHands());
-      } finally {
-        revealing = false;
-      }
-      if (!view) return;
+    const { kind, state: s, you } = next;
+    const old = opening ? null : before.state;
+    // En retard de plusieurs états (retour d'onglet, coupure) : on rattrape sans rien jouer.
+    const live = s && visible() && !queue.length;
+    if (live && opening && s.phase !== 'end' && !played(s) && !s.ready?.[you] && !s.picks?.some(Boolean)) {
+      paint();
+      await run(Show.intro, null, { line: opener() });
+    } else if (live && old && played(s) === played(old) + 1) await run(Show.play[kind], old);
+    else paint();
+    if (view === next && live && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
+  }
+  async function run(number, old, extra) {
+    const scene = FX.scene();
+    const shown = view;
+    let [seen, told] = Array(2).fill(number !== Show.play[view.kind]);
+    const c = {
+      scene, old, s: view.state, you: view.you, kind: view.kind, react,
+      names: view.seats.map((p) => p?.name || 'L’autre'),
+      persos: [0, 1].map(persoOf),
+      // La scène d'abord, le résultat ensuite : tell() peut attendre la fin du suspense.
+      reveal() {
+        seen = true;
+        if (view === shown) paintStage();
+      },
+      tell() {
+        told = true;
+        if (view === shown) paintInfo();
+      },
+      say(text) {
+        $('#duel-status').textContent = text;
+        $('#duel-status').classList.remove('mine');
+      },
+      ...extra,
+    };
+    try {
+      await Promise.race([number(c, extra), scene.gone, wait(9000)]);
+    } catch (e) {
+      console.error(e);
     }
-    paint(opening ? null : before);
+    scene.cut('fast');
+    scene.end();
+    if (view !== shown) return;
+    if (!seen) paintStage();
+    if (!told) paintInfo();
+  }
+  function opener() {
+    const { kind, state: s, you, goal } = view;
+    if (kind === 'echecs') return s.white === you ? 'Tu as les Blancs, à toi l’ouverture' : `${foeName()} a les Blancs et commence`;
+    if (kind === 'naval') return 'Cinq navires chacun, un tir à la fois';
+    return `Premier à ${goal} point${goal > 1 ? 's' : ''}${kind === 'piece' ? (s.turn === you ? ', tu annonces en premier' : `, ${foeInside()} annonce en premier`) : ''}`;
+  }
+
+  // Chaque joueur a son compagnon, qui réagit dans la liste des joueurs.
+  let faces = ['pret', 'pret'];
+  const moods = [0, 0];
+  const persoOf = (i) => {
+    const p = view.seats[i];
+    return Show.castFor(p?.name || '', i === view.you ? Show.mine() : p?.perso);
+  };
+  function react(seat, pose, ms = 1400) {
+    const face = () => document.querySelector(`.duel-face[data-seat="${seat}"]`);
+    clearTimeout(moods[seat]);
+    faces[seat] = pose;
+    Show.setPose(face(), pose);
+    face()?.animate(pose === 'joie'
+      ? [{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }]
+      : [{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: pose === 'joie' ? 260 : 130, iterations: 3 });
+    moods[seat] = setTimeout(() => {
+      faces[seat] = 'pret';
+      Show.setPose(face(), 'pret');
+    }, ms);
   }
 
   const foeName = () => view.seats[1 - view.you]?.name || 'L’autre';
@@ -234,8 +315,13 @@ function setupDuel() {
     return view.kind === 'chifoumi' ? s.picks[view.you] === null : Rules.turn(view.kind, s) === view.you;
   }
 
-  function paint(before) {
+  function paint() {
     if (!view) return;
+    paintInfo();
+    paintStage();
+  }
+  // Bandeau, joueurs et historique.
+  function paintInfo() {
     const { kind, state: s, seats, you, code } = view;
     const g = GAMES[kind];
     const over = s?.phase === 'end';
@@ -255,20 +341,29 @@ function setupDuel() {
     $('#duel-code').classList.toggle('hidden', !code || !s || !seats.includes(null)); // place libérée : on peut réinviter
     $('#duel-code b').textContent = code || '';
     $('#duel-players').replaceChildren(...[you, 1 - you].map((i) => player(i)));
-    const focus = document.activeElement?.dataset?.k;
-    stage.replaceChildren(...(s ? PAINT[kind](s, before?.state) : [waiting(g)]));
-    if (focus) stage.querySelector(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
-    const log = s ? LOG[kind](s) : [];
     $('#duel-log-win').classList.toggle('hidden', !s);
     $('#duel-log-win').dataset.title = kind === 'naval' ? 'flotte_adverse.txt' : kind === 'echecs' ? 'coups.txt' : 'manches.txt';
-    $('#duel-log').replaceChildren(...log);
+    $('#duel-log').replaceChildren(...(s ? LOG[kind](s) : []));
     $('#duel-log').scrollTop = kind === 'naval' ? 0 : 1e6;
+  }
+  function paintStage() {
+    const { kind, state: s } = view;
+    // Les boucles d'ambiance reprennent là où elles en étaient, même sur des éléments neufs.
+    stage.style.setProperty('--now', `${-Math.round(performance.now())}ms`);
+    const focus = document.activeElement?.dataset?.k;
+    stage.replaceChildren(...(s ? PAINT[kind](s) : [waiting(GAMES[kind])]));
+    if (focus) stage.querySelector(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
   }
 
   function player(i) {
     const { kind, state: s, seats, you } = view;
     const p = seats[i];
     const li = el('li', { className: i === you ? 'me' : '' });
+    if (p) {
+      const face = Show.perso(persoOf(i), faces[i], 'duel-face');
+      face.dataset.seat = i;
+      li.append(face);
+    }
     if (kind === 'echecs' && s) li.append(chessPiece(s.white === i ? 'P' : 'p'));
     li.append(el('span', { className: 'duel-who', textContent: p ? p.name : 'Place libre' }));
     if (kind === 'echecs' && s) li.append(captured(s, i));
@@ -328,38 +423,47 @@ function setupDuel() {
     });
     return box;
   }
-  function playMove(from, to) {
+  function playMove(from, to, dropped) {
     const pos = new Chess.Position(view.state.fen);
     const options = pos.moves().filter((m) => Chess.name(m.from) === from && Chess.name(m.to) === to);
     selected = null;
-    if (!options.length) return paint(view);
-    if (options.length === 1) return commit(pos, options[0]);
+    if (!options.length) return paint();
+    if (options.length === 1) return commit(pos, options[0], dropped);
     const box = el('div', { className: 'chess-promo', role: 'dialog', ariaLabel: 'Promotion' }, el('p', { textContent: 'Promouvoir en' }));
     for (const m of options) {
       const letter = LETTERS[m.promo];
       const b = el('button', { type: 'button', title: NAMES[letter], ariaLabel: NAMES[letter] }, chessPiece(pos.turn ? letter : letter.toUpperCase()));
-      b.addEventListener('click', () => commit(pos, m));
+      b.addEventListener('click', () => !busy && commit(pos, m, dropped));
       box.append(b);
     }
-    paint(view);
+    paint();
     stage.append(box);
     box.querySelector('button').focus();
   }
-  function commit(pos, m) {
-    // On pose la pièce tout de suite ; l'arbitre confirme juste après.
+  async function commit(pos, m, dropped) {
+    // On pose la pièce tout de suite ; l'arbitre confirme pendant l'animation.
+    const old = view.state;
     const uci = Chess.code(m);
     const san = pos.san(m);
     pos.make(m);
     view.state = { ...view.state, fen: pos.fen(), moves: [...view.state.moves, { uci, san }] };
-    paint(view);
-    act({ move: uci });
+    busy = true;
+    submit({ move: uci });
+    try {
+      if (visible()) await run(Show.play.echecs, old, { dropped });
+      else paint();
+    } finally {
+      busy = false;
+    }
+    pump();
   }
   function boardTap(name, own, targets) {
+    if (busy) return;
     if (selected && targets.includes(name)) return playMove(selected, name);
     selected = own && selected !== name ? name : null;
-    paint(view);
+    paint();
   }
-  function paintChess(s, old) {
+  function paintChess(s) {
     const pos = new Chess.Position(s.fen);
     const white = s.white === view.you;
     const mine = s.phase === 'play' && Rules.turn('echecs', s) === view.you;
@@ -388,22 +492,18 @@ function setupDuel() {
       if (letter) {
         const piece = chessPiece(letter);
         sq.append(piece);
-        if (old?.moves && s.moves.length === old.moves.length + 1 && last.slice(2, 4) === name && !calm.matches) {
-          const from = Chess.square(last);
-          const way = white ? 1 : -1;
-          const [dx, dy] = [((from & 7) - (at & 7)) * way, ((from >> 4) - (at >> 4)) * way];
-          piece.animate([{ transform: `translate(${dx * 100}%, ${dy * 100}%)` }, { transform: 'none' }], { duration: 190, easing: EASE });
-        }
+        if (name === alarm && s.moves.at(-1).san.endsWith('#')) piece.classList.add('fallen');
       }
       // Au clavier : Entrée ou Espace. Souris et doigt passent par pointerdown.
       sq.addEventListener('click', (e) => e.detail === 0 && boardTap(name, own, targets));
       sq.addEventListener('pointerdown', (e) => {
         if (e.button) return;
         e.preventDefault();
+        if (busy || !sq.isConnected) return;
         if (!own || (selected && targets.includes(name))) return boardTap(name, own, targets);
         const again = selected === name;
         selected = name;
-        paint(view);
+        paint();
         const piece = stage.querySelector(`[data-k="${name}"] .chess-piece`);
         drag = { name, piece, x: e.clientX, y: e.clientY, again, moved: false };
       });
@@ -425,9 +525,10 @@ function setupDuel() {
     drag = null;
     if (moved) {
       const to = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq')?.dataset.k;
-      if (to && to !== name && myTurn()) return playMove(name, to);
+      if (to && to !== name && myTurn()) return playMove(name, to, true);
     } else if (twice) selected = null;
-    paint(view);
+    paint();
+    pump();
   }
   addEventListener('pointerup', drop);
   addEventListener('pointercancel', drop);
@@ -450,7 +551,7 @@ function setupDuel() {
     if (spot) draft[i] = spot;
   }
   function sea(title, cells, ships) {
-    const grid = el('div', { className: 'sea' }, ...cells, ...ships);
+    const grid = el('div', { className: 'sea' }, ...cells, ...ships, el('div', { className: 'swell' }));
     return el(
       'section', { className: 'sea-box' }, el('h3', { textContent: title }),
       el('div', { className: 'sea-frame' },
@@ -470,7 +571,7 @@ function setupDuel() {
       b.ariaLabel = `${FLEET[i].name}, ${cellName(ship.y * SIZE + ship.x)}, ${ship.v ? 'vertical' : 'horizontal'}`;
       const turn = () => {
         settle(i, { ...draft[i], v: !draft[i].v });
-        paint(view);
+        paint();
       };
       b.addEventListener('keydown', (e) => {
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -478,7 +579,7 @@ function setupDuel() {
         e.preventDefault();
         const next = { ...draft[i], x: draft[i].x + d[0], y: draft[i].y + d[1] };
         if (Rules.validFleet(draft.map((old, k) => (k === i ? next : old)))) draft[i] = next;
-        paint(view);
+        paint();
       });
       b.addEventListener('click', (e) => e.detail === 0 && turn());
       b.addEventListener('pointerdown', (e) => {
@@ -500,7 +601,7 @@ function setupDuel() {
           const [dx, dy] = shift(ev);
           if (!moved && ev.type === 'pointerup') return turn();
           settle(i, { x: ship.x + dx, y: ship.y + dy, v: ship.v });
-          paint(view);
+          paint();
         };
       });
       return b;
@@ -508,8 +609,12 @@ function setupDuel() {
     const cells = Array.from({ length: SIZE * SIZE }, () => el('div', { className: 'cell' }));
     const shuffle = el('button', { type: 'button', textContent: 'Au hasard', disabled: ready });
     shuffle.addEventListener('click', () => {
+      const was = draft;
       draft = Rules.randomFleet();
-      paint(view);
+      paint();
+      if (FX.calm.matches) return;
+      [...stage.querySelectorAll('.ship')].forEach((ship, i) =>
+        ship.animate([{ translate: `calc(var(--cell) * ${was[i].x - draft[i].x}) calc(var(--cell) * ${was[i].y - draft[i].y})`, rotate: `${was[i].v === draft[i].v ? 360 : 450}deg` }, { translate: '0 0', rotate: '0deg' }], { duration: 520, delay: i * 30, fill: 'backwards', easing: 'cubic-bezier(.3,1.3,.5,1)' }));
     });
     const go = el('button', { type: 'button', className: 'primary', textContent: ready ? 'Flotte en place' : 'Prêt à tirer', disabled: ready });
     go.addEventListener('click', () => act({ fleet: draft }));
@@ -517,6 +622,11 @@ function setupDuel() {
       el('div', { className: 'naval setup' }, sea('Ta flotte', cells, ships),
         el('div', { className: 'naval-help' }, el('p', { textContent: 'Glisse un navire pour le déplacer, clique dessus pour le tourner.' }), el('div', { className: 'row' }, shuffle, go))),
     ];
+  }
+  function wreckArt(i, ship, down) {
+    const art = shipArt(i, ship);
+    if (down) art.classList.add('sunk');
+    return art;
   }
   function paintNaval(s) {
     if (s.phase === 'setup') return paintSetup(s);
@@ -542,10 +652,10 @@ function setupDuel() {
     const own = new Set(s.mine.fleet ? s.mine.fleet.flatMap((ship, i) => Rules.cells(ship, FLEET[i].n)) : []);
     const latest = (seat) => (s.last?.seat === seat ? s.last.cell : -1);
     const foeSea = sea(`Chez ${foeInside()}`, marks(s.foe.shots, (c) => s.foe.hits.includes(c), wreckage(s.foe.fleet, s.foe.sunk), true, latest(you)),
-      s.foe.fleet.flatMap((ship, i) => (ship ? [shipArt(i, ship)] : [])));
+      s.foe.fleet.flatMap((ship, i) => (ship ? [wreckArt(i, ship, s.foe.sunk[i])] : [])));
     foeSea.classList.toggle('aim', mine);
     const mySea = sea('Ta flotte', marks(s.mine.shots, (c) => own.has(c), wreckage(s.mine.fleet || [], s.mine.sunk), false, latest(1 - you)),
-      (s.mine.fleet || []).map((ship, i) => shipArt(i, ship)));
+      (s.mine.fleet || []).map((ship, i) => wreckArt(i, ship, s.mine.sunk[i])));
     return [el('div', { className: 'naval' }, foeSea, mySea)];
   }
 
@@ -563,7 +673,7 @@ function setupDuel() {
     const show = chosen === null ? last : null;
     const sign = (seat) => (show ? show.picks[seat] : seat === you && chosen !== null ? chosen : 0);
     const verdict = !show ? (chosen === null ? 'Prêt ?' : 'C’est parti') : show.winner === null ? 'Égalité' : show.winner === you ? 'Pour toi' : `Pour ${foeInside()}`;
-    const side = (seat, cls) => el('div', { className: `fist-side ${cls}${show && show.winner === seat ? ' won' : ''}` }, handArt(sign(seat)), el('span', { textContent: show || (seat === you && chosen !== null) ? Rules.SIGNS[sign(seat)] : '…' }));
+    const side = (seat, cls) => el('div', { className: `fist-side ${cls}${show && show.winner !== null ? (show.winner === seat ? ' won' : ' lost') : ''}${seat === you && chosen !== null ? ' set' : ''}` }, handArt(sign(seat)), el('span', { textContent: show || (seat === you && chosen !== null) ? Rules.SIGNS[sign(seat)] : '…' }));
     const picks = Rules.SIGNS.map((name, i) => {
       const b = el('button', { type: 'button', disabled: s.phase === 'end' || chosen !== null }, handArt(i), name);
       if (chosen === i) b.classList.add('on');
@@ -571,27 +681,20 @@ function setupDuel() {
       b.addEventListener('click', () => act({ pick: i }));
       return b;
     });
-    return [el('div', { className: 'fists' }, side(you, 'left'), el('strong', { textContent: verdict }), side(1 - you, 'right')), el('div', { className: 'fist-picks' }, ...picks)];
+    return [el('div', { className: 'fists' }, ...fans(show?.winner), side(you, 'left'), el('strong', { textContent: verdict }), side(1 - you, 'right')), el('div', { className: 'fist-picks' }, ...picks)];
   }
-  async function shakeHands() {
-    const sides = [...stage.querySelectorAll('.fist-side')];
-    if (!sides.length) return;
-    stage.querySelector('strong').textContent = 'Pierre, papier…';
-    for (const b of stage.querySelectorAll('.fist-picks button')) b.disabled = true;
-    await Promise.all(sides.map((side) => {
-      side.classList.remove('won');
-      side.querySelector('span').textContent = '…';
-      side.querySelector('.fist').style.setProperty('--x', '0%');
-      return side.animate([{ rotate: '0deg' }, { rotate: side.matches('.left') ? '-16deg' : '16deg' }, { rotate: '0deg' }], { duration: 300, iterations: 3, easing: 'ease-in-out' }).finished;
-    }));
-  }
+  // Les deux compagnons au bord de la scène : ils suivent la manche.
+  const fans = (winner) => [view.you, 1 - view.you].map((seat, k) =>
+    Show.perso(persoOf(seat), winner == null ? 'pret' : winner === seat ? 'joie' : 'triste', `fan ${k ? 'right' : 'left'}`));
 
   // ===================== PILE OU FACE =====================
   const coinTurn = (side) => (side === 'pile' ? 180 : 0);
   function paintCoin(s) {
     const { you } = view;
     const last = s.log.at(-1);
-    const coin = el('div', { className: 'coin-flat' }, el('img', { src: '/sprites/face.svg' + version, alt: '' }), el('img', { src: '/sprites/pile.svg' + version, alt: '' }));
+    // La tranche : des disques empilés entre les deux faces.
+    const coin = el('div', { className: 'coin-flat' }, ...[-6, -3, 0, 3, 6].map((z) => Object.assign(el('i'), { style: `transform: translateZ(${z}px)` })),
+      el('img', { src: '/sprites/face.svg' + version, alt: '' }), el('img', { src: '/sprites/pile.svg' + version, alt: '' }));
     coin.style.transform = `rotateX(${coinTurn(last?.side)}deg)`;
     const said = last && `${last.seat === you ? 'Tu as dit' : `${view.seats[last.seat]?.name || 'L’autre'} a dit`} ${last.call}, c’est ${last.side}`;
     const buttons = ['pile', 'face'].map((call) => {
@@ -600,18 +703,9 @@ function setupDuel() {
       b.addEventListener('click', () => act({ call }));
       return b;
     });
-    return [el('div', { className: 'coin-sky' }, el('div', { className: 'coin-air' }, coin)), el('p', { className: 'coin-said', textContent: said || 'Face, c’est l’elfe. Pile, c’est le 1.' }), el('div', { className: 'row' }, ...buttons)];
+    const world = el('div', { className: 'coin-world' }, el('img', { src: '/sprites/espace.svg' + version, alt: '' }), ...fans(last?.winner));
+    return [el('div', { className: `coin-sky${last ? ' done' : ''}` }, el('div', { className: 'coin-view' }, world), el('div', { className: 'coin-air' }, coin)), el('p', { className: 'coin-said', textContent: said || 'Face, c’est l’elfe. Pile, c’est le 1.' }), el('div', { className: 'row' }, ...buttons)];
   }
-  async function tossCoin({ seat, call, side }) {
-    const coin = stage.querySelector('.coin-flat');
-    if (!coin) return;
-    for (const b of stage.querySelectorAll('.row button')) b.disabled = true;
-    stage.querySelector('.coin-said').textContent = `${seat === view.you ? 'Tu annonces' : `${view.seats[seat]?.name || 'L’autre'} annonce`} ${call}…`;
-    const from = Number(/rotateX\((\d+)/.exec(coin.style.transform)?.[1]) || 0;
-    coin.parentElement.animate([{ translate: '0 0', easing: 'cubic-bezier(.2,.7,.4,1)' }, { translate: '0 -34%', easing: 'cubic-bezier(.6,0,.8,.4)' }, { translate: '0 0' }], { duration: 1500 });
-    await coin.animate([{ transform: `rotateX(${from}deg)` }, { transform: `rotateX(${1800 + coinTurn(side)}deg)` }], { duration: 1500, easing: 'cubic-bezier(.3,.5,.6,1)' }).finished;
-  }
-
   const PAINT = { echecs: paintChess, naval: paintNaval, chifoumi: paintHands, piece: paintCoin };
   const row = (n, ...kids) => el('li', {}, el('small', { textContent: n }), ...kids);
   const rounds = (s, text) => s.log.map((r, i) => {
@@ -636,7 +730,7 @@ function setupDuel() {
     if (m.t === 'd:hello') {
       const url = new URLSearchParams(location.search);
       const code = m.code || sessionStorage.getItem('duel') || url.get('duel');
-      if (code) return send({ t: 'd:join', code });
+      if (code) return send({ t: 'd:join', code, perso: Show.mine() });
       const saved = !local && !room && !url.get('room') && sessionStorage.getItem('ordi');
       if (!saved) return;
       local = { ...JSON.parse(saved), busy: false };
@@ -647,7 +741,7 @@ function setupDuel() {
       if (new URLSearchParams(location.search).get('duel') !== m.room.code) setUrlParam('duel', m.room.code);
       update(m.room);
     } else if (m.t === 'd:found') {
-      send({ t: m.duel ? 'd:join' : 'join', code: m.code });
+      send({ t: m.duel ? 'd:join' : 'join', code: m.code, perso: Show.mine() });
     } else if (m.t === 'd:error') {
       if (/introuvable|complet/.test(m.msg)) {
         if (view && !local) {
@@ -666,8 +760,8 @@ function setupDuel() {
     onMessage,
     active: () => !!view,
     game: () => game,
-    create: () => send({ t: 'd:create', kind: game, goal: Number(select.value) || 3 }),
+    create: () => send({ t: 'd:create', kind: game, goal: Number(select.value) || 3, perso: Show.mine() }),
     reset: () => view && close(),
-    seen: () => view && !revealing && !drag && paint(view),
+    seen: () => (visible() ? view && !busy && !drag && paint() : FX.skip()),
   };
 }

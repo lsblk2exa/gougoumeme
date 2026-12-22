@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-from trait import PUBLIC, ellipse, heart, limb, mirror, move, render, save, shape, spark, star
+from trait import PUBLIC, svg, ellipse, heart, limb, mirror, move, render, save, shape, spark, star
 
 OUT = PUBLIC / 'cursors'
 SKIN, SHADE, BLUSH = '#ffeadb', '#f7c3b4', '#ffa9b0'
@@ -257,8 +257,15 @@ def preview(im, path, zoom=1):
     bg.resize((int(im.width * zoom), int(im.height * zoom)), Image.Resampling.LANCZOS).save(path)
 
 
+# Poses en grand pour l’écran « VS » et les fins de partie, dans l’ordre lu par duel-show.js.
+POSES = [('normal', 0), ('grabbing', 1), ('grab', 1), ('grab', 2), ('not-allowed', 0)]
+
+
 def build(dest):
     OUT.mkdir(exist_ok=True)
+    for name in CAST:
+        strip = ''.join(move(portrait(name, f, mood), 378 * i + 19, 30) for i, (mood, f) in enumerate(POSES))
+        (PUBLIC / f'sprites/perso-{name}.svg').write_text(svg(strip, 378 * len(POSES), 400) + '\n')
     roles = {}
     for row, (role, (x, y)) in enumerate(HOT.items()):
         delays = [650, 200, 300, 240, 110, 340] if role in ('normal', 'text') else [160, 130, 170, 140, 110, 160]

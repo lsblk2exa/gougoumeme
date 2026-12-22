@@ -23,7 +23,7 @@ module.exports = function createDuel({ sendTo, gameHas }) {
           kind: room.kind,
           goal: room.goal,
           you,
-          seats: room.seats.map((x) => x && { name: x.name, connected: x.connected }),
+          seats: room.seats.map((x) => x && { name: x.name, connected: x.connected, perso: x.perso }),
           again: room.again,
           game: room.game,
           state: room.state && Rules.view(room.kind, room.state, you),
@@ -52,7 +52,7 @@ module.exports = function createDuel({ sendTo, gameHas }) {
     broadcast(room);
   }
 
-  function join(user, code) {
+  function join(user, code, perso) {
     const room = rooms.get(code);
     if (!room) return error(user.id, 'Salon introuvable.');
     let p = room.seats.find((x) => x?.id === user.id);
@@ -66,17 +66,18 @@ module.exports = function createDuel({ sendTo, gameHas }) {
     }
     clearTimeout(p.timer);
     p.connected = true;
+    if (/^[a-z]{1,12}$/.test(perso)) p.perso = perso; // simple nom d'image, vérifié aussi par la page
     broadcast(room);
   }
 
-  function create(user, { kind, goal }) {
+  function create(user, { kind, goal, perso }) {
     if (!Rules.has(kind)) return;
     if (rooms.size >= 200) return error(user.id, 'Trop de salons ouverts, réessaie plus tard.');
     let code;
     do code = Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
     while (rooms.has(code) || gameHas(code));
     rooms.set(code, { code, kind, goal: Rules.GOALS.includes(goal) ? goal : 3, seats: [null, null], state: null, again: [false, false], game: 0 });
-    join(user, code);
+    join(user, code, perso);
   }
 
   return {
@@ -92,7 +93,7 @@ module.exports = function createDuel({ sendTo, gameHas }) {
         case 'd:create':
           return create(user, msg);
         case 'd:join':
-          return join(user, code);
+          return join(user, code, msg.perso);
         case 'd:find': // un seul champ « code » pour tous les jeux
           return rooms.has(code) || gameHas(code)
             ? sendTo(user.id, { t: 'd:found', code, duel: rooms.has(code) })

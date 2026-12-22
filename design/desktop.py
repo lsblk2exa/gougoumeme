@@ -268,6 +268,31 @@ def pileface():
     return out + sparks((360, 420, 44), (1300, 420, 50), (800, 120, 40))
 
 
+def espace():
+    """Le trajet de la pièce, du trottoir jusqu’à l’espace : 1600 × 4400, on démarre en bas."""
+    rng = Random(4)
+    out = f'<rect width="{W}" height="4400" fill="#17134a"/>'
+    for y, c in ((900, '#221c66'), (1350, '#2e2885'), (1800, '#3c38a6'), (2250, '#4a4dc4'), (2700, '#5a68dc'), (3150, '#6a84ea')):
+        out += shape(f'M0 {y}C320 {y-60} 480 {y+60} 800 {y}S1280 {y-60} 1600 {y+10}V4400H0Z', c, 0)
+    for _ in range(90):
+        y = rng.randrange(2500)
+        out += move(spark(rng.randint(7, 22) if y > 900 else rng.randint(10, 34), rng.choice(['#ffffff', '#ffffff', '#ffe579', '#ffb4ec'])), rng.randrange(W), y)
+    out += move(ellipse(0, 0, 190, 190, '#fff2a4', 13) + shape('M150-116A190 190 0 0 1-60 180A210 210 0 0 0 150-116Z', '#ecc668', 0)
+                + ellipse(-70, -50, 40, 34, '#ecc668') + ellipse(30, 40, 24, 20, '#ecc668') + ellipse(-30, 90, 17, 14, '#ecc668'), 1330, 330)
+    out += move(shape('M-210 60C-250 100-160 110 0 40S250-90 210-70', w=44) + shape('M-210 60C-250 100-160 110 0 40S250-90 210-70', w=24, ink='#ffe579')
+                + ellipse(0, 0, 120, 120, PINK, 13) + shape('M108-40A115 115 0 0 1-50 104A140 140 0 0 0 108-40Z', '#d6509c', 0)
+                + shape('M-112 22C-40 22 60-18 116-44', w=44) + shape('M-112 22C-40 22 60-18 116-44', w=24, ink='#ffe579'), 280, 1230)
+    # Gougou en apesanteur, dans sa bulle.
+    out += move(move(portrait('gougou', 1, 'grab'), -136, -150, .8) + shape('M0-200A200 200 0 1 0 1-200Z', '#8ffff433', 12, '#8ffff4') + shape('M-150-70A170 170 0 0 1-60-152', w=17, ink='#ffffff'), 290, 470, angle=-14)
+    out += move(shape('M-150-34H-60V34H-150ZM60-34H150V34H60Z', '#5bbfd8', 11) + line('M-120-34V34M-90-34V34M90-34V34M120-34V34', w=7) + shape('M-46-46H46V46H-46Z', '#fffaff', 11)
+                + line('M0-46V-92', w=11) + ellipse(0, -100, 13, 13, PINK, 9) + ellipse(0, 0, 18, 18, GOLD, 9), 1290, 1720, angle=16)
+    out += line('M980 760L1210 650', '#fff3b8', 13) + move(star(34), 960, 772, angle=-20)
+    for x, y, k in ((-120, 2560, 1.6), (1150, 2380, 1.3), (1050, 2900, 1.8), (-60, 3080, 1.5), (620, 3260, 1.2)):
+        out += cloud(x, y, k, False)
+    out += move(sky(W, 900, False, 760), 0, 3500)
+    return out + f'<rect y="4262" width="{W}" height="138" fill="#bea1f0"/><rect y="4300" width="{W}" height="100" fill="#8c69cc"/>' + line('M-20 4262H1620', w=13)
+
+
 SCENES = {'arcade': arcade, 'cinema': cinema, 'echecs-decor': echecs, 'naval-decor': naval, 'chifoumi-decor': chifoumi, 'piece-decor': pileface}
 
 
@@ -277,7 +302,7 @@ def build(dest):
     files = {'icones': (''.join(move(art, 200 * i, 0) for i, art in enumerate(ICONS.values())), 200 * len(ICONS), 200),
              'echecs': (''.join(move(piece(p, w), 100 * i, 100 * j) for j, w in enumerate((True, False)) for i, p in enumerate('KQRBNP')), 600, 200),
              'mains': (''.join(move(hand(k), 300 * i, 0) for i, k in enumerate(('pierre', 'feuille', 'ciseaux'))), 900, 300),
-             'face': (coin('face'), 300, 300), 'pile': (coin('pile'), 300, 300), 'ciel': (sky(2240, 820, False, 820), 2240, 820)}
+             'espace': (espace(), W, 4400), 'face': (coin('face'), 300, 300), 'pile': (coin('pile'), 300, 300), 'ciel': (sky(2240, 820, False, 820), 2240, 820)}
     for name, n in FLEET:
         files[name] = (ship(name, n), n * 100, 100)
     files.update({k: (f(), W, H) for k, f in SCENES.items()})

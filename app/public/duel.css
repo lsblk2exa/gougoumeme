@@ -85,17 +85,15 @@
 .sea { grid-area: 2 / 2; position: relative; display: grid; grid-template: repeat(10, var(--cell)) / repeat(10, var(--cell)); outline: 3px solid var(--ink); background: #7fc3ff; }
 .cell { box-shadow: inset 0 0 0 .5px #ffffff9e; }
 .cell:nth-child(20n + 1), .cell:nth-child(20n + 3), .cell:nth-child(20n + 5), .cell:nth-child(20n + 7), .cell:nth-child(20n + 9),
-.cell:nth-child(20n + 12), .cell:nth-child(20n + 14), .cell:nth-child(20n + 16), .cell:nth-child(20n + 18), .cell:nth-child(20n) { background: #8fceff; }
+.cell:nth-child(20n + 12), .cell:nth-child(20n + 14), .cell:nth-child(20n + 16), .cell:nth-child(20n + 18), .cell:nth-child(20n) { background: #ffffff2b; }
 .cell:disabled { opacity: 1; filter: none; box-shadow: inset 0 0 0 .5px #ffffff9e; }
 .aim .cell:not(:disabled):hover { background: var(--cyan); box-shadow: inset 0 0 0 3px var(--pink); }
 .sea-box:not(.aim) .cell:disabled { cursor: var(--cur-normal, default) !important; }
 .cell:focus-visible { outline: 3px solid var(--edge); outline-offset: -3px; }
 .cell::after { position: absolute; z-index: 2; }
 .miss::after { content: ''; width: 34%; aspect-ratio: 1; background: #fff; clip-path: circle(); }
-.hit::after { content: ''; inset: 9%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ff4f7b' stroke='%232a1b47' stroke-width='2.500' stroke-linejoin='round' d='M20 2l4.500 9 9-5-3 10 8 4-8 4 3 10-9-5-4.500 9-4.500-9-9 5 3-10-8-4 8-4-3-10 9 5z'/%3E%3Cpath fill='%23ffe579' d='M20 13l2.500 4.500L27 20l-4.500 2.500L20 27l-2.500-4.500L13 20l4.500-2.500z'/%3E%3C/svg%3E") center / contain no-repeat; }
-.wreck { background: #6f5a9c !important; }
-.cell.new::after { animation: splash .35s var(--ease); }
-@keyframes splash { from { scale: 2.2; opacity: 0; } }
+.hit::after { content: ''; background: center / contain no-repeat; }
+.wreck { background: #46378a99 !important; }
 .ship { position: absolute; z-index: 1; left: calc(var(--x) * var(--cell)); top: calc(var(--y) * var(--cell)); width: calc(var(--n) * var(--cell)); height: var(--cell); padding: 0; border: 0; box-shadow: none; background: center / 100% 100% no-repeat; pointer-events: none; transform-origin: calc(var(--cell) / 2) calc(var(--cell) / 2); }
 .ship.down { transform: rotate(90deg); }
 button.ship { pointer-events: auto; touch-action: none; cursor: var(--cur-grab, grab); }
@@ -125,8 +123,8 @@ button.ship.held { z-index: 3; cursor: var(--cur-grabbing, grabbing); filter: dr
 .fist-picks button.on { --face: var(--pink); --shade: #d6509c; opacity: 1; filter: none; }
 
 /* ---------- pile ou face ---------- */
-.coin-sky { display: grid; justify-items: center; align-items: end; width: 100%; padding: 15cqw 0 4cqw; overflow: hidden; background: #bfb9ff url('/sprites/ciel.svg') center / cover; border: 2px solid var(--ink); }
-.coin-air { width: min(260px, 48cqw); aspect-ratio: 1; perspective: 900px; }
+.coin-sky { display: grid; justify-items: center; align-items: end; width: 100%; --coin: min(260px, 48cqw); --pad: 4cqw; padding: 15cqw 0 var(--pad); border: 2px solid var(--ink); }
+.coin-air { width: var(--coin); aspect-ratio: 1; perspective: 900px; }
 .coin-flat { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .coin-flat img { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; }
 .coin-flat img:last-child { transform: rotateX(180deg); }
@@ -145,8 +143,7 @@ button.ship.held { z-index: 3; cursor: var(--cur-grabbing, grabbing); filter: dr
   .naval:not(.scene) { grid-template-columns: auto auto; align-items: center; gap: 34px; }
   .naval .sea-box { --cell: min((56cqw - 22px) / 10, (100cqh - 60px) / 10); }
   .naval .sea-box:last-child { --cell: min((44cqw - 60px) / 10, (100cqh - 60px) / 10); }
-  .coin-sky { padding: min(110px, 17cqh) 0 min(30px, 4cqh); }
-  .coin-air { width: min(240px, 42cqh); }
+  .coin-sky { --coin: min(240px, 42cqh); --pad: min(30px, 4cqh); padding-top: min(110px, 17cqh); }
   .fist-side .fist { width: min(230px, 32cqw, 42cqh); }
   .fist-picks .fist { width: min(84px, 17cqh); }
 }

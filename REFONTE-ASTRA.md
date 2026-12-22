@@ -42,6 +42,13 @@ les codes de tous les jeux : le serveur répond quel jeu correspond.
 - **Ordi** : aux échecs, recherche alpha-bêta dans `chess-worker.js` (1,4 s au plus en
   Difficile). À la bataille navale, carte de probabilités, sans accès à ta flotte.
   La partie en cours survit à un rechargement grâce à `sessionStorage`.
+- **Spectacle** : `public/fx.js` dessine les effets (particules encrées, explosions, gros titres,
+  secousses) sur un calque au-dessus de la page ; `public/show.js` met en scène chaque jeu,
+  l’écran « VS », la victoire et la défaite. `duel.js` fait passer les états un par un :
+  `reveal()` affiche la scène, `tell()` le score. Un clic ou Échap termine l’animation en cours.
+  Rien ne joue si l’onglet est caché ou si le système demande moins d’animations.
+  Les compagnons en grand (`sprites/perso-*.svg`) viennent de `design/casting.py`, et chaque
+  joueur envoie le sien au salon.
 - **Tests** : `cd app && node --test`, lancé aussi par GitHub Actions. Les comptages de
   positions d’échecs viennent de chessprogramming.org.
 

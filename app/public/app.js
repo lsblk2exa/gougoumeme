@@ -888,6 +888,16 @@ function showStep(id) {
   }
 }
 
+// Vrai une seule fois par étape de la partie, et seulement si on la regarde.
+let lastMoment = '';
+function moment(r) {
+  const key = `${r.code}:${r.phase}:${r.round}:${r.vote ? r.vote.index : ''}`;
+  const fresh = key !== lastMoment;
+  lastMoment = key;
+  return fresh && !document.hidden && !FX.calm.matches && !$('#play-panel').classList.contains('hidden');
+}
+const middle = () => [innerWidth / 2, innerHeight / 2];
+
 function renderRoom(r) {
   room = r;
   if (!r) {
@@ -979,6 +989,12 @@ function renderCreate(r) {
   if (r.round !== lastRound) {
     lastRound = r.round;
     submitted = false;
+    if (moment(r)) {
+      const [x, y] = middle();
+      FX.rays({ x: 0, y: 0, w: innerWidth, h: innerHeight }, x, y, { life: 0.5 });
+      FX.title(r.round === r.settings.rounds && r.round > 1 ? 'DERNIÈRE MANCHE !' : `MANCHE ${r.round} !`, x, y, { wide: innerWidth * 0.86, size: 130, ms: 900 });
+      FX.blast(x, y, { n: 34, speed: [260, 820], size: [8, 16] });
+    }
   }
   $('#gc-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
   updateCreateBar();
@@ -1000,6 +1016,10 @@ function submitMeme() {
   if (submitted || !image || !room) return;
   submitted = true;
   updateCreateBar();
+  if (!FX.calm.matches) {
+    FX.title('C’EST PARTI !', innerWidth / 2, innerHeight * 0.45, { wide: innerWidth * 0.8, size: 96, color: '#99ff84', ms: 600 });
+    FX.confetti(innerWidth / 2, innerHeight, { n: 50 });
+  }
   send({ t: 'submit', data: exportImage(0.85), width: canvas.width, height: canvas.height, template_name: tplName });
 }
 $('#gc-submit').addEventListener('click', submitMeme);
@@ -1024,6 +1044,7 @@ function renderVote(r) {
     lastMemeId = v.memeId;
     myVote = null;
     $('#gv-img').src = `/m/${v.memeId}`;
+    if (!FX.calm.matches) $('#gv-img').animate([{ transform: 'scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.06) rotate(2deg)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
   }
   $('#gv-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
   $('#gv-count').textContent = `Meme ${v.index + 1}/${v.total}`;
@@ -1032,6 +1053,16 @@ function renderVote(r) {
   const reveal = $('#gv-reveal');
   reveal.classList.toggle('hidden', !revealed);
   if (revealed) reveal.textContent = `${v.authorName} · ${v.points} point${v.points > 1 ? 's' : ''}`;
+  if (moment(r) && revealed) {
+    // Plus le meme a plu, plus ça pète : la note moyenne va de 1 à 5.
+    const love = Math.min(1, v.points / Math.max(1, v.voters * 5));
+    const box = $('#gv-img').getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    FX.title(`+${v.points}`, x, y, { wide: box.width * 0.8, size: 110 + love * 70, color: love > 0.6 ? '#99ff84' : '#ffe579', ms: 1000 });
+    FX.blast(x, y, { n: 14 + love * 50, speed: [180, 420 + love * 500], shapes: love > 0.6 ? ['heart', 'star'] : ['star'], size: [8, 15] });
+    if (love > 0.6) FX.shake($('.vote-stage'), 9);
+    if (love > 0.8) for (const [side, angle] of [[0, -1], [innerWidth, -Math.PI + 1]]) FX.confetti(side, innerHeight, { angle });
+  }
 
   const btns = $('#gv-buttons');
   btns.replaceChildren();
@@ -1042,6 +1073,8 @@ function renderVote(r) {
       const b = el('button', { className: 'vote-btn' + (myVote === i + 1 ? ' on' : ''), textContent: `${i + 1} · ${label}` });
       b.disabled = !canVote;
       b.addEventListener('click', () => {
+        const box = b.getBoundingClientRect();
+        FX.blast(box.left + box.width / 2, box.top, { n: 5 + i * 5, angle: -Math.PI / 2, spread: 1.8, speed: [160, 260 + i * 90], shapes: i > 2 ? ['heart', 'star'] : ['star'] });
         myVote = i + 1;
         send({ t: 'vote', index: v.index, score: i + 1 });
         renderVote(room);
@@ -1064,16 +1097,22 @@ function renderVote(r) {
 function renderResults(r) {
   showStep('play-results');
   const end = r.phase === 'end';
+  const fresh = moment(r);
   $('#gr-title').textContent = end ? 'Fin de la partie' : `Résultats de la manche ${r.round}`;
   const sorted = [...r.players].sort((a, b) => b.score - a.score);
   $('#gr-scores').replaceChildren(...sorted.map((p) => el('li', { className: p.id === myId ? 'me' : '' }, el('span', { textContent: p.name }), el('b', { textContent: `${p.score} pts` }))));
   const podium = $('#gr-podium');
+  if (fresh) for (const box of [podium, $('#gr-scores')]) {
+    box.classList.add('fresh');
+    setTimeout(() => box.classList.remove('fresh'), 1800);
+  }
   podium.replaceChildren();
   podium.classList.toggle('hidden', !end);
   if (end) {
     sorted.slice(0, 3).forEach((p, i) =>
-      podium.append(el('div', { className: `step step-${i + 1}` }, el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pts` }), el('div', { className: 'pplace', textContent: `${i + 1}` })))
+      podium.append(el('div', { className: `step step-${i + 1}` }, el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pts` }), Show.perso(Show.castFor(p.name, p.id === myId ? Show.mine() : ''), i ? 'pret' : 'joie', i ? '' : 'joie'), el('div', { className: 'pplace', textContent: `${i + 1}` })))
     );
+    if (fresh) celebrate(sorted);
   }
   const list = end && r.best ? [{ ...r.best, best: true }] : r.results || [];
   $('#gr-memes').replaceChildren(
@@ -1090,6 +1129,18 @@ function renderResults(r) {
   $('#room-again').classList.toggle('hidden', !isHost);
   $('#room-back').classList.toggle('hidden', !isHost);
   $('#gr-next').textContent = end ? (isHost ? '' : "L'hôte peut relancer une partie.") : r.round >= r.settings.rounds ? 'Podium dans quelques secondes…' : 'Manche suivante dans quelques secondes…';
+}
+
+function celebrate([first, second]) {
+  const tie = second && second.score === first.score;
+  setTimeout(() => {
+    if (room?.phase !== 'end' || document.body.dataset.tab !== 'jeu') return;
+    FX.title(tie ? 'ÉGALITÉ !' : `${first.name.toUpperCase()} GAGNE !`, innerWidth / 2, innerHeight * 0.3, { wide: innerWidth * 0.88, size: 130, ms: 1700, cls: 'won' });
+    for (const delay of [0, 0.7, 1.4]) {
+      FX.confetti(0, innerHeight, { n: 80, angle: -1.05, delay });
+      FX.confetti(innerWidth, innerHeight, { n: 80, angle: -Math.PI + 1.05, delay });
+    }
+  }, 1600);
 }
 
 // ---------- chrono + fille au sablier ----------
@@ -1126,6 +1177,8 @@ setInterval(() => {
   }
   const s = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
   const txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  if (s > 0 && s < 4 && $('#gc-timer').textContent !== txt && room?.phase === 'create' && !submitted && document.body.dataset.tab === 'jeu')
+    FX.title(`${s}`, innerWidth / 2, innerHeight * 0.42, { size: 190, color: '#ff7fae', ms: 480, tilt: s % 2 ? 7 : -7 });
   $('#gc-timer').textContent = txt;
   $('#gv-timer').textContent = txt;
   for (const bar of document.querySelectorAll('.game-bar')) {
