@@ -125,10 +125,8 @@ button.ship.held { z-index: 3; cursor: var(--cur-grabbing, grabbing); filter: dr
 
 /* ---------- pile ou face ---------- */
 .coin-sky { display: grid; justify-items: center; align-items: end; width: 100%; --coin: min(260px, 48cqw); --pad: 4cqw; padding: 15cqw 0 var(--pad); border: 2px solid var(--ink); }
-.coin-air { width: var(--coin); aspect-ratio: 1; perspective: 900px; }
-.coin-flat { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
-.coin-flat img { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; }
-.coin-flat img:last-child { transform: rotateX(180deg); }
+.coin-air { width: var(--coin); aspect-ratio: 1; position: relative; }
+.coin-flat img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .coin-said { font-size: 18px; font-weight: 700; text-align: center; min-height: 1.45em; }
 #duel-stage > .row button { min-width: 130px; }
 

@@ -55,8 +55,6 @@ html.sleep #play-panel *, html.sleep #play-panel *::before, html.sleep #play-pan
 .coin-world img { display: block; width: 100%; }
 .coin-world .fan { width: min(120px, 18cqw); bottom: 3.4cqw; }
 .coin-world .fan.left { left: 4%; } .coin-world .fan.right { right: 4%; }
-.coin-air { position: relative; }
-.coin-flat i { position: absolute; inset: 1.5%; background: #c98a35; border-radius: 50%; }
-.coin-flat img { transform: translateZ(8px); }
-.coin-flat img:last-child { transform: rotateX(180deg) translateZ(8px); }
+.coin-sky.flying :is(.fan,.coin-air) { visibility: hidden; }
+.coin-sky.flying .coin-world { will-change: transform; }
 .step .perso { width: min(88px, 82%); margin: 0 auto -5px; }

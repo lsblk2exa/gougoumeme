@@ -736,14 +736,12 @@ function setupDuel() {
     Show.perso(persoOf(seat), winner == null ? 'pret' : winner === seat ? 'joie' : 'triste', `fan ${k ? 'right' : 'left'}`));
 
   // ===================== PILE OU FACE =====================
-  const coinTurn = (side) => (side === 'pile' ? 180 : 0);
   function paintCoin(s) {
     const { you } = view;
     const last = s.log.at(-1);
-    // La tranche : des disques empilés entre les deux faces.
-    const coin = el('div', { className: 'coin-flat' }, ...[-6, -3, 0, 3, 6].map((z) => Object.assign(el('i'), { style: `transform: translateZ(${z}px)` })),
-      el('img', { src: '/sprites/face.svg' + version, alt: '' }), el('img', { src: '/sprites/pile.svg' + version, alt: '' }));
-    coin.style.transform = `rotateX(${coinTurn(last?.side)}deg)`;
+    // Les deux gravures sont prêtes avant le lancer. Une seule est visible au repos.
+    const coin = el('div', { className: 'coin-flat' }, ...['face', 'pile'].map((side) =>
+      el('img', { src: `/sprites/${side}.svg${version}`, alt: '', hidden: (last?.side || 'face') !== side })));
     const said = last && `${last.seat === you ? 'Tu as dit' : `${view.seats[last.seat]?.name || 'L’autre'} a dit`} ${last.call}, c’est ${last.side}`;
     const buttons = ['pile', 'face'].map((call) => {
       const b = el('button', { type: 'button', className: 'big', textContent: call === 'pile' ? 'Pile' : 'Face', disabled: s.phase === 'end' || s.turn !== you });

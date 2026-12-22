@@ -1,5 +1,5 @@
 'use strict';
-/* global Atelier, Traits, Rounds, FX, el */
+/* global Atelier, Traits, el */
 const Show = (() => {
   const { arc, range, ease, frame, film, actor, oval, poly, label, sprite, ink, gold, pink, lilac, cyan } = Atelier;
   const CAST = Object.keys(Traits).filter((k) => k !== 'props');
@@ -29,7 +29,7 @@ const Show = (() => {
     setPose(node, pose);
     return node;
   }
-  const play = Rounds.play;
+  const play = {};
   const enter = {};
   const seats = (c) => [c.you, 1 - c.you];
   // Unité commune aux plans larges et au téléphone ; les décors seuls débordent du champ.

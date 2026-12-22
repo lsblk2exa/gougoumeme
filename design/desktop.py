@@ -284,8 +284,7 @@ def espace():
     out += move(shape('M-210 60C-250 100-160 110 0 40S250-90 210-70', w=44) + shape('M-210 60C-250 100-160 110 0 40S250-90 210-70', w=24, ink='#ffe579')
                 + ellipse(0, 0, 120, 120, PINK, 13) + shape('M108-40A115 115 0 0 1-50 104A140 140 0 0 0 108-40Z', '#d6509c', 0)
                 + shape('M-112 22C-40 22 60-18 116-44', w=44) + shape('M-112 22C-40 22 60-18 116-44', w=24, ink='#ffe579'), 280, 1230)
-    # Gougou en apesanteur, dans sa bulle.
-    out += move(move(portrait('gougou', 1, 'grab'), -136, -150, .8) + shape('M0-200A200 200 0 1 0 1-200Z', '#8ffff433', 12, '#8ffff4') + shape('M-150-70A170 170 0 0 1-60-152', w=17, ink='#ffffff'), 290, 470, angle=-14)
+    # La bulle et son passager sont mobiles (theatre.py, coin.js).
     out += move(shape('M-150-34H-60V34H-150ZM60-34H150V34H60Z', '#5bbfd8', 11) + line('M-120-34V34M-90-34V34M90-34V34M120-34V34', w=7) + shape('M-46-46H46V46H-46Z', '#fffaff', 11)
                 + line('M0-46V-92', w=11) + ellipse(0, -100, 13, 13, PINK, 9) + ellipse(0, 0, 18, 18, GOLD, 9), 1290, 1720, angle=16)
     out += line('M980 760L1210 650', '#fff3b8', 13) + move(star(34), 960, 772, angle=-20)
