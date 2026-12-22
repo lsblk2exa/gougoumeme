@@ -118,6 +118,7 @@ function showView(v) {
   $('#notes-panel').classList.toggle('hidden', v !== 'notes');
   document.body.dataset.tab = tab;
   duel.seen();
+  if (tab === 'jeu') duel.refresh();
   if (v === 'notes') notes.refresh();
   if (v === 'admin') openAdmin();
   if (v === 'templates') renderAllTemplates();

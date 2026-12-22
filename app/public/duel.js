@@ -29,6 +29,10 @@ function setupDuel() {
       icon: 'coin', label: 'Pile ou face', file: 'pile_ou_face.exe', scene: 'piece', title: 'Pile ou face',
       text: 'Annonce un côté, la pièce tranche. Bien vu, le point est pour toi. Raté, il va à l’autre.',
     },
+    poke: {
+      icon: 'ball', label: 'PokéClicker', file: 'pokeclicker.exe', scene: 'poke', count: 'En solo, sans jamais s’arrêter', title: 'PokéClicker', solo: true,
+      text: 'Capture, élève, combats. Le jeu s’ouvre dans son onglet, et le temps passé loin de lui est rejoué à ton retour.',
+    },
   };
 
   const stage = $('#duel-stage');
@@ -59,7 +63,11 @@ function setupDuel() {
     $('#game-title').textContent = g.title;
     $('#game-text').textContent = g.text;
     $('#play-error').textContent = '';
-    const duo = id !== 'memes';
+    $('#launch-label').textContent = g.solo ? 'Ouvrir ma partie' : 'Créer un salon';
+    $('#room-create .icon').className = `icon ${g.solo ? g.icon : 'plus'}`;
+    for (const el of document.querySelectorAll('#play-home .divider, #play-home .join-row')) el.hidden = !!g.solo;
+    if (g.solo) pokeNews();
+    const duo = id !== 'memes' && !g.solo;
     setting.classList.toggle('hidden', !duo);
     $('#bot-start').classList.toggle('hidden', !duo);
     if (!duo) return;
@@ -67,6 +75,23 @@ function setupDuel() {
     const options = g.levels ? LEVELS : Rules.GOALS.map((n) => [n, `${n} point${n > 1 ? 's' : ''}`]);
     select.replaceChildren(...options.map(([value, textContent]) => el('option', { value, textContent })));
     select.value = localStorage.getItem(g.levels ? 'niveau' : 'points') || (g.levels ? 'normal' : 3);
+  }
+  // Où en est la partie de PokéClicker de ce pseudo.
+  async function pokeNews() {
+    if (!me) return;
+    const { save } = await api('/api/poke').catch(() => ({}));
+    if (game !== 'poke' || !save) return;
+    const min = Math.max(0, Math.round((Date.now() - new Date(save.saved_at)) / 60000));
+    const { caught, badges } = save.resume;
+    const since = min < 2 ? 'elle tourne en ce moment' : `${min < 60 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} jours`} à rattraper`;
+    $('#game-text').textContent = `Ta partie : ${caught} Pokémon, ${badges} badge${badges > 1 ? 's' : ''}, ${since}.`;
+  }
+  function openPoke() {
+    // Le même onglet à chaque fois : s'il tourne déjà, on y retourne sans le recharger.
+    const tab = window.open('', 'pokeclicker');
+    if (!tab) return ($('#play-error').textContent = 'Ton navigateur bloque le nouvel onglet : autorise-le pour gougou.');
+    if (!tab.location.pathname.startsWith('/poke')) tab.location = '/poke/';
+    tab.focus();
   }
   select.addEventListener('change', () => localStorage.setItem(GAMES[game].levels ? 'niveau' : 'points', select.value));
   choose(game);
@@ -760,7 +785,8 @@ function setupDuel() {
     onMessage,
     active: () => !!view,
     game: () => game,
-    create: () => send({ t: 'd:create', kind: game, goal: Number(select.value) || 3, perso: Show.mine() }),
+    create: () => (GAMES[game].solo ? openPoke() : send({ t: 'd:create', kind: game, goal: Number(select.value) || 3, perso: Show.mine() })),
+    refresh: () => GAMES[game].solo && pokeNews(),
     reset: () => view && close(),
     seen: () => (visible() ? view && !busy && !drag && paint() : FX.skip()),
   };

@@ -7,6 +7,7 @@ const setupRealtime = require('./realtime');
 const createGame = require('./game');
 const createWatch = require('./watch');
 const createDuel = require('./duel');
+const setupPoke = require('./poke');
 const { searchYouTube, captionTracks } = createWatch;
 
 const PORT = Number(process.env.PORT || 3000);
@@ -546,6 +547,7 @@ app.get('/vendor/marked.js', (req, res) => res.sendFile(require.resolve('marked'
 app.get('/vendor/purify.js', (req, res) =>
   res.sendFile(path.join(path.dirname(require.resolve('dompurify')), 'purify.es.mjs'))
 );
+setupPoke(app, { pool, auth, wrap, userFromCookie, version: ASSET_V, prod: PROD, host: PUBLIC_HOST });
 app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), { maxAge: '30d' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
 

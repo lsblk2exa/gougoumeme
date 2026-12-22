@@ -293,12 +293,30 @@ def espace():
     return out + f'<rect y="4262" width="{W}" height="138" fill="#bea1f0"/><rect y="4300" width="{W}" height="100" fill="#8c69cc"/>' + line('M-20 4262H1620', w=13)
 
 
-SCENES = {'arcade': arcade, 'cinema': cinema, 'echecs-decor': echecs, 'naval-decor': naval, 'chifoumi-decor': chifoumi, 'piece-decor': pileface}
+def ball(r):
+    k = r / 100
+    return move(ellipse(0, 0, 100, 100, '#fffaff', 0) + shape('M-100 0A100 100 0 0 1 100 0Z', '#ff526f', 0) + shape('M72-58A92 92 0 0 1 92 0H60Q74-26 72-58Z', '#d8325a', 0)
+                + shape('M92 12A93 93 0 0 1-40 84Q48 74 66 12Z', '#d9ccff', 0) + shape('M-66-40Q-50-68-22-78', w=11, ink='#ffd0da')
+                + line('M-96 0H96', w=17) + ellipse(0, 0, 100, 100, 'none', 13) + ellipse(0, 0, 30, 30, '#fffaff', 13) + ellipse(0, 0, 12, 12, '#d9ccff'), k=k)
+
+
+def poke():
+    rng = Random(11)
+    out = sky(W, H, False, 820, 5) + shape('M0 800Q400 720 800 790T1600 760V1200H0Z', '#7ed99a', 0) + shape('M0 930Q500 850 900 930T1600 900V1200H0Z', '#5cc284', 0)
+    tuft = lambda x, y, k: move(shape('M-60 0Q-66-50-86-84Q-46-60-32-24Q-26-80-6-118Q14-70 18-24Q36-66 78-90Q58-46 56 0Z', '#3fae7e', 9), x, y, k)
+    out += ''.join(tuft(x, y, k) for x, y, k in sorted(((rng.randrange(W), rng.randrange(860, 1010), rng.uniform(.6, 1)) for _ in range(16)), key=lambda t: t[1]))
+    out += ellipse(800, 1050, 300, 44, '#2f8d68') + move(ball(290), 800, 780, angle=-9)
+    out += girl('neige', 270, 1120, 1.85) + girl('gougou', 1330, 1120, 1.85, 2, flip=True)
+    out += ''.join(tuft(x, 1215, 1.3) for x in range(-20, 1700, 150))
+    return out + move(star(48), 520, 330, angle=-12) + move(heart(1.5), 1120, 330) + sparks((330, 420, 44), (1330, 440, 50), (820, 300, 40))
+
+
+SCENES = {'arcade': arcade, 'cinema': cinema, 'echecs-decor': echecs, 'naval-decor': naval, 'chifoumi-decor': chifoumi, 'piece-decor': pileface, 'poke-decor': poke}
 
 
 def build(dest):
     OUT.mkdir(exist_ok=True)
-    ICONS.update(cavalier=move(piece('N', True), k=2), main=move(hand('ciseaux'), -4, 2, .68))
+    ICONS.update(cavalier=move(piece('N', True), k=2), main=move(hand('ciseaux'), -4, 2, .68), ball=move(ball(82), 100, 100))
     files = {'icones': (''.join(move(art, 200 * i, 0) for i, art in enumerate(ICONS.values())), 200 * len(ICONS), 200),
              'echecs': (''.join(move(piece(p, w), 100 * i, 100 * j) for j, w in enumerate((True, False)) for i, p in enumerate('KQRBNP')), 600, 200),
              'mains': (''.join(move(hand(k), 300 * i, 0) for i, k in enumerate(('pierre', 'feuille', 'ciseaux'))), 900, 300),

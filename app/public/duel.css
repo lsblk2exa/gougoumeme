@@ -3,11 +3,12 @@
 .naval.scene { background-image: url('/sprites/naval-decor.svg'); }
 .chifoumi { background-image: url('/sprites/chifoumi-decor.svg'); }
 .piece { background-image: url('/sprites/piece-decor.svg'); }
+.poke { background-image: url('/sprites/poke-decor.svg'); }
 
 #play-home { gap: 22px; }
 .games { width: min(944px, 100%); padding-inline: 14px; }
-#game-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-#game-list button { padding: 11px 6px; }
+#game-list { display: grid; grid-template-columns: repeat(6, auto); gap: 9px; }
+#game-list button { padding: 11px 5px; font-size: 15px; gap: 6px; }
 #game-list [aria-pressed=true] { --face: var(--neon); --shade: #5acd73; --light: #eaffca; }
 #play-home .setting { margin: 0; }
 #play-home .setting select { width: 150px; }

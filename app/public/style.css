@@ -151,7 +151,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-
 .bullets { background-position: -220px 0; } .boat { background-position: -240px 0; }
 .coin { background-position: -260px 0; } .robot { background-position: -280px 0; }
 .flag { background-position: -300px 0; } .knight { background-position: -320px 0; }
-.hand { background-position: -340px 0; }
+.hand { background-position: -340px 0; } .ball { background-position: -360px 0; }
 
 /* Bureau et barre des tâches */
 #app-view { display: flex; flex-direction: column; min-height: 100dvh; }

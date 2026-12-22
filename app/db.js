@@ -60,6 +60,21 @@ const MIGRATIONS = [
      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      PRIMARY KEY (meme_id, user_id)
    )`,
+  // PokéClicker : JSON compressé. holder = l'onglet qui a la main, rev = numéro de sauvegarde.
+  `CREATE TABLE IF NOT EXISTS poke_saves (
+     user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     holder TEXT NOT NULL,
+     rev INT NOT NULL DEFAULT 0,
+     data BYTEA,
+     resume JSONB,
+     saved_at TIMESTAMPTZ
+   )`,
+  `CREATE TABLE IF NOT EXISTS poke_history (
+     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     day DATE NOT NULL,
+     data BYTEA NOT NULL,
+     PRIMARY KEY (user_id, day)
+   )`,
 ];
 
 async function migrate() {
