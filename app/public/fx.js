@@ -370,7 +370,10 @@
         stop = start(end);
       });
     };
+    const clean = new Set();
     const self = {
+      get stopped() { return state !== 'live'; },
+      defer(fn) { if (self.stopped) fn(); else clean.add(fn); },
       gone: new Promise((ok) => (leave = ok)),
       wait: (ms) => step((end) => {
         const id = setTimeout(end, ms);
@@ -402,7 +405,9 @@
         if (state !== 'live') return;
         state = next;
         for (const end of [...cuts]) end();
-        if (next === 'dead') leave();
+        for (const fn of clean) fn();
+        clean.clear();
+        leave();
       },
       end() {
         scenes.delete(self);
@@ -415,7 +420,7 @@
     for (const node of layer.querySelectorAll('.fx-title')) node.remove();
     if (!scenes.size) return;
     parts = parts.filter((p) => !p.flight);
-    for (const s of [...scenes]) s.cut('fast');
+    for (const s of [...scenes]) s.cut('dead');
   }
   function clear() {
     for (const s of [...scenes]) s.cut('dead');
@@ -428,7 +433,13 @@
   // Un clic n'attend jamais la fin d'une animation.
   document.addEventListener('pointerdown', skip, true);
   document.addEventListener('keydown', (e) => e.key === 'Escape' && skip());
-  document.addEventListener('visibilitychange', () => document.hidden && skip());
+  document.addEventListener('visibilitychange', () => {
+    document.documentElement.classList.toggle('sleep', document.hidden);
+    if (document.hidden) skip();
+  });
+  calm.addEventListener('change', skip);
+  window.addEventListener('resize', skip);
+  window.addEventListener('scroll', skip);
 
   window.FX = {
     calm, PARTY, rnd, pick, clamp, out, add, draw, blast, ring, smoke, boom, splash, confetti, zap, rays, shell,

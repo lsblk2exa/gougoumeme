@@ -42,13 +42,14 @@ les codes de tous les jeux : le serveur répond quel jeu correspond.
 - **Ordi** : aux échecs, recherche alpha-bêta dans `chess-worker.js` (1,4 s au plus en
   Difficile). À la bataille navale, carte de probabilités, sans accès à ta flotte.
   La partie en cours survit à un rechargement grâce à `sessionStorage`.
-- **Spectacle** : `public/fx.js` dessine les effets (particules encrées, explosions, gros titres,
-  secousses) sur un calque au-dessus de la page ; `public/show.js` met en scène chaque jeu,
-  l’écran « VS », la victoire et la défaite. `duel.js` fait passer les états un par un :
-  `reveal()` affiche la scène, `tell()` le score. Un clic ou Échap termine l’animation en cours.
-  Rien ne joue si l’onglet est caché ou si le système demande moins d’animations.
-  Les compagnons en grand (`sprites/perso-*.svg`) viennent de `design/casting.py`, et chaque
-  joueur envoie le sien au salon.
+- **Spectacle** : `public/fx.js` gère les interruptions. `atelier.js` dessine dans un cadre
+  limité à la fenêtre du jeu, à partir du temps écoulé et non du nombre d’images. `show.js`
+  dirige les deux pantins du VS, le couronnement, le nuage et la réconciliation. Pour changer
+  les calques des personnages et les accessoires, voir `design/casting.py` et relancer
+  `python3 design/theatre.py` (tracés vectoriels de `public/sprites/traits.js`).
+  `duel.js` présente les états un par un : `reveal()` affiche le plateau, `tell()` le score.
+  Un clic ou Échap coupe la scène. L’onglet caché et la réduction du mouvement passent
+  directement à l’état final.
 - **Tests** : `cd app && node --test`, lancé aussi par GitHub Actions. Les comptages de
   positions d’échecs viennent de chessprogramming.org.
 

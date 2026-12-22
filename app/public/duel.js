@@ -244,16 +244,18 @@ function setupDuel() {
     if (live && opening && s.phase !== 'end' && !played(s) && !s.ready?.[you] && !s.picks?.some(Boolean)) {
       paint();
       await run(Show.intro, null, { line: opener() });
-    } else if (live && old && played(s) === played(old) + 1) await run(Show.play[kind], old);
-    else paint();
-    if (view === next && live && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
+    } else if (live && old && played(s) === played(old) + 1) {
+      if (await run(Show.play[kind], old)) return;
+    } else paint();
+    if (view === next && live && visible() && !queue.length && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
   }
   async function run(number, old, extra) {
     const scene = FX.scene();
     const shown = view;
     let [seen, told] = Array(2).fill(number !== Show.play[view.kind]);
     const c = {
-      scene, old, s: view.state, you: view.you, kind: view.kind, react,
+      scene, old, s: view.state, you: view.you, kind: view.kind,
+      react: (seat, pose) => react(scene, seat, pose),
       names: view.seats.map((p) => p?.name || 'L’autre'),
       persos: [0, 1].map(persoOf),
       // La scène d'abord, le résultat ensuite : tell() peut attendre la fin du suspense.
@@ -271,16 +273,20 @@ function setupDuel() {
       },
       ...extra,
     };
+    const guard = setTimeout(() => scene.cut('dead'), 9000);
+    scene.defer(() => clearTimeout(guard));
     try {
-      await Promise.race([number(c, extra), scene.gone, wait(9000)]);
+      await Promise.race([number(c, extra), scene.gone]);
     } catch (e) {
       console.error(e);
     }
-    scene.cut('fast');
+    const interrupted = scene.stopped;
+    scene.cut('dead');
     scene.end();
     if (view !== shown) return;
-    if (!seen) paintStage();
+    if (!seen || (interrupted && old && number !== Show.finale)) paintStage();
     if (!told) paintInfo();
+    return interrupted;
   }
   function opener() {
     const { kind, state: s, you, goal } = view;
@@ -291,23 +297,18 @@ function setupDuel() {
 
   // Chaque joueur a son compagnon, qui réagit dans la liste des joueurs.
   let faces = ['pret', 'pret'];
-  const moods = [0, 0];
   const persoOf = (i) => {
     const p = view.seats[i];
     return Show.castFor(p?.name || '', i === view.you ? Show.mine() : p?.perso);
   };
-  function react(seat, pose, ms = 1400) {
+  function react(scene, seat, pose) {
     const face = () => document.querySelector(`.duel-face[data-seat="${seat}"]`);
-    clearTimeout(moods[seat]);
     faces[seat] = pose;
     Show.setPose(face(), pose);
-    face()?.animate(pose === 'joie'
-      ? [{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }]
-      : [{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: pose === 'joie' ? 260 : 130, iterations: 3 });
-    moods[seat] = setTimeout(() => {
+    scene.defer(() => {
       faces[seat] = 'pret';
       Show.setPose(face(), 'pret');
-    }, ms);
+    });
   }
 
   const foeName = () => view.seats[1 - view.you]?.name || 'L’autre';
