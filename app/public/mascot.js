@@ -16,7 +16,7 @@
   // Une seule requête d'image par personnage, y compris les gestes peu fréquents.
   let cursorSet, generation = 0, timer;
   async function selectCursor(manifest, index) {
-    const { names, roles, size } = manifest;
+    const { names, roles, size, density } = manifest;
     const name = names[index];
     const current = ++generation;
     clearTimeout(timer);
@@ -33,17 +33,22 @@
       for (const role of Object.keys(roles)) root.style.removeProperty(`--cur-${role}`);
       return;
     }
-    const sheet = await image(`/cursors/${name}.png`).catch(() => null);
+    const sheet = await image(`/cursors/${name}.webp`).catch(() => null);
     if (!sheet || current !== generation) return;
     const tile = document.createElement('canvas');
-    tile.width = tile.height = size;
+    // Planche en double densité : nette sur écran Retina, réduite proprement ailleurs.
+    const sharp = CSS.supports('cursor', 'image-set(url("a.png") 2x) 1 1, auto');
+    const side = size * density;
+    tile.width = tile.height = sharp ? side : size;
     const ctx = tile.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
     const tracks = Object.entries(roles).map(([role, { row, hx, hy, d }]) => {
       const fallback = { normal: 'auto', link: 'pointer' }[role] || role;
       const frames = d.map((delay, i) => {
-        ctx.clearRect(0, 0, size, size);
-        ctx.drawImage(sheet, i * size, row * size, size, size, 0, 0, size, size);
-        return `url("${tile.toDataURL()}") ${hx} ${hy}, ${fallback}`;
+        ctx.clearRect(0, 0, tile.width, tile.height);
+        ctx.drawImage(sheet, i * side, row * side, side, side, 0, 0, tile.width, tile.height);
+        const url = `url("${tile.toDataURL()}")`;
+        return `${sharp ? `image-set(${url} ${density}x)` : url} ${hx} ${hy}, ${fallback}`;
       });
       return { variable: `--cur-${role}`, d, frames, i: 0, next: 0 };
     });
@@ -76,32 +81,35 @@
     pick();
   }).catch(() => {}); // curseurs natifs si le manifeste est inaccessible
 
-  // Seul le sable est variable. Les deux ampoules du dessin contiennent chacune
-  // 23 grains, du goulot vers le bord en haut, du fond vers le centre en bas.
-  function sand(ctx, [x, y, angle], fraction, tick) {
-    const count = Math.round(23 * Math.min(1, Math.max(0, fraction)));
+  // Seul le sable est variable. Dans une ampoule en pointe, la surface suit le carré
+  // de la hauteur : la racine garde un débit régulier.
+  const BULB = 5.8;
+  function sand(ctx, [x, y, angle], fraction) {
+    const f = Math.min(1, Math.max(0, fraction));
+    const level = BULB * Math.sqrt(f);
     ctx.save();
-    ctx.translate(x + 0.5, y + 0.5);
+    ctx.translate(x, y);
     ctx.rotate(angle * Math.PI / 180);
-    ctx.translate(-0.5, -0.5);
-    ctx.fillStyle = '#f78b32';
+    ctx.fillStyle = '#f7a03c';
     for (const side of [-1, 1]) {
-      let left = side < 0 ? count : 23 - count;
-      for (let row = 1; row <= 5 && left; row++) {
-        const level = side < 0 ? row : 6 - row;
-        const half = Math.min(level - 1, 3);
-        const n = Math.min(left, 2 * half + 1);
-        ctx.fillRect(-Math.floor(n / 2), side * level, n, 1);
-        left -= n;
-      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-0.5, 0);
+      ctx.bezierCurveTo(-0.9, side * 2.4, -4, side * 2.8, -4, side * BULB);
+      ctx.lineTo(4, side * BULB);
+      ctx.bezierCurveTo(4, side * 2.8, 0.9, side * 2.4, 0.5, 0);
+      ctx.clip();
+      if (side < 0) ctx.fillRect(-4, -level, 8, level);
+      else ctx.fillRect(-4, level, 8, BULB - level);
+      ctx.restore();
     }
-    if (count && count < 23) ctx.fillRect(0, tick % 3, 1, 1);
+    if (f > 0 && f < 1) ctx.fillRect(-0.2, 0, 0.4, level);
     ctx.restore();
   }
 
   let artwork;
   function createStage(canvas) {
-    if (!artwork) artwork = Promise.all([image('/sprites/tika.png'), fetch('/sprites/tika.json' + version).then((r) => r.json())]);
+    if (!artwork) artwork = Promise.all([image('/sprites/tika.webp'), fetch('/sprites/tika.json' + version).then((r) => r.json())]);
     let sheet, meta;
     artwork.then((pair) => { [sheet, meta] = pair; }).catch(() => {});
     const ctx = canvas.getContext('2d');
@@ -113,11 +121,11 @@
     }
     function tick(dt, fraction, urgent, phase, celebrate) {
       if (!meta || !canvas.clientHeight) return;
-      const { w, h, rows, anchor, foot } = meta;
+      const { w, h, k, rows, anchor, foot } = meta;
       const width = Math.round(canvas.clientWidth * h / canvas.clientHeight);
-      if (canvas.width !== width || canvas.height !== h) {
-        canvas.width = width;
-        canvas.height = h;
+      if (canvas.width !== width * k) {
+        canvas.width = width * k;
+        canvas.height = h * k;
       }
       if (phase !== st.phase) {
         st.phase = phase;
@@ -161,19 +169,20 @@
       st.x = Math.min(width - anchor, Math.max(anchor, st.x));
       const { row, ms, glass } = rows[st.mode];
       const i = Math.floor(st.t / ms) % glass.length;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.clearRect(0, 0, width, h);
       ctx.save();
-      ctx.translate(Math.round(st.x), 0);
+      ctx.translate(st.x, 0);
       ctx.scale(st.dir, 1);
       ctx.fillStyle = '#44306a55';
       ctx.beginPath();
       ctx.ellipse(st.mode === 'pickup' ? i * 2 : 0, foot, 13, 2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.translate(-anchor, 0);
-      ctx.drawImage(sheet, i * w, row * h, w, h, 0, 0, w, h);
+      ctx.drawImage(sheet, i * w * k, row * h * k, w * k, h * k, 0, 0, w, h);
       // Au départ le sable est en bas. La planche revient à 0° après le demi-tour.
       const upsideDown = st.mode === 'flip' && i < glass.length - 2;
-      sand(ctx, glass[i], upsideDown ? 1 - fraction : fraction, Math.floor(st.t / 100));
+      sand(ctx, glass[i], upsideDown ? 1 - fraction : fraction);
       ctx.restore();
     }
     return { tick, st };
