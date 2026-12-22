@@ -62,10 +62,30 @@ def props():
                 + shape('M-59-23Q-42-61 0-69Q-19-53-5-23Q-33-40-59-23ZM59-23Q42-61 0-69Q19-53 5-23Q33-40 59-23Z', '#fffaff', 0))
 
 
+def chifoumi():
+    from desktop import hand
+    out = {}
+    for i, sign in enumerate(('pierre', 'feuille', 'ciseaux')):
+        for side, colors in enumerate([('#ff84c7','#d6509c'), ('#b9a0ff','#8166d0')]):
+            out[f'hand{side}{i}'] = move(hand(sign, *colors), -150, -150)
+    out['rock'] = (shape('M-87 16L-69-41L-23-73L38-61L81-17L89 30L45 65L-44 66L-83 43Z', '#9284c6', 8)
+                   + shape('M-80 17L-65-37L-21-68L32-57L-13-41L-31 2Z', '#d2caff', 0)
+                   + shape('M-73 43L-14 40L42 18L76-16L84 29L44 60L-43 62Z','#5d5096',0)
+                   + shape('M-27 4L-10-37L36-50M-65 25L-41 27L-34 40',w=6,ink='#7061a0'))
+    out['paper'] = (shape('M-80-84H43L80-48V84H-80Z','#fffaff',7) + shape('M43-84V-48H80Z','#92f5ff',6)
+                    + shape('M-54-43H3M-54-18H54M-54 7H54M-54 32H41M-54 57H20',w=7,ink='#aca2e9'))
+    out['blade'] = (shape('M-40-8L105-8Q95 9 44 11L-42 9Z','#afeaff',7)
+                    + shape('M4-4H93L62 3H4Z','#fff',0) + ellipse(-59,0,29,23,'#ff84c7',7) + ellipse(-60,0,14,10,'#fffaff',6))
+    out['bolt'] = ellipse(0,0,13,13,'#ffe579',6) + shape('M-5 5L5-5',w=4)
+    out['fold'] = (shape('M-101-75L-5-23L29 69H-101Z','#fffaff',6) + shape('M-99-68L-16-16L-96 43Z','#c6bdff',0))
+    out['knot'] = cast.bow('#ff84c7','#d6509c')
+    return out
+
+
 def build():
     data = {n: doll(n) for n in cast.CAST}
     from desktop import piece, side_ship, cloud
-    art = props()
+    art = {**props(), **chifoumi()}
     for i, colors in enumerate([('#b9a0ff','#8065d0'), ('#ff9fd0','#e0609f'), ('#ffe579','#e0a545'), ('#92f5ff','#49bbda'), ('#fffaff','#b9a0ff')]):
         art['hull'+str(i)] = side_ship(*colors)
     art['hullUnknown'] = side_ship('#c6d9fc','#8a81cf')

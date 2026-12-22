@@ -44,7 +44,11 @@ html.sleep #play-panel *, html.sleep #play-panel *::before, html.sleep #play-pan
 .fan.right { right: 6px; scale: -1 1; }
 .fists .fist-side { z-index: 1; }
 .fists strong { position: relative; z-index: 2; }
-.clash strong, .clash .fist-side span { visibility: hidden; }
+.clash > * { visibility: hidden; }
+.fist-side.set .fist { animation: pulse-fist .58s ease-in-out infinite alternate; animation-delay: var(--now); }
+@keyframes pulse-fist { to { translate: 0 -6%; } }
+.fist-picks button:not(:disabled):hover .fist { transform: rotate(-9deg) translateY(-4%); }
+.fist-picks .fist { transition: transform .19s var(--ease); }
 .coin-sky { position: relative; background: #17134a; }
 .coin-view { position: absolute; inset: 0; overflow: hidden; }
 .coin-world { position: absolute; inset: auto 0 0; }
