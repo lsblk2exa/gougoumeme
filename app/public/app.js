@@ -118,6 +118,7 @@ function showView(v) {
   $('#notes-panel').classList.toggle('hidden', v !== 'notes');
   document.body.dataset.tab = tab;
   duel.seen();
+  tickClock();
   if (tab === 'jeu') duel.refresh();
   if (v === 'notes') notes.refresh();
   if (v === 'admin') openAdmin();
@@ -897,11 +898,14 @@ function moment(r) {
   lastMoment = key;
   return fresh && !document.hidden && !FX.calm.matches && !$('#play-panel').classList.contains('hidden');
 }
-const middle = () => [innerWidth / 2, innerHeight / 2];
-
 function renderRoom(r) {
+  if (room && (r?.code !== room.code || r.phase !== room.phase || r.vote?.index !== room.vote?.index)) FX.skip();
   room = r;
   if (!r) {
+    endAt = 0;
+    tickClock();
+    lastRound = lastMemeId = -1;
+    lastMoment = '';
     sessionStorage.removeItem('room');
     return showStep(duel.active() ? 'play-duel' : 'play-home');
   }
@@ -911,6 +915,7 @@ function renderRoom(r) {
   if (r.remaining != null) trackPhase(r);
   if (r.remaining != null) endAt = Date.now() + r.remaining;
   else endAt = 0;
+  tickClock();
   // si on était ailleurs (studio, galerie), on revient sur le jeu quand une partie démarre
   if (r.phase !== 'lobby' && r.phase !== 'end' && $('#play-panel').classList.contains('hidden')) showView('play');
 
@@ -987,18 +992,16 @@ $('#copy-link').addEventListener('click', async () => {
 // ---------- création ----------
 function renderCreate(r) {
   showStep('play-create');
-  if (r.round !== lastRound) {
+  const last = r.round === r.settings.rounds && r.round > 1;
+  $('#gc-round').textContent = last ? 'Dernière manche' : `Manche ${r.round}/${r.settings.rounds}`;
+  $('#gc-round').classList.toggle('last', last);
+  const first = r.round !== lastRound;
+  if (first) {
     lastRound = r.round;
     submitted = false;
-    if (moment(r)) {
-      const [x, y] = middle();
-      FX.rays({ x: 0, y: 0, w: innerWidth, h: innerHeight }, x, y, { life: 0.5 });
-      FX.title(r.round === r.settings.rounds && r.round > 1 ? 'DERNIÈRE MANCHE !' : `MANCHE ${r.round} !`, x, y, { wide: innerWidth * 0.86, size: 130, ms: 900 });
-      FX.blast(x, y, { n: 34, speed: [260, 820], size: [8, 16] });
-    }
   }
-  $('#gc-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
   updateCreateBar();
+  if (first && moment(r)) MemeShow.round(last);
 }
 function updateCreateBar() {
   if (!room) return;
@@ -1017,10 +1020,7 @@ function submitMeme() {
   if (submitted || !image || !room) return;
   submitted = true;
   updateCreateBar();
-  if (!FX.calm.matches) {
-    FX.title('C’EST PARTI !', innerWidth / 2, innerHeight * 0.45, { wide: innerWidth * 0.8, size: 96, color: '#99ff84', ms: 600 });
-    FX.confetti(innerWidth / 2, innerHeight, { n: 50 });
-  }
+  MemeShow.post();
   send({ t: 'submit', data: exportImage(0.85), width: canvas.width, height: canvas.height, template_name: tplName });
 }
 $('#gc-submit').addEventListener('click', submitMeme);
@@ -1029,6 +1029,7 @@ $('#gc-reroll').addEventListener('click', () => {
 });
 function renderWaitSpectator(r) {
   showStep('play-create');
+  $('#gc-round').classList.remove('last');
   $('#gc-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
   $('#gc-wait').classList.remove('hidden');
   $('#gc-wait').textContent = 'Partie en cours : tu joues à la prochaine manche.';
@@ -1041,11 +1042,11 @@ function renderWaitSpectator(r) {
 function renderVote(r) {
   showStep('play-vote');
   const v = r.vote;
+  const fresh = moment(r);
   if (v.memeId !== lastMemeId) {
     lastMemeId = v.memeId;
     myVote = null;
     $('#gv-img').src = `/m/${v.memeId}`;
-    if (!FX.calm.matches) $('#gv-img').animate([{ transform: 'scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.06) rotate(2deg)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
   }
   $('#gv-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
   $('#gv-count').textContent = `Meme ${v.index + 1}/${v.total}`;
@@ -1053,16 +1054,10 @@ function renderVote(r) {
   const mine = v.mine;
   const reveal = $('#gv-reveal');
   reveal.classList.toggle('hidden', !revealed);
-  if (revealed) reveal.textContent = `${v.authorName} · ${v.points} point${v.points > 1 ? 's' : ''}`;
-  if (moment(r) && revealed) {
-    // Plus le meme a plu, plus ça pète : la note moyenne va de 1 à 5.
-    const love = Math.min(1, v.points / Math.max(1, v.voters * 5));
-    const box = $('#gv-img').getBoundingClientRect();
-    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-    FX.title(`+${v.points}`, x, y, { wide: box.width * 0.8, size: 110 + love * 70, color: love > 0.6 ? '#99ff84' : '#ffe579', ms: 1000 });
-    FX.blast(x, y, { n: 14 + love * 50, speed: [180, 420 + love * 500], shapes: love > 0.6 ? ['heart', 'star'] : ['star'], size: [8, 15] });
-    if (love > 0.6) FX.shake($('.vote-stage'), 9);
-    if (love > 0.8) for (const [side, angle] of [[0, -1], [innerWidth, -Math.PI + 1]]) FX.confetti(side, innerHeight, { angle });
+  if (revealed) {
+    // Les abstentions ne font pas baisser la moyenne des votes reçus.
+    const score = v.votes ? `${(v.points / v.votes).toLocaleString('fr', { maximumFractionDigits: 1 })}/5` : 'Sans vote';
+    reveal.replaceChildren(`${v.authorName} · ${v.points} point${v.points > 1 ? 's' : ''}`, el('span', { className: 'average', textContent: score }));
   }
 
   const btns = $('#gv-buttons');
@@ -1074,11 +1069,10 @@ function renderVote(r) {
       const b = el('button', { className: 'vote-btn' + (myVote === i + 1 ? ' on' : ''), textContent: `${i + 1} · ${label}` });
       b.disabled = !canVote;
       b.addEventListener('click', () => {
-        const box = b.getBoundingClientRect();
-        FX.blast(box.left + box.width / 2, box.top, { n: 5 + i * 5, angle: -Math.PI / 2, spread: 1.8, speed: [160, 260 + i * 90], shapes: i > 2 ? ['heart', 'star'] : ['star'] });
         myVote = i + 1;
         send({ t: 'vote', index: v.index, score: i + 1 });
         renderVote(room);
+        MemeShow.vote();
       });
       btns.append(b);
     });
@@ -1092,6 +1086,10 @@ function renderVote(r) {
       : myVote
         ? `Vote enregistré (${v.votes}/${v.voters})`
         : `Note ce meme (${v.votes}/${v.voters} votes)`;
+  if (fresh) {
+    if (revealed) MemeShow.note(v.votes ? v.points / v.votes : 0);
+    else MemeShow.arrive();
+  }
 }
 
 // ---------- résultats ----------
@@ -1099,21 +1097,17 @@ function renderResults(r) {
   showStep('play-results');
   const end = r.phase === 'end';
   const fresh = moment(r);
+  if (!fresh) FX.skip(); // une arrivée ou un départ remplace les marches
   $('#gr-title').textContent = end ? 'Fin de la partie' : `Résultats de la manche ${r.round}`;
   const sorted = [...r.players].sort((a, b) => b.score - a.score);
   $('#gr-scores').replaceChildren(...sorted.map((p) => el('li', { className: p.id === myId ? 'me' : '' }, el('span', { textContent: p.name }), el('b', { textContent: `${p.score} pts` }))));
   const podium = $('#gr-podium');
-  if (fresh) for (const box of [podium, $('#gr-scores')]) {
-    box.classList.add('fresh');
-    setTimeout(() => box.classList.remove('fresh'), 1800);
-  }
   podium.replaceChildren();
   podium.classList.toggle('hidden', !end);
   if (end) {
     sorted.slice(0, 3).forEach((p, i) =>
-      podium.append(el('div', { className: `step step-${i + 1}` }, el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pts` }), Show.perso(Show.castFor(p.name, p.id === myId ? Show.mine() : ''), i ? 'pret' : 'joie', i ? '' : 'joie'), el('div', { className: 'pplace', textContent: `${i + 1}` })))
+      podium.append(el('div', { className: `step step-${i + 1}` }, el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pts` }), Show.perso(Show.castFor(p.name, p.id === myId ? Show.mine() : ''), p.score === sorted[0].score ? 'joie' : 'pret'), el('div', { className: 'pplace', textContent: `${sorted.findIndex((q) => q.score === p.score) + 1}` })))
     );
-    if (fresh) celebrate(sorted);
   }
   const list = end && r.best ? [{ ...r.best, best: true }] : r.results || [];
   $('#gr-memes').replaceChildren(
@@ -1130,18 +1124,7 @@ function renderResults(r) {
   $('#room-again').classList.toggle('hidden', !isHost);
   $('#room-back').classList.toggle('hidden', !isHost);
   $('#gr-next').textContent = end ? (isHost ? '' : "L'hôte peut relancer une partie.") : r.round >= r.settings.rounds ? 'Podium dans quelques secondes…' : 'Manche suivante dans quelques secondes…';
-}
-
-function celebrate([first, second]) {
-  const tie = second && second.score === first.score;
-  setTimeout(() => {
-    if (room?.phase !== 'end' || document.body.dataset.tab !== 'jeu') return;
-    FX.title(tie ? 'ÉGALITÉ !' : `${first.name.toUpperCase()} GAGNE !`, innerWidth / 2, innerHeight * 0.3, { wide: innerWidth * 0.88, size: 130, ms: 1700, cls: 'won' });
-    for (const delay of [0, 0.7, 1.4]) {
-      FX.confetti(0, innerHeight, { n: 80, angle: -1.05, delay });
-      FX.confetti(innerWidth, innerHeight, { n: 80, angle: -Math.PI + 1.05, delay });
-    }
-  }, 1600);
+  if (fresh) MemeShow.results(end, sorted);
 }
 
 // ---------- chrono + fille au sablier ----------
@@ -1170,7 +1153,11 @@ function animGirls(now) {
   requestAnimationFrame(animGirls);
 }
 requestAnimationFrame(animGirls);
-setInterval(() => {
+let clockTimer;
+document.addEventListener('visibilitychange', tickClock);
+function tickClock() {
+  clearTimeout(clockTimer);
+  if (document.hidden || document.body.dataset.tab !== 'jeu') return;
   if (!endAt) {
     $('#gc-timer').textContent = '';
     $('#gv-timer').textContent = '';
@@ -1178,15 +1165,15 @@ setInterval(() => {
   }
   const s = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
   const txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  if (s > 0 && s < 4 && $('#gc-timer').textContent !== txt && room?.phase === 'create' && !submitted && document.body.dataset.tab === 'jeu')
-    FX.title(`${s}`, innerWidth / 2, innerHeight * 0.42, { size: 190, color: '#ff7fae', ms: 480, tilt: s % 2 ? 7 : -7 });
+  if (s > 0 && s < 4 && $('#gc-timer').textContent !== txt && room?.phase === 'create' && !submitted) MemeShow.count(s);
   $('#gc-timer').textContent = txt;
   $('#gv-timer').textContent = txt;
   for (const bar of document.querySelectorAll('.game-bar')) {
     bar.querySelector('.timer').classList.toggle('urgent', s <= 10);
-    bar.style.setProperty('--time', `${Math.min(100, 100 * (endAt - Date.now()) / phaseTotal)}%`);
+    bar.style.setProperty('--time', FX.clamp((endAt - Date.now()) / phaseTotal));
   }
-}, 250);
+  if (s) clockTimer = setTimeout(tickClock, 250);
+}
 
 // ===================== ADMIN =====================
 const adminSel = new Set();

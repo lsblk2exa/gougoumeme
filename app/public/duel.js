@@ -192,7 +192,7 @@ function setupDuel() {
   }
   function close() {
     queue.length = 0;
-    FX.clear();
+    FX.skip();
     faces = ['pret', 'pret'];
     view = local = null;
     notice = '';
@@ -246,7 +246,7 @@ function setupDuel() {
     if (opening) {
       selected = null;
       draft = null;
-      FX.clear();
+      FX.skip();
       faces = ['pret', 'pret'];
       if (room) leaveRoom(); // un seul jeu à la fois
       if (next.state) notice = '';
@@ -289,7 +289,7 @@ function setupDuel() {
       },
       ...extra,
     };
-    const guard = setTimeout(() => scene.cut('dead'), 9000);
+    const guard = setTimeout(scene.end, 9000);
     scene.defer(() => clearTimeout(guard));
     try {
       await Promise.race([number(c, extra), scene.gone]);
@@ -297,7 +297,6 @@ function setupDuel() {
       console.error(e);
     }
     const interrupted = scene.stopped;
-    scene.cut('dead');
     scene.end();
     if (view !== shown) return;
     if (!seen || (interrupted && old && number !== Show.finale)) paintStage();

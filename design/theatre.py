@@ -88,6 +88,9 @@ def build():
     art = {**props(), **chifoumi()}
     for i, colors in enumerate([('#b9a0ff','#8065d0'), ('#ff9fd0','#e0609f'), ('#ffe579','#e0a545'), ('#92f5ff','#49bbda'), ('#fffaff','#b9a0ff')]):
         art['hull'+str(i)] = side_ship(*colors)
+    art['mail'] = (shape('M-52-33H52V33H-52Z','#fffaff',7) + shape('M-51 32L0-10L51 32Z','#ffc7ea',5)
+                   + shape('M-52-33L0 8L52-33Z','#92f5ff',6) + move(heart(.45),0,3))
+    art['flag'] = shape('M-38 39V-42M-36-38Q-17-52 2-36Q21-24 41-40V4Q21 20 2 6Q-17-9-36 4Z','#ffe579',7)
     art['bubble'] = ellipse(0,0,96,96,'#92f5ff33',6) + shape('M-78-30Q-66-65-32-76M58 54L68 38', w=9, ink='#fff')
     art['impact'] = shape('M-15 0L-96 14L-81 19L-187 31L-112 17L-128 12ZM-119 22L-152 45L-110 23Z',INK,0)
     art['chips'] = shape('M-15-9L5-15L19-2L13 14L-8 12Z','#b9a0ff',4) + shape('M-10-7L5-11L13-5L0-4Z','#fffaff',0)

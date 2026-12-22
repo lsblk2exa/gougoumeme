@@ -1,12 +1,10 @@
 /* Les dessins sont découpés au cadre du jeu, jamais à celui du navigateur. */
 @font-face { font-family: 'M PLUS Black'; src: url('/fonts/MPlusRounded-Black.woff2') format('woff2'); font-weight: 900; font-display: swap; }
 #fx { position: fixed; inset: 0; z-index: 30; pointer-events: none; contain: strict; }
-#fx > * { position: absolute; }
-#fx > canvas { inset: 0; width: 100%; height: 100%; }
-#fx > .shot { inset: auto; }
-.fx-title { translate: -50% -50%; rotate: var(--tilt); font: 900 60px/1 'M PLUS Black', var(--text); white-space: nowrap; }
-.fx-title .ink { position: absolute; inset: 0; color: #2a1b47; -webkit-text-stroke: .23em #2a1b47; }
-.fx-title .fill { position: relative; color: var(--c); }
+#fx > .shot { position: absolute; }
+.podium, .vote-stage, .game-bar { overflow: clip; }
+#gv-reveal .average { display: inline-block; margin-left: .5em; padding-inline: .5em; color: #2a1b47; background: #ffe579; text-shadow: none; font-size: .88em; }
+#gc-round.last { background: #ffe579; }
 .perso { display: block; height: auto; aspect-ratio: 378 / 400; pointer-events: none; }
 .players .duel-face { flex: none; width: 38px; margin: -4px 0 -4px -4px; }
 @media (max-width: 850px) { .players .duel-face { width: 34px; } }

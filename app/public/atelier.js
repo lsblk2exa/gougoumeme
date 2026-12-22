@@ -32,9 +32,9 @@ const Atelier = (() => {
     g.scale(canvas.width / w, canvas.height / h);
     g.lineJoin = g.lineCap = 'round';
     let id;
-    scene.defer(() => { cancelAnimationFrame(id); canvas.remove(); });
     const start = performance.now();
     return new Promise((resolve, reject) => {
+      scene.defer(() => { cancelAnimationFrame(id); canvas.remove(); resolve(); });
       function tick(now) {
         if (scene.stopped) return;
         const t = Math.max(0, (now - start) / 1000);

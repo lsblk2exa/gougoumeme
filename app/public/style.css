@@ -342,12 +342,12 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .setting select { width: 108px; padding: 7px; }
 .lobby-actions { justify-content: center; flex-wrap: wrap; }
 .game-bar { position: relative; z-index: 3; gap: 14px; padding: 10px 14px 13px; }
-.game-bar::after { content: ''; position: absolute; left: 3px; bottom: 3px; width: clamp(0px, var(--time,100%), 100% - 6px); height: 5px; background: repeating-linear-gradient(90deg, var(--cyan) 0 14px, transparent 14px 17px); }
-.game-bar:has(.urgent)::after { background-color: var(--pink); background-image: none; }
+.game-bar::after { content: ''; position: absolute; left: 3px; right: 3px; bottom: 3px; height: 5px; background: var(--cyan); transform-origin: left; transform: scaleX(var(--time,1)); }
+.game-bar:has(.urgent)::after { background: var(--pink); }
 .pill { color: var(--black); background: var(--neon); padding: 4px 9px; font-size: 14px; font-weight: 700; }
 .tpl-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: white; }
 .timer { font: 28px/1.1 var(--mono); color: var(--neon); }
-.timer.urgent { color: #ff8aa9; animation: blink .7s ease-in-out infinite; }
+.timer.urgent { color: #ff8aa9; }
 .wait { width: min(640px, 100%); margin: 40px auto 0; text-align: center; font-size: 20px; }
 :is(#play-create, #play-vote) { flex: 1; display: flex; flex-direction: column; gap: 16px; }
 .game-editor { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 20px; }
@@ -362,7 +362,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 #gv-img { min-height: 0; width: 100%; height: 55dvh; max-width: 100%; max-height: 55dvh; margin-block: auto; object-fit: contain; }
 .vote-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .vote-btn.on { opacity: 1; filter: none; }
-.reveal { font-size: 22px; font-weight: 700; color: var(--edge); text-shadow: 2px 2px var(--cyan); animation: open .3s var(--ease); overflow-wrap: anywhere; text-align: center; }
+.reveal { font-size: 22px; font-weight: 700; color: var(--edge); text-shadow: 2px 2px var(--cyan); overflow-wrap: anywhere; text-align: center; }
 .results { width: min(1100px, 100%); text-align: center; }
 .outcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 28%); gap: 18px; align-items: center; }
 .outcome:has(.podium:not(.hidden)) { grid-template-columns: 1.2fr 1fr 1fr; }
@@ -377,8 +377,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .step { flex: 1; min-width: 0; }
 .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pscore { margin-bottom: 7px; font-size: 14px; }
-.pplace { font: 34px var(--mono); display: grid; place-items: center; border: 3px solid var(--edge); box-shadow: var(--bevel); text-shadow: 2px 2px white; animation: rise .55s var(--ease); transform-origin: bottom; }
-@keyframes rise { from { transform: scaleY(.1); } }
+.pplace { font: 34px var(--mono); display: grid; place-items: center; border: 3px solid var(--edge); box-shadow: var(--bevel); text-shadow: 2px 2px white; }
 .step-1 { order: 2; } .step-1 .pplace { height: 118px; background: #ffe487; }
 .step-2 { order: 1; } .step-2 .pplace { height: 80px; background: var(--cyan); }
 .step-3 { order: 3; } .step-3 .pplace { height: 54px; background: var(--pink); }
