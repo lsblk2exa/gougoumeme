@@ -81,6 +81,9 @@ def piece(kind, white):
 
 
 # ---------- pierre, feuille, ciseaux, 300 × 300 ----------
+SLEEVES = [(PINK, '#d6509c'), ('#b9a0ff', '#8166d0')]
+
+
 def hand(kind, sleeve=PINK, dark='#d6509c'):
     cuff = shape('M96 236H204V300H96Z', sleeve, 11) + shape('M174 242H198V300H174Z', dark, 0) + shape('M88 220H212V246H88Z', '#fffaff', 11)
     thumb = 'M92 168C70 150 72 128 92 124C112 122 128 136 150 142C166 148 160 170 142 170Z'
@@ -320,7 +323,8 @@ def build(dest):
     ICONS.update(cavalier=move(piece('N', True), k=2), main=move(hand('ciseaux'), -4, 2, .68), ball=move(ball(82), 100, 100))
     files = {'icones': (''.join(move(art, 200 * i, 0) for i, art in enumerate(ICONS.values())), 200 * len(ICONS), 200),
              'echecs': (''.join(move(piece(p, w), 100 * i, 100 * j) for j, w in enumerate((True, False)) for i, p in enumerate('KQRBNP')), 600, 200),
-             'mains': (''.join(move(hand(k), 300 * i, 0) for i, k in enumerate(('pierre', 'feuille', 'ciseaux'))), 900, 300),
+             'mains': (''.join(move(hand(k, *colors), 300*i, 300*j) for j, colors in enumerate(SLEEVES)
+                               for i, k in enumerate(('pierre', 'feuille', 'ciseaux'))), 900, 600),
              'espace': (espace(), W, 4400), 'face': (coin('face'), 300, 300), 'pile': (coin('pile'), 300, 300), 'ciel': (sky(2240, 820, False, 820), 2240, 820)}
     for name, n in FLEET:
         files[name] = (ship(name, n), n * 100, 100)

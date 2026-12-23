@@ -64,10 +64,10 @@ def props():
 
 
 def chifoumi():
-    from desktop import hand
+    from desktop import hand, SLEEVES
     out = {}
     for i, sign in enumerate(('pierre', 'feuille', 'ciseaux')):
-        for side, colors in enumerate([('#ff84c7','#d6509c'), ('#b9a0ff','#8166d0')]):
+        for side, colors in enumerate(SLEEVES):
             out[f'hand{side}{i}'] = move(hand(sign, *colors), -150, -150)
     out['rock'] = (shape('M-87 16L-69-41L-23-73L38-61L81-17L89 30L45 65L-44 66L-83 43Z', '#9284c6', 8)
                    + shape('M-80 17L-65-37L-21-68L32-57L-13-41L-31 2Z', '#d2caff', 0)

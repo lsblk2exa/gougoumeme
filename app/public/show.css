@@ -41,6 +41,9 @@ html.sleep #play-panel *, html.sleep #play-panel *::before, html.sleep #play-pan
 .fan.left { left: 6px; }
 .fan.right { right: 6px; scale: -1 1; }
 .fists .fist-side { z-index: 1; }
+.fists .fan { width: min(96px, 15cqw); }
+.fist-side.left span { translate: clamp(24px, 12cqw, 48px) 0; }
+.fist-side.right span { translate: clamp(-48px, -12cqw, -24px) 0; }
 .fists strong { position: relative; z-index: 2; }
 .clash > * { visibility: hidden; }
 .fist-side.set .fist { animation: pulse-fist .58s ease-in-out infinite alternate; animation-delay: var(--now); }

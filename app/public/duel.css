@@ -109,13 +109,13 @@ button.ship.held { z-index: 3; cursor: var(--cur-grabbing, grabbing); filter: dr
 .naval-help .row button { flex: 1; }
 
 /* ---------- pierre-papier-ciseaux ---------- */
-.fist { display: block; aspect-ratio: 1; background: url('/sprites/mains.svg?1af7d1') var(--x) 0 / 300% 100%; }
+.fist { display: block; aspect-ratio: 1; background: url('/sprites/mains.svg?e104c1') var(--x) 0 / 300% 200%; }
 .fists { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; width: 100%; padding: 8px 0; background: #bfb9ff url('/sprites/ciel.svg?cea8f2') center / cover; border: 2px solid var(--ink); overflow: hidden; }
 .fists strong { max-width: 190px; text-align: center; font-size: clamp(17px, 3.4cqw, 25px); line-height: 1.15; padding: 8px 14px; background: var(--win-2); border: 2px solid var(--ink); }
 .fist-side { display: grid; justify-items: center; gap: 4px; transform-origin: 0 60%; }
 .fist-side.right { transform-origin: 100% 60%; }
 .fist-side .fist { width: min(230px, 32cqw); rotate: 90deg; }
-.fist-side.right .fist { rotate: -90deg; scale: -1 1; }
+.fist-side.right .fist { rotate: -90deg; scale: -1 1; background-position-y: 100%; }
 .fist-side span { padding: 2px 10px; font-weight: 700; background: var(--win-2); border: 2px solid var(--ink); }
 .fist-side.won span { background: var(--neon); }
 .fist-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 14px; justify-content: center; width: 100%; }
