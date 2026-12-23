@@ -118,8 +118,8 @@ const Show = (() => {
       const rain = !draw && !won;
       const sign = draw ? 'MATCH NUL' : won ? 'VICTOIRE !' : 'PERDU…';
       const title = ease(t, rain ? 1.5 : 1.28, 1.94);
-      g.save(); g.translate(0, -y - 66 + 134 * title); g.rotate((rain ? .08 : -.045) * title);
-      label(g, sign, 0, 0, 78, draw ? '#fff' : won ? gold : lilac, 530, 15); g.restore();
+      // Le cadre s'élargit après le couronnement, avant le second bond.
+      const wide = won ? ease(t,1.39,1.7) * range(330-y,0,75) : 0;
       const umbrella = ease(t, 1.86, 2.3);
       if (rain) {
         const cloud = ease(t, .35, .91) - ease(t, 2.31, 2.8);
@@ -136,12 +136,12 @@ const Show = (() => {
         const dir = i ? -1 : 1, win = seat === c.s.winner;
         const name = c.persos[seat], [jump, roll, arm, rate] = styles[name];
         const delay = t - .09 * i, land = arc(delay, .48, .77);
-        const leap = arc(delay, .79, 1.4) + arc(delay, 1.62, 2.24) * .65;
+        const leap = arc(delay, .79, 1.4) + arc(delay, 1.62, 2.24) * (.49 - .16 * wide);
         const hop = draw ? beat * 58 : win ? (rain ? 26 : 49 + jump * .54) * leap : 0;
         const splat = !win && !draw ? ease(t, .84, 1.31) - .65 * end : 0;
         const sing = Math.sin(rate * t + offset);
         const px = -dir * spread, py = 166 + (1 - ease(delay, .05, .49)) * 380 - hop;
-        const size = draw ? 266 : win ? 303 : 255;
+        const size = (draw ? 266 : win ? 303 : 255) * (1 - .21 * wide);
         oval(g, px, 170, 95 - hop * .26, 13, '#36205977');
         actor(g, name, px, py, size, t, {
           dir, left: win ? .52 + .42 * arm + .18 * sing : .1 + splat * .38, right: draw ? .14 + .62 * meet : rain ? umbrella * .93 : .35 + .5 * leap,
@@ -162,6 +162,8 @@ const Show = (() => {
         g.save(); g.translate((i % 2 ? -1 : 1) * (x - d * (i * 37 % 350)), 174 - (660 + 30 * (i % 9)) * d + 407 * d * d);
         g.rotate(d * (i % 11 + 3)); g.fillStyle = [cyan, gold, '#fff', lilac][i % 4]; g.fillRect(0, 0, 17, 10 * Math.cos(d * 10)); g.restore();
       }
+      g.save(); g.translate(0, -y - 66 + (won ? 116 : 134) * title); g.rotate((rain ? .08 : -.045) * title);
+      label(g, sign, 0, 0, won ? 71 : 78, draw ? '#fff' : won ? gold : lilac, 530, 15); g.restore();
       label(g, c.line, 0, y - 33, 25, '#fff', x * 2 - 28, 8);
     });
   }
