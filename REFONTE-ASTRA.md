@@ -54,6 +54,9 @@ Sur PokéClicker, `data-gougou` ne vise que notre étiquette et nos fenêtres.
   Déclarer les deux URL (`nom.svg`, `nom-nuit.svg`) dans une même variable CSS : seule la
   version affichée est chargée. Exécuter `python3 design/desktop.py` pour produire les SVG
   et mettre à jour les URL. Ajouter les icônes en fin de planche, par pas de 20 px.
+- Illustration : l’elfe est seule, en col roulé noir, casque rose autour du cou, dans le style de
+  `arcade-nuit.webp`, qui sert de modèle à la série. Les images sont générées avec gpt-image-2. Partir
+  de la version de nuit pour obtenir celle de jour : les contours doivent rester superposés.
 - Spectacle : déclarer les couleurs de décor dans `show.css` et leurs noms dans `palette()`
   de `atelier.js`. Lire `Atelier.paint` au dessin, pas avant le début du plan. L’événement
   `gougou:theme` renouvelle les aplats sans rejouer la scène. Les personnages, le logo,
@@ -237,7 +240,11 @@ python3 design/casting.py --preview "$TMPDIR/astra-shots"
 python3 design/theatre.py
 python3 design/tika.py
 python3 design/desktop.py --preview "$TMPDIR/astra-shots"
+python3 design/scenes.py ORIGINAUX
 ```
+
+`scenes.py` convertit les illustrations 4/3 du dossier `ORIGINAUX` (`nom.png` de jour, `nom-nuit.png`
+de nuit) en WebP de 1200 × 900 dans `sprites/`. Les originaux, trop lourds, restent hors du dépôt.
 
 Définir `TMPDIR` sur un répertoire de travail accessible en écriture, ou omettre `--preview`
 et son argument. La régénération locale n’a produit aucune différence avec les fichiers versionnés.

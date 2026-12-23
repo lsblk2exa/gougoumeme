@@ -221,35 +221,6 @@ def sparks(*spots):
     return ''.join(move(spark(r), x, y) for x, y, r in spots)
 
 
-def garland():
-    cord = line('M-10 10Q400 260 800 0Q1200 260 1610 10', '#b590e5', 8)
-    for i, x in enumerate(range(70, 800, 132)):
-        u = x / 800
-        y = round(10 * (1-u)**2 + 520 * u * (1-u))
-        bulb = line('M0 0V30', w=10) + ellipse(0, 40, 18, 24, (GOLD, PINK, CYAN)[i % 3], 6)
-        cord += move(bulb, x, y) + move(bulb, W-x, y)
-    return cord
-
-
-def arcade(night=False):
-    pad = (shape('M-190-92H190C290-92 330 60 312 150C300 206 232 200 196 146L168 108H-168L-196 146C-232 200-300 206-312 150C-330 60-290-92-190-92Z', '#8ffff4', 15)
-           + shape('M300 40C318 100 316 150 304 164C280 196 232 184 204 142L176 98H-60C120 92 250 60 268-60C286-40 296 0 300 40Z', '#5bbfd8', 0)
-           + shape('M-206-40H-170V-4H-134V32H-170V68H-206V32H-242V-4H-206Z', INK, 6) + line('M-50 10H-10M20 10H60', w=17)
-           + ellipse(170, -20, 24, 24, PINK, 11) + ellipse(222, 28, 24, 24, '#ffe579', 11) + line('M-190-66H-60', '#ffffff', 13))
-    thumb = shape('M-70 60C-96 20-80-40-30-52C10-60 44-40 40-10C70-6 74 30 44 40C20 70-40 90-70 60Z', SKIN, 14)
-    cuff = shape('M-150 130C-150 60-110 20-62 24L-24 110C-50 160-110 180-150 130Z', '#1b1428', 14) + shape('M-74 14L-14 104', w=34) + shape('M-74 14L-14 104', w=14, ink='#ffffff')
-    fist = cuff + move(thumb, 24, 24)
-    out = backdrop(night, (1230, 320, .96) if night else None)
-    if night:  # l’ombre de Menthe passe sous les cheveux de l’elfe
-        out += garland() + shade(1404, 1130, 1.55)
-    out += move(elfe(transparent=True, skin=SKIN).split('</title>')[1].rsplit('</svg>', 1)[0], 310, 168, 1.3)
-    out += girl('suzu', 196, 1130, 1.55) + girl('menthe', 1404, 1130, 1.55, 2, flip=True, shadow=not night)
-    out += move(pad, 800, 1030, .92) + move(fist, 540, 1030, .94) + move(fist, 1060, 1030, .94, flip=True)
-    # La nuit, le cœur et l’étoile se glissent entre les ampoules.
-    top, glint = ((466, 182), (1165, 60)) if night else ((420, 150), (1180, 170))
-    return out + move(heart(1.6), 200, 330) + move(heart(1.9), *top) + move(heart(1.6), 1400, 300) + sparks((420, 330, 44), (*glint, 50), (120, 560, 36), (1500, 620, 40))
-
-
 def cinema():
     tv = (line('M0-300L-190-500M0-300L190-500', w=26) + ellipse(-190, -500, 26, 26, '#ffe579', 13) + ellipse(190, -500, 26, 26, '#ffe579', 13)
           + shape('M-300 290H-190V350H-300ZM190 290H300V350H190Z', INK, 13)
@@ -372,7 +343,7 @@ def poke(night=False):
     return out + move(star(48), 520, 330, angle=-12) + move(heart(1.5), 1120, 330) + sparks((330, 420, 44), (1330, 440, 50), (820, 300, 40))
 
 
-SCENES = {'arcade': arcade, 'cinema': cinema, 'echecs-decor': echecs, 'naval-decor': naval, 'chifoumi-decor': chifoumi, 'piece-decor': pileface, 'poke-decor': poke}
+SCENES = {'cinema': cinema, 'echecs-decor': echecs, 'naval-decor': naval, 'chifoumi-decor': chifoumi, 'piece-decor': pileface, 'poke-decor': poke}
 
 
 def build(dest):
