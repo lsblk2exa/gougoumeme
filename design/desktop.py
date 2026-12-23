@@ -3,8 +3,6 @@
 Tout sort en SVG : net sur n’importe quel écran.
 """
 import argparse
-import re
-from hashlib import md5
 from math import cos, pi, sin
 from pathlib import Path
 from random import Random
@@ -13,7 +11,7 @@ from casting import SKIN, portrait
 from elfe import PINK
 from elfe import portrait as elfe
 from logo import head as profil
-from trait import INK, PUBLIC, ellipse, heart, limb, move, points, render, shape, spark, star, svg
+from trait import INK, PUBLIC, ellipse, heart, limb, move, points, render, shape, spark, stamp, star, svg
 
 OUT = PUBLIC / 'sprites'
 W, H = 1600, 1200
@@ -81,6 +79,9 @@ def piece(kind, white):
 
 
 # ---------- pierre, feuille, ciseaux, 300 × 300 ----------
+SLEEVES = [(PINK, '#d6509c'), ('#b9a0ff', '#8166d0')]
+
+
 def hand(kind, sleeve=PINK, dark='#d6509c'):
     cuff = shape('M96 236H204V300H96Z', sleeve, 11) + shape('M174 242H198V300H174Z', dark, 0) + shape('M88 220H212V246H88Z', '#fffaff', 11)
     thumb = 'M92 168C70 150 72 128 92 124C112 122 128 136 150 142C166 148 160 170 142 170Z'
@@ -284,8 +285,7 @@ def espace():
     out += move(shape('M-210 60C-250 100-160 110 0 40S250-90 210-70', w=44) + shape('M-210 60C-250 100-160 110 0 40S250-90 210-70', w=24, ink='#ffe579')
                 + ellipse(0, 0, 120, 120, PINK, 13) + shape('M108-40A115 115 0 0 1-50 104A140 140 0 0 0 108-40Z', '#d6509c', 0)
                 + shape('M-112 22C-40 22 60-18 116-44', w=44) + shape('M-112 22C-40 22 60-18 116-44', w=24, ink='#ffe579'), 280, 1230)
-    # Gougou en apesanteur, dans sa bulle.
-    out += move(move(portrait('gougou', 1, 'grab'), -136, -150, .8) + shape('M0-200A200 200 0 1 0 1-200Z', '#8ffff433', 12, '#8ffff4') + shape('M-150-70A170 170 0 0 1-60-152', w=17, ink='#ffffff'), 290, 470, angle=-14)
+    # La bulle et son passager sont mobiles (theatre.py, coin.js).
     out += move(shape('M-150-34H-60V34H-150ZM60-34H150V34H60Z', '#5bbfd8', 11) + line('M-120-34V34M-90-34V34M90-34V34M120-34V34', w=7) + shape('M-46-46H46V46H-46Z', '#fffaff', 11)
                 + line('M0-46V-92', w=11) + ellipse(0, -100, 13, 13, PINK, 9) + ellipse(0, 0, 18, 18, GOLD, 9), 1290, 1720, angle=16)
     out += line('M980 760L1210 650', '#fff3b8', 13) + move(star(34), 960, 772, angle=-20)
@@ -321,17 +321,15 @@ def build(dest):
     ICONS.update(cavalier=move(piece('N', True), k=2), main=move(hand('ciseaux'), -4, 2, .68), ball=move(ball(82), 100, 100))
     files = {'icones': (''.join(move(art, 200 * i, 0) for i, art in enumerate(ICONS.values())), 200 * len(ICONS), 200),
              'echecs': (''.join(move(piece(p, w), 100 * i, 100 * j) for j, w in enumerate((True, False)) for i, p in enumerate('KQRBNP')), 600, 200),
-             'mains': (''.join(move(hand(k), 300 * i, 0) for i, k in enumerate(('pierre', 'feuille', 'ciseaux'))), 900, 300),
+             'mains': (''.join(move(hand(k, *colors), 300*i, 300*j) for j, colors in enumerate(SLEEVES)
+                               for i, k in enumerate(('pierre', 'feuille', 'ciseaux'))), 900, 600),
              'espace': (espace(), W, 4400), 'face': (coin('face'), 300, 300), 'pile': (coin('pile'), 300, 300), 'ciel': (sky(2240, 820, False, 820), 2240, 820)}
     for name, n in FLEET:
         files[name] = (ship(name, n), n * 100, 100)
     files.update({k: (f(), W, H) for k, f in SCENES.items()})
     for name, (art, w, h) in files.items():
         (OUT / f'{name}.svg').write_text(svg(art, w, h) + '\n')
-    # Les navigateurs gardent les images 4 h : dans le CSS, l'adresse change avec le dessin.
-    stamp = lambda m: f'/sprites/{m[1]}?{md5((OUT / m[1]).read_bytes()).hexdigest()[:6]}'
-    for css in PUBLIC.glob('*.css'):
-        css.write_text(re.sub(r'/sprites/([\w-]+\.svg)(?:\?\w+)?', stamp, css.read_text()))
+    stamp()
     if dest:
         from PIL import Image
         dest.mkdir(parents=True, exist_ok=True)

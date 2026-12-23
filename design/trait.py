@@ -1,4 +1,6 @@
 """Trait commun des dessins de gougou : aplats, encre et reflets découpés, sans dégradé."""
+import re
+from hashlib import md5
 from io import BytesIO
 from math import cos, pi, sin
 from pathlib import Path
@@ -25,7 +27,7 @@ def limb(d, fill, w=24, ink=9):
     return shape(d, w=w + 2 * ink) + shape(d, w=w, ink=fill)
 
 
-def move(art, x=0, y=0, k=1, angle=0, flip=False):
+def move(art, x=0, y=0, k=1., angle=0, flip=False):
     """Place un dessin. L’angle tourne autour de son origine."""
     t = f'translate({x:g} {y:g})'
     if angle:
@@ -56,7 +58,7 @@ def spark(r=30, fill='#ffffff', w=0):
     return shape(f'M0 {-r}Q{q} {-q} {r} 0Q{q} {q} 0 {r}Q{-q} {q} {-r} 0Q{-q} {-q} 0 {-r}Z', fill, w)
 
 
-def heart(k=1, fill='#ff84c7', w=9):
+def heart(k=1., fill='#ff84c7', w=9):
     return move(shape('M0 34C-50 0-42-36-18-36C-6-36 0-26 0-20C0-26 6-36 18-36C42-36 50 0 0 34Z', fill, w)
                 + shape('M-27-14Q-26-25-16-25', w=7, ink='#ffe3f3'), k=k)
 
@@ -74,3 +76,10 @@ def render(art, w, h, box, supersample=2):
 def save(im, path):
     """Peu de couleurs, donc une palette : trois fois plus léger, sans bavure."""
     im.quantize(128, method=Image.Quantize.FASTOCTREE).convert('RGBA').save(path, lossless=True, quality=100, method=6)
+
+
+def stamp():
+    """Les navigateurs gardent les images 4 h : dans le CSS, l’adresse change avec le dessin."""
+    tag = lambda m: f'/{m[1]}?{md5((PUBLIC / m[1]).read_bytes()).hexdigest()[:6]}'
+    for css in PUBLIC.glob('*.css'):
+        css.write_text(re.sub(r'/((?:sprites|cursors)/[\w-]+\.(?:svg|webp))(?:\?\w+)?', tag, css.read_text()))

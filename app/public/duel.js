@@ -192,7 +192,7 @@ function setupDuel() {
   }
   function close() {
     queue.length = 0;
-    FX.clear();
+    FX.skip();
     faces = ['pret', 'pret'];
     view = local = null;
     notice = '';
@@ -209,6 +209,21 @@ function setupDuel() {
 
   // ===================== AFFICHAGE COMMUN =====================
   const visible = () => !FX.calm.matches && !document.hidden && !$('#play-panel').classList.contains('hidden');
+  // Un reveal entre l'appui et le relâchement remplace le bouton et perd le clic natif.
+  let press;
+  addEventListener('pointerdown', (e) => {
+    const button = e.target.closest?.('[data-k]');
+    press = !e.button && busy && button && stage.contains(button) && !button.matches('.sq, .ship')
+      ? { button, x: e.clientX, y: e.clientY } : null;
+  }, true);
+  addEventListener('pointercancel', () => { press = null; });
+  addEventListener('pointerup', (e) => {
+    const start = press;
+    press = null;
+    if (!start || start.button.isConnected || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return;
+    const current = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-k]');
+    if (current && stage.contains(current) && current.dataset.k === start.button.dataset.k) current.click();
+  });
   function update(next) {
     queue.push(next);
     return pump();
@@ -231,7 +246,7 @@ function setupDuel() {
     if (opening) {
       selected = null;
       draft = null;
-      FX.clear();
+      FX.skip();
       faces = ['pret', 'pret'];
       if (room) leaveRoom(); // un seul jeu à la fois
       if (next.state) notice = '';
@@ -244,16 +259,19 @@ function setupDuel() {
     if (live && opening && s.phase !== 'end' && !played(s) && !s.ready?.[you] && !s.picks?.some(Boolean)) {
       paint();
       await run(Show.intro, null, { line: opener() });
-    } else if (live && old && played(s) === played(old) + 1) await run(Show.play[kind], old);
-    else paint();
-    if (view === next && live && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
+    } else if (live && old && played(s) === played(old) + 1) {
+      await run(Show.play[kind], old);
+    } else paint();
+    // Couper le dernier coup avance jusqu'à la finale, sans la couper elle aussi.
+    if (view === next && live && visible() && !queue.length && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
   }
   async function run(number, old, extra) {
     const scene = FX.scene();
     const shown = view;
     let [seen, told] = Array(2).fill(number !== Show.play[view.kind]);
     const c = {
-      scene, old, s: view.state, you: view.you, kind: view.kind, react,
+      scene, old, s: view.state, you: view.you, kind: view.kind,
+      react: (seat, pose) => react(scene, seat, pose),
       names: view.seats.map((p) => p?.name || 'L’autre'),
       persos: [0, 1].map(persoOf),
       // La scène d'abord, le résultat ensuite : tell() peut attendre la fin du suspense.
@@ -271,15 +289,17 @@ function setupDuel() {
       },
       ...extra,
     };
+    const guard = setTimeout(scene.end, 9000);
+    scene.defer(() => clearTimeout(guard));
     try {
-      await Promise.race([number(c, extra), scene.gone, wait(9000)]);
+      await Promise.race([number(c, extra), scene.gone]);
     } catch (e) {
       console.error(e);
     }
-    scene.cut('fast');
+    const interrupted = scene.stopped;
     scene.end();
     if (view !== shown) return;
-    if (!seen) paintStage();
+    if (!seen || (interrupted && old && number !== Show.finale)) paintStage();
     if (!told) paintInfo();
   }
   function opener() {
@@ -291,23 +311,18 @@ function setupDuel() {
 
   // Chaque joueur a son compagnon, qui réagit dans la liste des joueurs.
   let faces = ['pret', 'pret'];
-  const moods = [0, 0];
   const persoOf = (i) => {
     const p = view.seats[i];
     return Show.castFor(p?.name || '', i === view.you ? Show.mine() : p?.perso);
   };
-  function react(seat, pose, ms = 1400) {
+  function react(scene, seat, pose) {
     const face = () => document.querySelector(`.duel-face[data-seat="${seat}"]`);
-    clearTimeout(moods[seat]);
     faces[seat] = pose;
     Show.setPose(face(), pose);
-    face()?.animate(pose === 'joie'
-      ? [{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }]
-      : [{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: pose === 'joie' ? 260 : 130, iterations: 3 });
-    moods[seat] = setTimeout(() => {
+    scene.defer(() => {
       faces[seat] = 'pret';
       Show.setPose(face(), 'pret');
-    }, ms);
+    });
   }
 
   const foeName = () => view.seats[1 - view.you]?.name || 'L’autre';
@@ -425,6 +440,7 @@ function setupDuel() {
   const LETTERS = ' pnbrqk';
   let selected = null;
   let drag = null;
+
   function chessPiece(letter) {
     const i = el('i', { className: 'chess-piece' });
     const kind = letter.toLowerCase();
@@ -524,7 +540,11 @@ function setupDuel() {
       sq.addEventListener('pointerdown', (e) => {
         if (e.button) return;
         e.preventDefault();
-        if (busy || !sq.isConnected) return;
+        if (busy) return;
+        if (!sq.isConnected) {
+          stage.querySelector(`[data-k="${name}"]`)?.click();
+          return;
+        }
         if (!own || (selected && targets.includes(name))) return boardTap(name, own, targets);
         const again = selected === name;
         selected = name;
@@ -609,19 +629,22 @@ function setupDuel() {
       b.addEventListener('click', (e) => e.detail === 0 && turn());
       b.addEventListener('pointerdown', (e) => {
         if (e.button) return;
-        const step = b.parentElement.clientWidth / SIZE;
+        // La fin du VS peut avoir remplacé la flotte pendant la capture de l'appui.
+        const handle = stage.querySelector(`button[data-k="${b.dataset.k}"]`);
+        if (!handle || busy) return;
+        const step = handle.parentElement.clientWidth / SIZE;
         const shift = (ev) => [Math.round((ev.clientX - e.clientX) / step), Math.round((ev.clientY - e.clientY) / step)];
         let moved = false;
-        b.setPointerCapture(e.pointerId);
-        b.classList.add('held');
-        b.onpointermove = (ev) => {
+        handle.setPointerCapture(e.pointerId);
+        handle.classList.add('held');
+        handle.onpointermove = (ev) => {
           const [dx, dy] = shift(ev);
           if (dx || dy) moved = true;
-          b.style.setProperty('--x', ship.x + dx);
-          b.style.setProperty('--y', ship.y + dy);
+          handle.style.setProperty('--x', ship.x + dx);
+          handle.style.setProperty('--y', ship.y + dy);
         };
-        b.onpointerup = b.onpointercancel = (ev) => {
-          b.onpointermove = b.onpointerup = b.onpointercancel = null;
+        handle.onpointerup = handle.onpointercancel = (ev) => {
+          handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
           if (!view || view.state?.phase !== 'setup') return;
           const [dx, dy] = shift(ev);
           if (!moved && ev.type === 'pointerup') return turn();
@@ -637,9 +660,10 @@ function setupDuel() {
       const was = draft;
       draft = Rules.randomFleet();
       paint();
-      if (FX.calm.matches) return;
-      [...stage.querySelectorAll('.ship')].forEach((ship, i) =>
-        ship.animate([{ translate: `calc(var(--cell) * ${was[i].x - draft[i].x}) calc(var(--cell) * ${was[i].y - draft[i].y})`, rotate: `${was[i].v === draft[i].v ? 360 : 450}deg` }, { translate: '0 0', rotate: '0deg' }], { duration: 520, delay: i * 30, fill: 'backwards', easing: 'cubic-bezier(.3,1.3,.5,1)' }));
+      if (!visible()) return;
+      const scene = FX.scene();
+      Promise.all([...stage.querySelectorAll('.ship')].map((ship, i) =>
+        scene.anim(ship, [{ translate: `calc(var(--cell) * ${was[i].x - draft[i].x}) calc(var(--cell) * ${was[i].y - draft[i].y})`, rotate: `${was[i].v === draft[i].v ? 0 : -90}deg` }, { translate: '0 0', rotate: '0deg' }], { duration: 420, delay: i * 27, fill: 'backwards' }))).then(() => scene.end());
     });
     const go = el('button', { type: 'button', className: 'primary', textContent: ready ? 'Flotte en place' : 'Prêt à tirer', disabled: ready });
     go.addEventListener('click', () => act({ fleet: draft }));
@@ -713,14 +737,12 @@ function setupDuel() {
     Show.perso(persoOf(seat), winner == null ? 'pret' : winner === seat ? 'joie' : 'triste', `fan ${k ? 'right' : 'left'}`));
 
   // ===================== PILE OU FACE =====================
-  const coinTurn = (side) => (side === 'pile' ? 180 : 0);
   function paintCoin(s) {
     const { you } = view;
     const last = s.log.at(-1);
-    // La tranche : des disques empilés entre les deux faces.
-    const coin = el('div', { className: 'coin-flat' }, ...[-6, -3, 0, 3, 6].map((z) => Object.assign(el('i'), { style: `transform: translateZ(${z}px)` })),
-      el('img', { src: '/sprites/face.svg' + version, alt: '' }), el('img', { src: '/sprites/pile.svg' + version, alt: '' }));
-    coin.style.transform = `rotateX(${coinTurn(last?.side)}deg)`;
+    // Les deux gravures sont prêtes avant le lancer. Une seule est visible au repos.
+    const coin = el('div', { className: 'coin-flat' }, ...['face', 'pile'].map((side) =>
+      el('img', { src: `/sprites/${side}.svg${version}`, alt: '', hidden: (last?.side || 'face') !== side })));
     const said = last && `${last.seat === you ? 'Tu as dit' : `${view.seats[last.seat]?.name || 'L’autre'} a dit`} ${last.call}, c’est ${last.side}`;
     const buttons = ['pile', 'face'].map((call) => {
       const b = el('button', { type: 'button', className: 'big', textContent: call === 'pile' ? 'Pile' : 'Face', disabled: s.phase === 'end' || s.turn !== you });

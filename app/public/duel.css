@@ -56,7 +56,9 @@
 .chess { width: var(--board); aspect-ratio: 1; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); border: 3px solid var(--ink); }
 .sq, .cell { position: relative; min-width: 0; padding: 0; border: 0; box-shadow: none; display: grid; place-items: center; background: none; }
 :is(.sq, .cell):not(:disabled):is(:hover, :active) { translate: none; filter: none; box-shadow: none; }
-.sq { --tint: transparent; background: linear-gradient(var(--tint) 0 0) #ffeaf7; touch-action: manipulation; }
+.sq { background: #ffeaf7; touch-action: manipulation; }
+/* Sous la pièce et ses repères, sans dépendre de l'ombre du bouton enfoncé. */
+.sq:is(.last, .on, .check)::before { content: ''; position: absolute; inset: 0; background: var(--tint); pointer-events: none; }
 .sq.dark { background-color: #c5a4ec; }
 .sq.own { cursor: var(--cur-grab, grab); touch-action: none; }
 .sq.last { --tint: #fff27a88; }
@@ -109,13 +111,13 @@ button.ship.held { z-index: 3; cursor: var(--cur-grabbing, grabbing); filter: dr
 .naval-help .row button { flex: 1; }
 
 /* ---------- pierre-papier-ciseaux ---------- */
-.fist { display: block; aspect-ratio: 1; background: url('/sprites/mains.svg?1af7d1') var(--x) 0 / 300% 100%; }
+.fist { display: block; aspect-ratio: 1; background: url('/sprites/mains.svg?e104c1') var(--x) 0 / 300% 200%; }
 .fists { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; width: 100%; padding: 8px 0; background: #bfb9ff url('/sprites/ciel.svg?cea8f2') center / cover; border: 2px solid var(--ink); overflow: hidden; }
 .fists strong { max-width: 190px; text-align: center; font-size: clamp(17px, 3.4cqw, 25px); line-height: 1.15; padding: 8px 14px; background: var(--win-2); border: 2px solid var(--ink); }
 .fist-side { display: grid; justify-items: center; gap: 4px; transform-origin: 0 60%; }
 .fist-side.right { transform-origin: 100% 60%; }
 .fist-side .fist { width: min(230px, 32cqw); rotate: 90deg; }
-.fist-side.right .fist { rotate: -90deg; scale: -1 1; }
+.fist-side.right .fist { rotate: -90deg; scale: -1 1; background-position-y: 100%; }
 .fist-side span { padding: 2px 10px; font-weight: 700; background: var(--win-2); border: 2px solid var(--ink); }
 .fist-side.won span { background: var(--neon); }
 .fist-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 14px; justify-content: center; width: 100%; }
@@ -125,10 +127,8 @@ button.ship.held { z-index: 3; cursor: var(--cur-grabbing, grabbing); filter: dr
 
 /* ---------- pile ou face ---------- */
 .coin-sky { display: grid; justify-items: center; align-items: end; width: 100%; --coin: min(260px, 48cqw); --pad: 4cqw; padding: 15cqw 0 var(--pad); border: 2px solid var(--ink); }
-.coin-air { width: var(--coin); aspect-ratio: 1; perspective: 900px; }
-.coin-flat { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
-.coin-flat img { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; }
-.coin-flat img:last-child { transform: rotateX(180deg); }
+.coin-air { width: var(--coin); aspect-ratio: 1; position: relative; }
+.coin-flat img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .coin-said { font-size: 18px; font-weight: 700; text-align: center; min-height: 1.45em; }
 #duel-stage > .row button { min-width: 130px; }
 

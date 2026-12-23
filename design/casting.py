@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-from trait import PUBLIC, svg, ellipse, heart, limb, mirror, move, render, save, shape, spark, star
+from trait import PUBLIC, ellipse, heart, limb, mirror, move, render, save, shape, stamp, star
 
 OUT = PUBLIC / 'cursors'
 SKIN, SHADE, BLUSH = '#ffeadb', '#f7c3b4', '#ffa9b0'
@@ -62,20 +62,18 @@ FRINGES = [
 SHINE = 'M98 134C108 108 132 94 160 92L152 108L172 94L176 110L188 94C214 98 234 112 242 134L226 124L228 138L206 118L200 130L184 114L170 128L158 114L142 130L138 118L116 140L116 126Z'
 
 
-def head(pal, fringe=0, look='open', mouth='smile', gaze=0):
+def head(pal, fringe=0, look='open', mouth='smile', gaze=0, parts=False):
     out = shape('M170 64C238 64 286 108 284 184C286 236 262 266 230 266H110C78 266 54 236 56 184C54 108 102 64 170 64Z', pal['h'])
     out += shape('M278 176C280 226 262 258 236 261C254 236 262 206 258 168ZM62 176C60 226 78 258 104 261C86 236 78 206 82 168Z', pal['d'], 0)
     out += shape('M88 178C88 140 252 140 252 178V200C252 238 212 258 170 258C128 258 88 238 88 200Z', SKIN, 8)
     out += shape('M92 180C92 146 248 146 248 180Q210 166 170 166Q130 166 92 180Z', SHADE, 0)
     for side in (-1, 1):
         out += ellipse(170 + side * 60 + gaze / 2, 233, 13, 8, BLUSH)
-    out += eyes(pal['e'], look, gaze) + move(MOUTHS[mouth], gaze)
-    out += shape(FRINGES[fringe], pal['h'], 8) + shape(SHINE, pal['l'], 0)
-    # Deux mèches devant les joues.
-    for flip in (False, True):
-        lock = shape('M84 166C64 186 62 236 76 268Q96 250 97 214Q98 186 84 166Z', pal['h'], 8) + shape('M75 206Q72 236 79 254Q86 240 88 222Q78 226 75 206Z', pal['d'], 0)
-        out += mirror(lock, 340) if flip else lock
-    return out
+    bangs = shape(FRINGES[fringe], pal['h'], 8) + shape(SHINE, pal['l'], 0)
+    lock = shape('M84 166C64 186 62 236 76 268Q96 250 97 214Q98 186 84 166Z', pal['h'], 8) + shape('M75 206Q72 236 79 254Q86 240 88 222Q78 226 75 206Z', pal['d'], 0)
+    if parts:
+        return dict(face=out, fringe=bangs, lock=lock)
+    return out + eyes(pal['e'], look, gaze) + move(MOUTHS[mouth], gaze) + bangs + lock + mirror(lock, 340)
 
 
 def bun(pal):
@@ -101,7 +99,7 @@ def rabbit(pal):
     return shape('M112 96C84 58 82 22 100 18C122 14 140 52 142 92Z', '#fffaff') + shape('M116 84C98 58 94 36 103 33C114 32 126 58 129 82Z', '#ff9ecf', 0)
 
 
-def bow(color, dark, k=1):
+def bow(color, dark, k=1.):
     return move(shape('M0 0C-20-28-46-28-50-20C-54-6-54 10-48 22C-38 28-18 18 0 0C20-28 46-28 50-20C54-6 54 10 48 22C38 28 18 18 0 0Z', color, 8)
                 + shape('M-44 14Q-26 12-12 4M44 14Q26 12 12 4', w=6, ink=dark) + ellipse(0, 0, 11, 13, color, 8), k=k)
 
@@ -123,52 +121,62 @@ def arm(pal, side, up, sway=0):
     return limb(f'M{170+side*(58 if up else 42)} 268{bend}', pal['a'], 22, 8) + ellipse(*hand, 14, 14, SKIN, 8)
 
 
-def body(pal, steps=(0, 0)):
+def body(pal, steps=(0, 0), parts=False):
     out = ''
     for side, lift in zip((-1, 1), steps):
         x = 170 + side * 24
         out += limb(f'M{x} 306V{334-lift}', SKIN, 16, 8)
         out += shape(f'M{x-15} {330-lift}H{x+13}Q{x+18} {350-lift} {x+14} {352-lift}H{x-16}Q{x-20} {344-lift} {x-15} {330-lift}Z', pal['x'], 8)
-    out += shape('M136 246H204C208 272 226 296 236 318Q170 332 104 318C114 296 132 272 136 246Z', pal['a'])
+        if parts:
+            break
+    leg = out
+    out = shape('M136 246H204C208 272 226 296 236 318Q170 332 104 318C114 296 132 272 136 246Z', pal['a'])
     out += shape('M206 258C212 284 226 300 230 314Q210 319 190 321Q208 292 206 258Z', pal['x'], 0)
     out += shape('M107 311Q170 326 233 311L236 319Q170 333 104 319Z', '#fffaff', 0) + shape('M104 318Q170 332 236 318', w=8)
     out += shape('M138 248Q170 286 202 248L204 266Q188 282 170 284Q152 282 136 266Z', '#fffaff', 7)
-    return out + move(bow('#ffe579', '#d9963f', .42), 170, 276)
+    out += move(bow('#ffe579', '#d9963f', .42), 170, 276)
+    return dict(leg=leg, dress=out) if parts else leg + out
 
 
-def cat(pal, look, mouth, bob):
+def cat(pal, look, mouth, bob, parts=False):
     out = ''
     for flip in (False, True):
         leg = shape('M96 292H146V316Q146 334 121 334Q96 334 96 316Z', pal['h']) + shape('M108 326Q121 332 134 326', w=5, ink=pal['d'])
         paw = ellipse(66, 262, 20, 20, pal['h'], 9)
         point = shape('M60 152C48 116 52 92 62 88C82 92 108 108 122 126Z', pal['h']) + shape('M74 132Q66 112 70 104Q86 110 98 122Z', '#e2509a', 0)
         art = leg + point + paw
-        out += mirror(art, 340) if flip else art
+        if not parts:
+            out += mirror(art, 340) if flip else art
     out += shape('M170 112C262 112 306 160 304 216C302 280 246 306 170 306C94 306 38 280 36 216C34 160 78 112 170 112Z', pal['h'])
     out += shape('M298 200C304 262 246 300 170 300C140 300 112 296 90 286C180 296 262 270 278 172Z', pal['d'], 0)
     out += shape('M62 196C66 160 96 136 132 128L122 142L146 128Q104 150 92 182L86 172Z', pal['l'], 0)
     for side in (-1, 1):
         out += ellipse(170 + side * 82, 244, 20, 12, pal['d'])
-    out += eyes('#8255b4', look, 0, 214, 52) + move(MOUTHS[mouth], 0, 6)
-    return out + shape('M128 284Q170 304 212 284L208 302Q170 318 132 302Z', '#8ffff4', 7) + ellipse(170, 304, 13, 13, '#ffe579', 7) + shape('M170 302V310', w=5)
+    collar = shape('M128 284Q170 304 212 284L208 302Q170 318 132 302Z', '#8ffff4', 7) + ellipse(170, 304, 13, 13, '#ffe579', 7) + shape('M170 302V310', w=5)
+    if parts:
+        return dict(leg=leg, hair=point, face=out + collar, paw=paw)
+    return out + eyes('#8255b4', look, 0, 214, 52) + move(MOUTHS[mouth], 0, 6) + collar
 
 
-def portrait(name, frame=0, mood='normal'):
+def portrait(name, frame=0, mood='normal', *, gaze=0, lean=0):
     """Personnage dans un cadre de 340 × 360."""
     pal = palette(name)
     bob = (0, 0, -8, -10, -6, 0)[frame]
     jump = (0, -10, -26, -18, 0, 0)[frame] if mood == 'link' else 0
-    shake = (0, -9, 0, 9, 0, 0)[frame] if mood == 'not-allowed' else 0
     look = 'open'
-    if mood == 'not-allowed':
-        look = 'cross'
+    if mood == 'not-allowed' and frame in (1, 2, 3):
+        look = 'cross' if frame == 2 else 'wide'
     elif mood in ('link', 'grab') and frame in (1, 2, 3):
         look = 'happy'
     elif frame == 4 or (mood == 'wait' and frame in (2, 3)):
         look = 'shut'
+    elif mood == 'grabbing' and frame in (1, 2):
+        look = 'wide'
     mouth = 'sad' if mood == 'not-allowed' else 'open' if mood in ('grabbing', 'link') else 'smile'
+    def turn(art):
+        return move(move(art, -170, -256), 170, 256, angle=lean) if lean else art
     if name == 'gougou':
-        return move(cat(pal, look, mouth, bob), shake, jump + bob)
+        return move(turn(cat(pal, look, mouth, bob)), 0, jump + bob)
 
     def both(art):
         return art + mirror(art, 340)
@@ -188,14 +196,17 @@ def portrait(name, frame=0, mood='normal'):
              'miel': beret(pal) + move(star(26), 238, 104, angle=12), 'prune': move(star(26), 98, 110, angle=-14),
              'cacao': move(heart(.72), 100, 116, angle=-14), 'lune': move(moon(), 236, 108),
              'menthe': both(move(bow(pal['a'], pal['x'], .62), 66, 134, angle=70))}[name]
-    wave = (mood in ('link', 'grab', 'grabbing'), mood == 'grab')
-    steps = [10 if mood in ('move', 'progress') and frame // 3 == i else 0 for i in (0, 1)]
+    wave = (mood in ('link', 'grab', 'grabbing') or (mood == 'text' and frame in (2, 3)), mood == 'grab')
+    steps = [16 if mood in ('move', 'progress') and frame in (1 + 3*i, 2 + 3*i) else 0 for i in (0, 1)]
     top = back + front if name == 'menthe' else back
     under = '' if name == 'menthe' else front
     arms = [[arm(pal, side, up, frame % 2) for side, up in zip((-1, 1), wave) if up == raised] for raised in (False, True)]
-    art = move(top + under, 0, bob) + ''.join(arms[0]) + body(pal, steps)
-    art += move(head(pal, list(CAST).index(name) % 3, look, mouth) + extra, 0, bob) + ''.join(arms[1])
-    return move(art, shake, jump)
+    dress = body(pal, steps)
+    face = head(pal, list(CAST).index(name) % 3, look, mouth, gaze)
+    assert isinstance(dress, str) and isinstance(face, str)
+    art = move(turn(top + under), 0, bob) + ''.join(arms[0]) + dress
+    art += move(turn(face + extra), 0, bob) + ''.join(arms[1])
+    return move(art, 0, jump)
 
 
 # Pointeurs, dans un carré de 480 : le point actif suit HOT.
@@ -224,16 +235,44 @@ def sand(f):
             + shape(f'M36 126Q69 {126-down*2} 102 126Z', '#f7a03c', 0) + (shape('M69 86V120', w=5, ink='#f7a03c') if f < 5 else ''))
 
 
+def gesture(name, role, f):
+    # Le personnage tire ou pousse dans l'axe du geste ; jamais l'outil lui-même.
+    x = y = 0
+    tilt = (0, -4, -6, 0, 3, 0)[f]
+    gaze = (0, -5, -8, -3, 0, 0)[f]
+    if role.endswith('-resize'):
+        # Pas entiers à l'export 2× : WebP partage les mêmes silhouettes entre axes.
+        a = (0, -10, -20, 0, 15, 5)[f]
+        x = 0 if role == 'ns-resize' else a
+        y = 0 if role == 'ew-resize' else -a if role == 'nesw-resize' else a
+    elif role in ('move', 'progress'):
+        x, y = (0, -12, -9, 0, 12, 9)[f], (0, -8, -20, 0, -8, -20)[f]
+        tilt = x // 2
+    elif role in ('grab', 'grabbing'):
+        a = (0, 10, 23, 18, 5, 0)[f] * (-1 if role == 'grab' else 1)
+        x, y, tilt = a, min(0, -a), a // 2
+    elif role == 'not-allowed':
+        x = (0, -12, 19, -10, 5, 0)[f]
+        tilt = -x // 2
+    elif role == 'link':
+        y, tilt = (0, 10, -14, -4, 9, 0)[f], (0, 4, -10, 4, -3, 0)[f]
+    elif role == 'wait':
+        tilt = (0, -4, -9, -13, 5, 0)[f]
+    elif role == 'text':
+        gaze, tilt = (-8, -4, 1, 8, 4, -8)[f], (0, 0, 4, 6, 4, 0)[f]
+    return move(move(portrait(name, f, role, gaze=gaze, lean=tilt), -170, -350), x + 170, y + 350, .9)
+
+
 def cursor(name, role, f):
-    art = move(portrait(name, f, role), 130, 120)
+    art = move(gesture(name, role, f), 123, 108)
     if role in ('normal', 'progress'):
         art += ARROW
         if role == 'progress':
             art += move(BUSY + sand(f), 150, 6, .74)
     elif role == 'link':
         art += HAND
-        if f in (1, 2, 3):
-            art += move(spark(30, '#ffe579', 7), 140, 48 - 8 * f)
+        if f in (2, 3, 4):
+            art += move(heart(.72, '#ff84c7', 7), 102 + 15 * f, 119 - 22 * f)
     elif role in ('ew-resize', 'ns-resize', 'nwse-resize', 'nesw-resize'):
         art += move(RESIZE, 104, 104, angle={'ew': 0, 'ns': 90, 'nwse': 45, 'nesw': -45}[role.split('-')[0]])
     else:
@@ -244,7 +283,7 @@ def cursor(name, role, f):
 def sticker(im, px=2):
     """Liseré blanc lissé, pour rester lisible sur toutes les fenêtres."""
     halo = im.getchannel('A').resize((im.width * 2, im.height * 2), Image.Resampling.LANCZOS)
-    halo = halo.filter(ImageFilter.MaxFilter(4 * px + 1)).filter(ImageFilter.GaussianBlur(1)).resize(im.size, Image.Resampling.LANCZOS)
+    halo = halo.filter(ImageFilter.MaxFilter(4 * px + 1)).resize(im.size, Image.Resampling.LANCZOS)
     out = Image.new('RGBA', im.size, '#ffffff')
     out.putalpha(halo)
     out.alpha_composite(im)
@@ -257,27 +296,22 @@ def preview(im, path, zoom=1):
     bg.resize((int(im.width * zoom), int(im.height * zoom)), Image.Resampling.LANCZOS).save(path)
 
 
-# Poses en grand pour l’écran « VS » et les fins de partie, dans l’ordre lu par duel-show.js.
-POSES = [('normal', 0), ('grabbing', 1), ('grab', 1), ('grab', 2), ('not-allowed', 0)]
-
-
 def build(dest):
     OUT.mkdir(exist_ok=True)
-    for name in CAST:
-        strip = ''.join(move(portrait(name, f, mood), 378 * i + 19, 30) for i, (mood, f) in enumerate(POSES))
-        (PUBLIC / f'sprites/perso-{name}.svg').write_text(svg(strip, 378 * len(POSES), 400) + '\n')
     roles = {}
     for row, (role, (x, y)) in enumerate(HOT.items()):
-        delays = [650, 200, 300, 240, 110, 340] if role in ('normal', 'text') else [160, 130, 170, 140, 110, 160]
+        delays = {'normal': [1100, 190, 245, 220, 92, 580], 'text': [420, 160, 165, 240, 105, 290],
+                  'link': [520, 98, 155, 128, 90, 300], 'wait': [185, 185, 185, 185, 185, 230],
+                  'not-allowed': [570, 92, 152, 100, 88, 245]}.get(role, [230, 120, 155, 120, 100, 165])
         roles[role] = dict(row=row, hx=x, hy=y, d=delays)
     manifest = dict(size=SIZE, density=DENSITY, names=list(CAST), roles=roles)
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     side = SIZE * DENSITY
-    catalog = Image.new('RGBA', (34 * 4 * len(CAST), 36 * 4 * 6))
+    catalog = Image.new('RGBA', (68 * len(CAST), 72 * 6))
     for j, name in enumerate(CAST):
         atlas = Image.new('RGBA', (side * 6, side * len(HOT)))
         for f in range(6):
-            catalog.alpha_composite(render(portrait(name, f, 'link'), 136, 144, '-19 -30 378 400'), (j * 136, f * 144))
+            catalog.alpha_composite(render(gesture(name, 'link', f), 68, 72, '-19 -30 378 400'), (j * 68, f * 72))
             for i, role in enumerate(HOT):
                 tile = render(cursor(name, role, f), side, side, '0 0 480 480')
                 atlas.alpha_composite(sticker(tile), (f * side, i * side))
@@ -286,6 +320,7 @@ def build(dest):
             dest.mkdir(parents=True, exist_ok=True)
             preview(atlas, dest / f'curseurs-{name}.png')
     save(catalog, OUT / 'portraits.webp')
+    stamp()
     if dest:
         preview(catalog, dest / 'casting.png')
 
