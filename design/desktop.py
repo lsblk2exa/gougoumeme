@@ -200,10 +200,14 @@ def floor(y0=910):
     return out + f'<rect y="{y0-6}" width="{W}" height="12" fill="#fff0ff"/><rect y="{y0+6}" width="{W}" height="9" fill="#94ffff"/>'
 
 
-def girl(name, x, y, k=1.9, frame=0, mood='link', flip=False):
+def shade(x, y, k):
+    return ellipse(x, y, 118 * k, 20 * k, '#55418b')
+
+
+def girl(name, x, y, k=1.9, frame=0, mood='link', flip=False, shadow=True):
     """Pose un personnage, pieds en (x, y)."""
     art = move(portrait(name, frame, mood), -170, -352)
-    return ellipse(x, y, 118 * k, 20 * k, '#55418b') + move(art, x, y, k, flip=flip)
+    return (shade(x, y, k) if shadow else '') + move(art, x, y, k, flip=flip)
 
 
 def backdrop(night, moon=None):
@@ -236,12 +240,14 @@ def arcade(night=False):
     cuff = shape('M-150 130C-150 60-110 20-62 24L-24 110C-50 160-110 180-150 130Z', '#1b1428', 14) + shape('M-74 14L-14 104', w=34) + shape('M-74 14L-14 104', w=14, ink='#ffffff')
     fist = cuff + move(thumb, 24, 24)
     out = backdrop(night, (1230, 320, .96) if night else None)
-    if night:
-        out += garland()
+    if night:  # l’ombre de Menthe passe sous les cheveux de l’elfe
+        out += garland() + shade(1404, 1130, 1.55)
     out += move(elfe(transparent=True, skin=SKIN).split('</title>')[1].rsplit('</svg>', 1)[0], 310, 168, 1.3)
-    out += girl('suzu', 196, 1130, 1.55) + girl('menthe', 1404, 1130, 1.55, 2, flip=True)
+    out += girl('suzu', 196, 1130, 1.55) + girl('menthe', 1404, 1130, 1.55, 2, flip=True, shadow=not night)
     out += move(pad, 800, 1030, .92) + move(fist, 540, 1030, .94) + move(fist, 1060, 1030, .94, flip=True)
-    return out + move(heart(1.6), 200, 330) + move(heart(1.9), 420, 150) + move(heart(1.6), 1400, 300) + sparks((420, 330, 44), (1180, 170, 50), (120, 560, 36), (1500, 620, 40))
+    # La nuit, le cœur et l’étoile se glissent entre les ampoules.
+    top, glint = ((466, 182), (1165, 60)) if night else ((420, 150), (1180, 170))
+    return out + move(heart(1.6), 200, 330) + move(heart(1.9), *top) + move(heart(1.6), 1400, 300) + sparks((420, 330, 44), (*glint, 50), (120, 560, 36), (1500, 620, 40))
 
 
 def cinema():
@@ -282,7 +288,7 @@ def naval(night=False):
     out += waves(1098, sea[4], 44, 150)
     if night:
         out += line('M395 1024h95m40 0h18m-94 36h106m-212 72h58m45 0h145m-188 40h106', '#ffdda3', 12)
-        out += line('M82 1064h90m586 84h113m338 8h90m101-128h45', CYAN, 9)
+        out += line('M82 1064h90m586 84h113m338 8h90m206-116h45', CYAN, 9)
     target = ellipse(0, 0, 80, 80, 'none', 30) + shape('M0-120V-40M0 120V40M-120 0H-40M120 0H40', w=30)
     cross = target.replace('stroke-width="30"', 'stroke-width="13"').replace(INK, '#ff526f')
     return out + move(target + cross, 1150, 560, .95) + sparks((140, 480, 40), (820, 300, 46), (1480, 200, 40))
@@ -310,7 +316,7 @@ def pileface(night=False):
     out += move(shape(points(16, 440, 350), '#8f519f' if night else '#fff3b8', 0), 800, 500)
     out += girl('menthe', 290, 1130, 1.9) + girl('gougou', 1330, 1130, 1.9, 2, flip=True)
     out += ellipse(800, 1050, 210, 30, '#55418b') + move(coin('face'), 545, 245, 1.7)
-    for x, y, a in ((470, 250, -20), (1130, 760, 24), (1150, 260, 14)):
+    for x, y in ((440, 260), (800, 833), (1160, 260)) if night else ((470, 250), (1130, 760), (1150, 260)):
         out += move(coin('pile'), x - 45, y - 45, .3)
     return out + sparks((360, 420, 44), (1300, 420, 50), (800, 120, 40))
 

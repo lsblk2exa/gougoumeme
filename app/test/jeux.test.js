@@ -45,8 +45,8 @@ test('échecs : l’ordi voit un mat en deux et joue toujours un coup légal', (
 test('bataille navale : flotte secrète, tirs, victoire', () => {
   const fleet = Rules.FLEET.map((_, y) => ({ x: 0, y, v: false }));
   const s = Rules.create('naval', 0);
-  assert.match(Rules.act('naval', s, 0, { fleet: fleet.map(() => fleet[0]) }), /invalide/);
-  assert.match(Rules.act('naval', s, 0, { fleet: fleet.map((f) => ({ ...f, x: 8 })) }), /invalide/);
+  assert.match(Rules.act('naval', s, 0, { fleet: fleet.map(() => fleet[0]) }), /impossible/);
+  assert.match(Rules.act('naval', s, 0, { fleet: fleet.map((f) => ({ ...f, x: 8 })) }), /impossible/);
   play('naval', s, 0, [{ fleet }, { fleet }]);
   assert.ok(!JSON.stringify(Rules.view('naval', s, 1).foe).includes('"x"'));
   const targets = fleet.flatMap((f, i) => Rules.cells(f, Rules.FLEET[i].n));
@@ -73,7 +73,7 @@ test('pierre-papier-ciseaux : neuf combinaisons et choix masqué', () => {
 
 test('pile ou face : le point va au bon joueur, à tour de rôle', () => {
   const s = Rules.create('piece', 1, 3);
-  assert.match(Rules.act('piece', s, 0, { call: 'pile' }), /autre/);
+  assert.match(Rules.act('piece', s, 0, { call: 'pile' }), /adversaire/);
   Rules.act('piece', s, 1, { call: 'pile' }, () => 0.1);
   Rules.act('piece', s, 0, { call: 'pile' }, () => 0.9);
   assert.deepEqual([s.score, s.turn], [[0, 2], 1]);

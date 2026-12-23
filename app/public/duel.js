@@ -62,7 +62,7 @@ function setupDuel() {
     $('#game-title').textContent = g.label;
     $('#game-text').textContent = g.text;
     $('#play-error').textContent = '';
-    $('#launch-label').textContent = g.solo ? 'Jouer en solo' : 'Créer un salon';
+    $('#launch-label').textContent = g.solo ? 'Jouer' : 'Créer un salon';
     $('#room-create .icon').className = `icon ${g.solo ? g.icon : 'plus'}`;
     $('#play-home .join-row').hidden = !!g.solo;
     if (g.solo) pokeNews();
@@ -88,7 +88,7 @@ function setupDuel() {
   function openPoke() {
     // Le même onglet à chaque fois : s'il tourne déjà, on y retourne sans le recharger.
     const tab = window.open('', 'pokeclicker');
-    if (!tab) return ($('#play-error').textContent = 'Autorise les nouveaux onglets pour gougou.');
+    if (!tab) return ($('#play-error').textContent = 'Onglet bloqué. Autorise les nouveaux onglets pour gougou.');
     if (!tab.location.pathname.startsWith('/poke')) tab.location = '/poke/';
     tab.focus();
   }
@@ -340,7 +340,7 @@ function setupDuel() {
     }
     if (!foe.connected) return `${foe.name} déconnecté · place gardée 2 min`;
     if (kind === 'naval' && s.phase === 'setup') return s.ready[you] ? `${foe.name} place sa flotte…` : 'Place ta flotte';
-    if (kind === 'chifoumi') return s.picks[you] === null ? 'Choisis' : `${foe.name} choisit…`;
+    if (kind === 'chifoumi') return s.picks[you] === null ? 'Choisis ta main' : `${foe.name} choisit…`;
     const mine = Rules.turn(kind, s) === you;
     if (kind === 'piece') return mine ? 'À toi d’annoncer' : `${foe.name} annonce…`;
     const check = kind === 'echecs' && new Chess.Position(s.fen).inCheck();
@@ -663,7 +663,7 @@ function setupDuel() {
       Promise.all([...stage.querySelectorAll('.ship')].map((ship, i) =>
         scene.anim(ship, [{ translate: `calc(var(--cell) * ${was[i].x - draft[i].x}) calc(var(--cell) * ${was[i].y - draft[i].y})`, rotate: `${was[i].v === draft[i].v ? 0 : -90}deg` }, { translate: '0 0', rotate: '0deg' }], { duration: 420, delay: i * 27, fill: 'backwards' }))).then(() => scene.end());
     });
-    const go = el('button', { type: 'button', className: 'primary', textContent: ready ? 'Flotte en place' : 'Valider', disabled: ready });
+    const go = el('button', { type: 'button', className: 'primary', textContent: ready ? 'Flotte en place' : 'Prêt !', disabled: ready });
     go.addEventListener('click', () => act({ fleet: draft }));
     return [
       el('div', { className: 'naval setup' }, sea('Ta flotte', cells, ships),
@@ -741,7 +741,7 @@ function setupDuel() {
     // Les deux gravures sont prêtes avant le lancer. Une seule est visible au repos.
     const coin = el('div', { className: 'coin-flat' }, ...['face', 'pile'].map((side) =>
       el('img', { src: `/sprites/${side}.svg${version}`, alt: '', hidden: (last?.side || 'face') !== side })));
-    const said = last && `${last.seat === you ? 'Toi :' : `${view.seats[last.seat]?.name || 'L’autre'} :`} ${last.call} · résultat : ${last.side}`;
+    const said = last && `C’est ${last.side}, ${last.winner === you ? 'tu marques' : `${foeInside()} marque`} !`;
     const buttons = ['pile', 'face'].map((call) => {
       const b = el('button', { type: 'button', className: 'big', textContent: call === 'pile' ? 'Pile' : 'Face', disabled: s.phase === 'end' || s.turn !== you });
       b.dataset.k = call;

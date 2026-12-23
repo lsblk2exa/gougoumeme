@@ -551,7 +551,7 @@ function createWatch({ sendTo, sendWs }) {
 
   async function makeItem(user, url) {
     const v = parseVideo(url);
-    if (!v) return { error: 'Colle un lien YouTube ou un lien vidéo HTTPS direct.' };
+    if (!v) return { error: 'Lien non reconnu. Essaie YouTube ou un lien HTTPS direct.' };
     const meta = await fetchMeta(v);
     if (meta.error) return { error: meta.error };
     return { item: { key: newKey(), ...v, title: meta.title, author: meta.author, by: user.username } };
@@ -703,7 +703,7 @@ function createWatch({ sendTo, sendWs }) {
         if (!text) return;
         const t0 = Date.now();
         const times = (room.chatTimes.get(user.id) || []).filter((x) => t0 - x < 10000);
-        if (times.length >= 8) return sendTo(user.id, { t: 'w:error', msg: 'Attends un peu avant de renvoyer un message.' });
+        if (times.length >= 8) return sendTo(user.id, { t: 'w:error', msg: 'Trop vite ! Réessaie dans quelques secondes.' });
         times.push(t0);
         room.chatTimes.set(user.id, times);
         return pushChat(room, { uid: user.id, name: me.name, text });

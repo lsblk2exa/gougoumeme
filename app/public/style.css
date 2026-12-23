@@ -195,7 +195,7 @@
   --credits: #443665;
   --sky: #25224f;
   --sky-art: url('/sprites/ciel-nuit.svg?4098d7');
-  --arcade-art: url('/sprites/arcade-nuit.svg?5737a8');
+  --arcade-art: url('/sprites/arcade-nuit.svg?0c9907');
   --sticker: drop-shadow(1px 0 0 #e1ccff) drop-shadow(-1px 0 0 #e1ccff);
   --blurb: #e1d7f7;
   --rule: #796399;
@@ -241,7 +241,7 @@
   --table-head: #4a366f;
   --square: #615585;
   --square-alt: #372e60;
-  --last: #845f30;
+  --last: #8b32e0;
   --chosen: #076257;
   --check: #9b3053;
   --coord: #fffbff;
@@ -398,6 +398,8 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-
 .hand { background-position: -340px 0; } .ball { background-position: -360px 0; }
 /* Filet net autour de l’encre, comme sur les curseurs de casting.py. */
 .icon, .companion::before, .cast span, .perso { filter: var(--sticker); }
+/* Les compagnons bougent sans arrêt : refaire leur filet à chaque image ralentirait la scène en cours. */
+body:has(#fx > *) .perso { filter: none; }
 
 /* Le ciel glisse d’un cran. Aucune capture de page ni couche devant le lecteur. */
 .theme { flex: none; padding: 7px; background: var(--nav); border-color: var(--nav-rim); box-shadow: inset 2px 2px var(--nav-high), inset -2px -2px var(--nav-low); }
@@ -857,7 +859,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .w-qt { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w-qbtns { grid-column: 1 / -1; display: flex; gap: 4px; }
 .w-qbtns button { padding: 2px 8px; font-size: 12px; }
-#w-queue-empty { margin: 0 0 10px; }
+#w-queue-empty { margin: 0; }
 #w-next { width: 100%; }
 .w-chat-log { height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; padding: 6px 8px; font-size: 14px; background: var(--field); border: 2px solid var(--frame); box-shadow: inset 2px 2px 0 var(--chat-low); }
 .w-msg { line-height: 1.35; overflow-wrap: anywhere; }
@@ -898,7 +900,6 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
   body.watching[data-tab=watch] .w-head { margin-bottom: 8px; }
   body.watching[data-tab=watch] .w-code { font-size: 30px; letter-spacing: 5px; text-shadow: 3px 3px 0 var(--code-blue), 5px 5px 0 var(--code-accent); }
   body.watching[data-tab=watch] .w-members { max-height: 86px; overflow-y: auto; }
-  body.watching[data-tab=watch] .w-file #w-queue-empty { margin: 0 0 8px; }
   body.watching[data-tab=watch] .w-file { flex: 1.15 1 0; min-height: 190px; display: flex; flex-direction: column; }
   body.watching[data-tab=watch] .w-file .w-queue { flex: 1 1 auto; min-height: 0; max-height: none; }
   body.watching[data-tab=watch] .w-file .w-now, body.watching[data-tab=watch] .w-file #w-next { flex: none; }

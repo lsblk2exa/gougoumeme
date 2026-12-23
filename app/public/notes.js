@@ -204,7 +204,7 @@ function setupNotes() {
     };
     function insert(value, from = value.length, to = from) {
       if (text.value.length + value.length - (text.selectionEnd - text.selectionStart) > text.maxLength)
-        return status('Raccourcis ton texte : 100 000 caractères maximum.', true);
+        return status('Texte trop long. Raccourcis-le à 100 000 caractères maximum.', true);
       selectTab(false);
       text.focus();
       const pos = text.selectionStart;
@@ -240,7 +240,7 @@ function setupNotes() {
     async function upload(image) {
       if (!image || form.busy) return;
       if (!file.accept.split(',').includes(image.type) || image.size > 8 * 1024 * 1024)
-        return status('Choisis un PNG, JPEG, GIF ou WebP (8 Mo max).', true);
+        return status('Image refusée. PNG, JPEG, GIF ou WebP, 8 Mo maximum.', true);
       busy(true);
       status('Import…');
       try {

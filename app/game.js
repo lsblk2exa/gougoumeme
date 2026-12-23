@@ -276,7 +276,7 @@ module.exports = function createGame({ sendTo, getTemplates, saveMeme, taken }) 
       case 'start':
         if (!isHost || (room.phase !== 'lobby' && room.phase !== 'end')) return;
         if ([...room.players.values()].filter((p) => p.connected).length < 2)
-          return sendTo(user.id, { t: 'error', msg: 'Invite un deuxième joueur.' });
+          return sendTo(user.id, { t: 'error', msg: 'Il faut deux joueurs. Invite un pote.' });
         room.round = 0;
         room.best = null;
         room.usedTpl = new Set();

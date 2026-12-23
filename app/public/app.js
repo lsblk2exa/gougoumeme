@@ -965,7 +965,7 @@ $('#room-join').addEventListener('click', () => {
   const code = $('#room-code').value.trim().toUpperCase();
   // Le serveur dit à quel jeu appartient le code.
   if (code.length === 4) send({ t: 'd:find', code });
-  else $('#play-error').textContent = 'Entre les 4 lettres du code.';
+  else $('#play-error').textContent = 'Code incomplet. Entre les 4 lettres.';
 });
 $('#room-code').addEventListener('keydown', (e) => e.key === 'Enter' && $('#room-join').click());
 $('#room-start').addEventListener('click', () => send({ t: 'start' }));
@@ -1012,7 +1012,7 @@ function updateCreateBar() {
   const done = room.players.filter((p) => p.playing && p.submitted).length;
   const total = room.players.filter((p) => p.playing && p.connected).length;
   $('#gc-wait').classList.toggle('hidden', !submitted);
-  $('#gc-wait').textContent = `Envoyé · ${done}/${total}`;
+  $('#gc-wait').textContent = `Envoyé ! Joueurs prêts : ${done}/${total}`;
   $('#gc-slot').classList.remove('hidden');
   $('#gc-slot').classList.toggle('submitted', submitted);
 }
@@ -1077,8 +1077,13 @@ function renderVote(r) {
       btns.append(b);
     });
   }
-  const prompt = mine ? 'Ton meme' : myVote ? 'Vote reçu' : 'Ta note ?';
-  $('#gv-msg').textContent = revealed ? (mine ? 'Ton meme !' : '') : `${prompt} · ${v.votes}/${v.voters}`;
+  const votes = `${v.votes}/${v.voters} vote${v.voters > 1 ? 's' : ''}`;
+  $('#gv-msg').textContent = revealed
+    ? mine ? 'Ton meme !' : ''
+    : mine ? `Ton meme · ${votes}`
+    : myVote ? `Noté ! ${votes}`
+    : meP?.playing ? `Ta note ? ${votes}`
+    : `Votes : ${v.votes}/${v.voters}`; // arrivé en cours de partie, il regarde
   if (fresh) {
     if (revealed) MemeShow.note(v.votes ? v.points / v.votes : 0);
     else MemeShow.arrive();

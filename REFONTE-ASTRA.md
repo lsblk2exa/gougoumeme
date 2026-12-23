@@ -33,7 +33,8 @@ Les premiers commits de la refonte sont `feb3393` (graphismes et générateurs) 
 - Présente un jeu en une phrase de dix mots au plus.
 - Garde seulement les aides indispensables (huit mots) et les confirmations.
 - Trois mots par commande, cinq par statut hors pseudo, seize caractères par titre de fenêtre.
-- Propose une action par erreur (dix mots) ; réserve « … » aux opérations en cours.
+- Une erreur dit ce qui s’est passé, puis quoi faire (dix mots). Un compteur dit ce qu’il compte.
+- Réserve « … » aux opérations en cours.
 
 ## Thèmes
 

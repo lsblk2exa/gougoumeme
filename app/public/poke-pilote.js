@@ -57,7 +57,7 @@
     if (!res.ok) throw new Error(res.status);
     account = await res.json();
   } catch {
-    windowed('erreur.exe', node('h2', { textContent: 'Sauvegarde indisponible' }), node('p', { textContent: 'Réessaie dans un instant.' }), button('Réessayer', () => location.reload(), 'main'));
+    windowed('erreur.exe', node('h2', { textContent: 'Sauvegarde indisponible' }), node('p', { textContent: 'Ta partie n’est pas perdue. Réessaie dans un instant.' }), button('Réessayer', () => location.reload(), 'main'));
     return;
   }
   const key = `-u${account.id}`;
@@ -94,7 +94,7 @@
         body,
       });
       if (res.status === 409) return stolen();
-      if (res.status === 401) return tell('Reconnecte-toi sur gougou', 'warn');
+      if (res.status === 401) return tell('Session terminée. Reconnecte-toi sur gougou.', 'warn');
       if (!res.ok) throw new Error(res.status);
       localStorage.setItem(revKey, (await res.json()).rev);
       sentText = text;
@@ -295,7 +295,7 @@
     const list = node('dl');
     for (const [name, n] of rows) list.append(node('dt', { textContent: name }), node('dd', { textContent: (n > 0 ? '+' : '−') + number(Math.abs(n)) }));
     const box = windowed('absence.txt', node('h2', { textContent: `En ton absence · ${span(lived)}` }),
-      rows.length ? list : node('p', { textContent: 'En ville, pas de combat.' }), button('Continuer', () => box.remove(), 'main'));
+      rows.length ? list : node('p', { textContent: 'Aucun Pokémon battu ou capturé.' }), button('Continuer', () => box.remove(), 'main'));
     box.querySelector('button').focus();
   }
 
