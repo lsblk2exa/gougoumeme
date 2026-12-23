@@ -83,7 +83,7 @@ body[data-tab=notes] .topbar { flex: none; }
 .notes-panes span { color: var(--cyan); }
 #notes-source { min-height: 0; padding: 20px; resize: none; border-color: var(--ink); }
 #notes-preview { --margin: 26px; padding: 20px 20px 20px 44px; background-position-x: 0, 10px; }
-#notes-preview:empty::after { content: 'Aucune note pour l’instant'; color: var(--ink-soft); }
+#notes-preview:empty::after { content: 'Aucune note'; color: var(--ink-soft); }
 .dropping #notes-source { background: #e2fbff; outline: 3px dashed var(--edge); outline-offset: -6px; }
 .notes-status { color: var(--ink-soft); font-size: 15px; }
 #notes-state { margin-right: auto; font-weight: 700; }

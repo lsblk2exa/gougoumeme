@@ -141,7 +141,7 @@ const Show = (() => {
       const meet = ease(t, .59, 1.29) - ease(t, 1.53, 2.18);
       const push = ease(t, .2, .74);
       const rain = !draw && !won;
-      const sign = draw ? 'MATCH NUL' : won ? 'VICTOIRE !' : 'PERDU…';
+      const sign = draw ? 'MATCH NUL' : won ? 'VICTOIRE !' : 'PERDU';
       const title = ease(t, rain ? 1.5 : 1.28, 1.94);
       // Le cadre s'élargit après le couronnement, avant le second bond.
       const wide = won ? ease(t,1.39,1.7) * range(330-y,0,75) : 0;

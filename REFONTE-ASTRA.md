@@ -27,6 +27,14 @@ Le serveur, les protocoles de jeu et de synchronisation vidéo et le déploiemen
 Les premiers commits de la refonte sont `feb3393` (graphismes et générateurs) et `7e94e2a`
 (interface et animations).
 
+## Écriture
+
+- Tutoie, avec une seule idée par texte et l’apostrophe ’.
+- Présente un jeu en une phrase de dix mots au plus.
+- Garde seulement les aides indispensables (huit mots) et les confirmations.
+- Trois mots par commande, cinq par statut hors pseudo, seize caractères par titre de fenêtre.
+- Propose une action par erreur (dix mots) ; réserve « … » aux opérations en cours.
+
 ## Jeux à deux
 
 L’accueil de Jeu propose les memes, les échecs, la bataille navale, pierre-papier-ciseaux et

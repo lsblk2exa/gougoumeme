@@ -43,10 +43,10 @@
       create: (first) => ({ phase: 'play', white: first, fen: Chess.START, moves: [], seen: { [new Chess.Position().key()]: 1 } }),
       turn: (s) => (new Chess.Position(s.fen).turn ? 1 - s.white : s.white),
       act(s, seat, { move }) {
-        if (this.turn(s) !== seat) return 'Ce n’est pas ton tour.';
+        if (this.turn(s) !== seat) return 'Attends ton tour.';
         const pos = new Chess.Position(s.fen);
         const m = pos.find(move);
-        if (!m) return 'Coup impossible.';
+        if (!m) return 'Coup impossible. Essaie une autre case.';
         s.moves.push({ uci: Chess.code(m), san: pos.san(m) });
         pos.make(m);
         s.fen = pos.fen();
@@ -65,14 +65,14 @@
       turn: (s) => (s.phase === 'play' ? s.turn : null),
       act(s, seat, { fleet, shot }) {
         if (s.phase === 'setup') {
-          if (s.fleets[seat]) return 'Ta flotte est déjà en place.';
-          if (!validFleet(fleet)) return 'Placement invalide.';
+          if (s.fleets[seat]) return 'Flotte déjà prête. Attends ton adversaire.';
+          if (!validFleet(fleet)) return 'Placement invalide. Sépare tes navires.';
           s.fleets[seat] = fleet.map(({ x, y, v }) => ({ x, y, v }));
           if (s.fleets[0] && s.fleets[1]) s.phase = 'play';
           return;
         }
-        if (s.turn !== seat) return 'Ce n’est pas ton tour.';
-        if (!Number.isInteger(shot) || shot < 0 || shot >= SIZE * SIZE || s.shots[seat].includes(shot)) return 'Case invalide.';
+        if (s.turn !== seat) return 'Attends ton tour.';
+        if (!Number.isInteger(shot) || shot < 0 || shot >= SIZE * SIZE || s.shots[seat].includes(shot)) return 'Vise une autre case.';
         const target = s.fleets[1 - seat];
         const before = sunk(target, s.shots[seat]);
         s.shots[seat].push(shot);
@@ -104,8 +104,8 @@
       create: (first, goal) => ({ phase: 'play', goal, score: [0, 0], picks: [null, null], log: [] }),
       turn: () => null,
       act(s, seat, { pick }) {
-        if (![0, 1, 2].includes(pick)) return 'Choix invalide.';
-        if (s.picks[seat] !== null) return 'Tu as déjà choisi.';
+        if (![0, 1, 2].includes(pick)) return 'Choisis à nouveau.';
+        if (s.picks[seat] !== null) return 'Choix reçu. Attends ton adversaire.';
         s.picks[seat] = pick;
         if (s.picks.includes(null)) return;
         const [a, b] = s.picks;
@@ -123,8 +123,8 @@
       create: (first, goal) => ({ phase: 'play', goal, score: [0, 0], turn: first, log: [] }),
       turn: (s) => s.turn,
       act(s, seat, { call }, rng) {
-        if (s.turn !== seat) return 'C’est à l’autre d’annoncer.';
-        if (call !== 'pile' && call !== 'face') return 'Choix invalide.';
+        if (s.turn !== seat) return 'Laisse l’autre annoncer.';
+        if (call !== 'pile' && call !== 'face') return 'Choisis à nouveau.';
         const side = rng() < 0.5 ? 'pile' : 'face';
         const winner = call === side ? seat : 1 - seat;
         s.log.push({ seat, call, side, winner });
@@ -143,7 +143,7 @@
     turn: (kind, s) => (s.phase === 'end' ? null : GAMES[kind].turn(s)),
     // Modifie l'état. Renvoie un message si le coup est refusé.
     act(kind, s, seat, action, rng = Math.random) {
-      if (s.phase === 'end') return 'La partie est finie.';
+      if (s.phase === 'end') return 'Partie finie. Demande une revanche.';
       if (action?.resign) return void finish(s, 1 - seat, 'abandon');
       return GAMES[kind].act(s, seat, action || {}, rng);
     },

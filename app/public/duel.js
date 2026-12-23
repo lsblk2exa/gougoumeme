@@ -10,28 +10,28 @@ function setupDuel() {
   const LEVELS = [['facile', 'Facile'], ['normal', 'Normal'], ['difficile', 'Difficile']];
   const GAMES = {
     memes: {
-      icon: 'picture', label: 'Memes', file: 'partie.exe', scene: 'arcade', count: '2 à 16 joueurs', title: 'Partie entre potes',
-      text: 'Une image au hasard, un chrono et tes meilleures vannes. Crée ton meme, puis note ceux des autres.',
+      icon: 'picture', label: 'Memes', file: 'memes.exe', scene: 'arcade',
+      text: 'Crée ton meme, puis note ceux des autres.',
     },
     echecs: {
-      icon: 'knight', label: 'Échecs', file: 'echecs.exe', scene: 'echecs', title: 'Échecs', levels: true, resign: true,
-      text: 'Clique ou glisse tes pièces : les coups possibles s’affichent. Les Blancs sont tirés au sort, puis ça alterne.',
+      icon: 'knight', label: 'Échecs', file: 'echecs.exe', scene: 'echecs', levels: true, resign: true,
+      text: 'Clique sur une pièce pour voir ses coups.',
     },
     naval: {
-      icon: 'boat', label: 'Bataille navale', file: 'bataille_navale.exe', scene: 'naval', title: 'Bataille navale', levels: true, resign: true,
-      text: 'Cache tes cinq navires, puis trouve ceux d’en face. Un tir chacun, le premier qui coule toute la flotte gagne.',
+      icon: 'boat', label: 'Bataille navale', file: 'navale.exe', scene: 'naval', levels: true, resign: true,
+      text: 'Cache tes navires et coule la flotte adverse.',
     },
     chifoumi: {
-      icon: 'hand', label: 'Chifoumi', file: 'chifoumi.exe', scene: 'chifoumi', title: 'Pierre-papier-ciseaux',
-      text: 'Choisissez en même temps, sans voir la main de l’autre. Une égalité se rejoue.',
+      icon: 'hand', label: 'Chifoumi', file: 'chifoumi.exe', scene: 'chifoumi',
+      text: 'Pierre, feuille ou ciseaux ?',
     },
     piece: {
-      icon: 'coin', label: 'Pile ou face', file: 'pile_ou_face.exe', scene: 'piece', title: 'Pile ou face',
-      text: 'Annonce un côté, la pièce tranche. Bien vu, le point est pour toi. Raté, il va à l’autre.',
+      icon: 'coin', label: 'Pile ou face', file: 'pile_ou_face.exe', scene: 'piece',
+      text: 'Devine le bon côté pour marquer.',
     },
     poke: {
-      icon: 'ball', label: 'PokéClicker', file: 'pokeclicker.exe', scene: 'poke', count: 'En solo, sans jamais s’arrêter', title: 'PokéClicker', solo: true,
-      text: 'Capture, élève, combats. Le jeu s’ouvre dans son onglet, et le temps passé loin de lui est rejoué à ton retour.',
+      icon: 'ball', label: 'PokéClicker', file: 'pokeclicker.exe', scene: 'poke', solo: true,
+      text: 'Tes Pokémon progressent même en ton absence.',
     },
   };
 
@@ -59,19 +59,18 @@ function setupDuel() {
     for (const [k, b] of pickers) b.setAttribute('aria-pressed', k === id);
     $('#game-hero').dataset.title = g.file;
     $('#game-hero .scene').className = `scene ${g.scene}`;
-    $('#game-count').replaceChildren(icon(g.icon), g.count || '2 joueurs, ou contre l’ordi');
-    $('#game-title').textContent = g.title;
+    $('#game-title').textContent = g.label;
     $('#game-text').textContent = g.text;
     $('#play-error').textContent = '';
-    $('#launch-label').textContent = g.solo ? 'Ouvrir ma partie' : 'Créer un salon';
+    $('#launch-label').textContent = g.solo ? 'Jouer en solo' : 'Créer un salon';
     $('#room-create .icon').className = `icon ${g.solo ? g.icon : 'plus'}`;
-    for (const el of document.querySelectorAll('#play-home .divider, #play-home .join-row')) el.hidden = !!g.solo;
+    $('#play-home .join-row').hidden = !!g.solo;
     if (g.solo) pokeNews();
     const duo = id !== 'memes' && !g.solo;
     setting.classList.toggle('hidden', !duo);
     $('#bot-start').classList.toggle('hidden', !duo);
     if (!duo) return;
-    setting.firstChild.textContent = g.levels ? 'Niveau de l’ordi ' : 'Premier à ';
+    setting.firstChild.textContent = g.levels ? 'Niveau ' : 'Premier à ';
     const options = g.levels ? LEVELS : Rules.GOALS.map((n) => [n, `${n} point${n > 1 ? 's' : ''}`]);
     select.replaceChildren(...options.map(([value, textContent]) => el('option', { value, textContent })));
     select.value = localStorage.getItem(g.levels ? 'niveau' : 'points') || (g.levels ? 'normal' : 3);
@@ -83,13 +82,13 @@ function setupDuel() {
     if (game !== 'poke' || !save) return;
     const min = Math.max(0, Math.round((Date.now() - new Date(save.saved_at)) / 60000));
     const { caught, badges } = save.resume;
-    const since = min < 2 ? 'elle tourne en ce moment' : `${min < 60 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} jours`} à rattraper`;
-    $('#game-text').textContent = `Ta partie : ${caught} Pokémon, ${badges} badge${badges > 1 ? 's' : ''}, ${since}.`;
+    const since = min < 2 ? 'en cours' : `${min < 60 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} jours`} à rattraper`;
+    $('#game-text').textContent = `${caught} Pokémon · ${badges} badge${badges > 1 ? 's' : ''} · ${since}`;
   }
   function openPoke() {
     // Le même onglet à chaque fois : s'il tourne déjà, on y retourne sans le recharger.
     const tab = window.open('', 'pokeclicker');
-    if (!tab) return ($('#play-error').textContent = 'Ton navigateur bloque le nouvel onglet : autorise-le pour gougou.');
+    if (!tab) return ($('#play-error').textContent = 'Autorise les nouveaux onglets pour gougou.');
     if (!tab.location.pathname.startsWith('/poke')) tab.location = '/poke/';
     tab.focus();
   }
@@ -304,9 +303,9 @@ function setupDuel() {
   }
   function opener() {
     const { kind, state: s, you, goal } = view;
-    if (kind === 'echecs') return s.white === you ? 'Tu as les Blancs, à toi l’ouverture' : `${foeName()} a les Blancs et commence`;
-    if (kind === 'naval') return 'Cinq navires chacun, un tir à la fois';
-    return `Premier à ${goal} point${goal > 1 ? 's' : ''}${kind === 'piece' ? (s.turn === you ? ', tu annonces en premier' : `, ${foeInside()} annonce en premier`) : ''}`;
+    if (kind === 'echecs') return s.white === you ? 'Tu commences avec les Blancs' : `${foeName()} commence avec les Blancs`;
+    if (kind === 'naval') return 'Un tir chacun';
+    return `Premier à ${goal} point${goal > 1 ? 's' : ''}`;
   }
 
   // Chaque joueur a son compagnon, qui réagit dans la liste des joueurs.
@@ -330,22 +329,22 @@ function setupDuel() {
   function status() {
     const { kind, state: s, seats, you } = view;
     const foe = seats[1 - you];
-    if (!s) return 'En attente d’un adversaire';
+    if (!s) return 'Invite par code ou lien';
     if (s.phase === 'end') {
-      if (s.winner === null) return `Partie nulle : ${s.reason}`;
+      if (s.winner === null) return `Nul : ${s.reason}`;
       const won = s.winner === you;
       if (s.reason === 'abandon') return won ? `${foeName()} abandonne, tu gagnes` : 'Tu as abandonné';
       if (s.reason === 'mat') return won ? 'Échec et mat, tu gagnes' : `Échec et mat, ${foeInside()} gagne`;
-      if (s.reason === 'flotte coulée') return won ? 'Flotte adverse coulée, tu gagnes' : `Ta flotte est coulée, ${foeInside()} gagne`;
+      if (s.reason === 'flotte coulée') return won ? 'Flotte adverse coulée, tu gagnes' : `Flotte coulée, ${foeInside()} gagne`;
       return won ? `Tu gagnes ${s.reason}` : `${foeName()} gagne ${s.reason}`;
     }
-    if (!foe.connected) return `${foe.name} est déconnecté, sa place est gardée 2 minutes`;
+    if (!foe.connected) return `${foe.name} déconnecté · place gardée 2 min`;
     if (kind === 'naval' && s.phase === 'setup') return s.ready[you] ? `${foe.name} place sa flotte…` : 'Place ta flotte';
-    if (kind === 'chifoumi') return s.picks[you] === null ? 'Choisis ta main' : `${foe.name} choisit…`;
+    if (kind === 'chifoumi') return s.picks[you] === null ? 'Choisis' : `${foe.name} choisit…`;
     const mine = Rules.turn(kind, s) === you;
     if (kind === 'piece') return mine ? 'À toi d’annoncer' : `${foe.name} annonce…`;
     const check = kind === 'echecs' && new Chess.Position(s.fen).inCheck();
-    if (mine) return check ? 'Échec au roi, à toi de jouer' : 'À toi de jouer';
+    if (mine) return check ? 'Échec ! À toi.' : 'À toi';
     return local ? 'L’ordi réfléchit…' : `Au tour de ${foe.name}`;
   }
   function myTurn() {
@@ -382,7 +381,7 @@ function setupDuel() {
     $('#duel-code b').textContent = code || '';
     $('#duel-players').replaceChildren(...[you, 1 - you].map((i) => player(i)));
     $('#duel-log-win').classList.toggle('hidden', !s);
-    $('#duel-log-win').dataset.title = kind === 'naval' ? 'flotte_adverse.txt' : kind === 'echecs' ? 'coups.txt' : 'manches.txt';
+    $('#duel-log-win').dataset.title = kind === 'naval' ? 'cibles.txt' : kind === 'echecs' ? 'coups.txt' : 'manches.txt';
     $('#duel-log').replaceChildren(...(s ? LOG[kind](s) : []));
     $('#duel-log').scrollTop = kind === 'naval' ? 0 : 1e6;
   }
@@ -430,7 +429,6 @@ function setupDuel() {
     return el(
       'div', { className: 'duel-wait' },
       el('div', { className: `scene ${g.scene}` }),
-      el('p', { textContent: 'Envoie ce code ou le lien à ton pote, la partie démarre dès qu’il arrive.' }),
       el('div', { className: 'room-code', textContent: view.code }), btn
     );
   }
@@ -665,11 +663,11 @@ function setupDuel() {
       Promise.all([...stage.querySelectorAll('.ship')].map((ship, i) =>
         scene.anim(ship, [{ translate: `calc(var(--cell) * ${was[i].x - draft[i].x}) calc(var(--cell) * ${was[i].y - draft[i].y})`, rotate: `${was[i].v === draft[i].v ? 0 : -90}deg` }, { translate: '0 0', rotate: '0deg' }], { duration: 420, delay: i * 27, fill: 'backwards' }))).then(() => scene.end());
     });
-    const go = el('button', { type: 'button', className: 'primary', textContent: ready ? 'Flotte en place' : 'Prêt à tirer', disabled: ready });
+    const go = el('button', { type: 'button', className: 'primary', textContent: ready ? 'Flotte en place' : 'Valider', disabled: ready });
     go.addEventListener('click', () => act({ fleet: draft }));
     return [
       el('div', { className: 'naval setup' }, sea('Ta flotte', cells, ships),
-        el('div', { className: 'naval-help' }, el('p', { textContent: 'Glisse un navire pour le déplacer, clique dessus pour le tourner.' }), el('div', { className: 'row' }, shuffle, go))),
+        el('div', { className: 'naval-help' }, el('p', { textContent: 'Glisse pour déplacer, clique pour tourner.' }), el('div', { className: 'row' }, shuffle, go))),
     ];
   }
   function wreckArt(i, ship, down) {
@@ -743,7 +741,7 @@ function setupDuel() {
     // Les deux gravures sont prêtes avant le lancer. Une seule est visible au repos.
     const coin = el('div', { className: 'coin-flat' }, ...['face', 'pile'].map((side) =>
       el('img', { src: `/sprites/${side}.svg${version}`, alt: '', hidden: (last?.side || 'face') !== side })));
-    const said = last && `${last.seat === you ? 'Tu as dit' : `${view.seats[last.seat]?.name || 'L’autre'} a dit`} ${last.call}, c’est ${last.side}`;
+    const said = last && `${last.seat === you ? 'Toi :' : `${view.seats[last.seat]?.name || 'L’autre'} :`} ${last.call} · résultat : ${last.side}`;
     const buttons = ['pile', 'face'].map((call) => {
       const b = el('button', { type: 'button', className: 'big', textContent: call === 'pile' ? 'Pile' : 'Face', disabled: s.phase === 'end' || s.turn !== you });
       b.dataset.k = call;
@@ -751,7 +749,7 @@ function setupDuel() {
       return b;
     });
     const world = el('div', { className: 'coin-world' }, el('img', { src: '/sprites/espace.svg' + version, alt: '' }), ...fans(last?.winner));
-    return [el('div', { className: `coin-sky${last ? ' done' : ''}` }, el('div', { className: 'coin-view' }, world), el('div', { className: 'coin-air' }, coin)), el('p', { className: 'coin-said', textContent: said || 'Face, c’est l’elfe. Pile, c’est le 1.' }), el('div', { className: 'row' }, ...buttons)];
+    return [el('div', { className: `coin-sky${last ? ' done' : ''}` }, el('div', { className: 'coin-view' }, world), el('div', { className: 'coin-air' }, coin)), el('p', { className: 'coin-said', textContent: said || 'Face : l’elfe · Pile : le 1' }), el('div', { className: 'row' }, ...buttons)];
   }
   const PAINT = { echecs: paintChess, naval: paintNaval, chifoumi: paintHands, piece: paintCoin };
   const row = (n, ...kids) => el('li', {}, el('small', { textContent: n }), ...kids);

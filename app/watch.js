@@ -111,8 +111,8 @@ async function fetchMeta(v) {
     const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v.id}`)}`;
     const r = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(5000) });
     if (r.status === 401 || r.status === 403)
-      return { error: 'Cette vidéo ne peut pas être lue ici : intégration désactivée par son auteur, ou vidéo privée.' };
-    if (r.status === 400 || r.status === 404) return { error: 'Vidéo YouTube introuvable.' };
+      return { error: 'Lecture bloquée. Essaie une autre vidéo.' };
+    if (r.status === 400 || r.status === 404) return { error: 'Vidéo introuvable. Vérifie le lien.' };
     const j = await r.json();
     meta = { title: cleanText(j.title, 200) || `YouTube ${v.id}`, author: cleanText(j.author_name, 100) };
   } catch {
@@ -493,13 +493,13 @@ function createWatch({ sendTo, sendWs }) {
       .slice(0, 4);
     let room = rooms.get(code);
     if (!room && restore && code.length === 4 && rooms.size < MAX_ROOMS) room = restoreRoom(code, restore, user);
-    if (!room) return sendTo(user.id, { t: 'w:error', msg: 'Salon introuvable.', gone: true });
+    if (!room) return sendTo(user.id, { t: 'w:error', msg: 'Salon introuvable. Vérifie le code.', gone: true });
     const prev = userRoom.get(user.id);
     if (prev && prev !== code) leave(user.id);
     let m = room.members.get(user.id);
     const isNew = !m;
     if (!m) {
-      if (room.members.size >= MAX_MEMBERS) return sendTo(user.id, { t: 'w:error', msg: 'Salon plein.' });
+      if (room.members.size >= MAX_MEMBERS) return sendTo(user.id, { t: 'w:error', msg: 'Salon complet. Crée le tien.' });
       m = { id: user.id, name: user.username, st: 'load', drift: null, connected: true, leaveTimer: null };
       room.members.set(user.id, m);
     }
@@ -510,7 +510,7 @@ function createWatch({ sendTo, sendWs }) {
     if (!room.members.has(room.hostId)) room.hostId = user.id;
     userRoom.set(user.id, code);
     sendTo(user.id, { t: 'w:joined', room: publicState(room), chat: room.chat.slice(-60), members: membersPublic(room) });
-    if (isNew) sys(room, `${user.username} a rejoint le salon`);
+    if (isNew) sys(room, `${user.username} arrive`);
     room.membersDirty = true;
   }
 
@@ -535,7 +535,7 @@ function createWatch({ sendTo, sendWs }) {
       room.emptyTimer = setTimeout(() => destroy(room), EMPTY_TTL);
       return;
     }
-    sys(room, `${m.name} a quitté le salon`);
+    sys(room, `${m.name} quitte le salon`);
   }
 
   const listRooms = () =>
@@ -551,7 +551,7 @@ function createWatch({ sendTo, sendWs }) {
 
   async function makeItem(user, url) {
     const v = parseVideo(url);
-    if (!v) return { error: 'Lien non reconnu : colle un lien YouTube, ou un lien direct https vers une vidéo (.mp4, .webm…).' };
+    if (!v) return { error: 'Colle un lien YouTube ou un lien vidéo HTTPS direct.' };
     const meta = await fetchMeta(v);
     if (meta.error) return { error: meta.error };
     return { item: { key: newKey(), ...v, title: meta.title, author: meta.author, by: user.username } };
@@ -566,7 +566,7 @@ function createWatch({ sendTo, sendWs }) {
     }
     if (t === 'w:list') return sendWs(ws, { t: 'w:list', rooms: listRooms() });
     if (t === 'w:create') {
-      if (rooms.size >= MAX_ROOMS) return sendTo(user.id, { t: 'w:error', msg: 'Trop de salons ouverts, réessaie plus tard.' });
+      if (rooms.size >= MAX_ROOMS) return sendTo(user.id, { t: 'w:error', msg: 'Trop de salons. Réessaie plus tard.' });
       const code = newCode();
       rooms.set(code, newRoom(code, user.id));
       return join(user, code);
@@ -620,7 +620,7 @@ function createWatch({ sendTo, sendWs }) {
         if (error) return sendTo(user.id, { t: 'w:error', msg: error });
         if (rooms.get(room.code) !== room) return; // salon fermé pendant la requête
         if (t === 'w:load' || isIdle(room)) return setCurrent(room, item, me.name);
-        if (room.queue.length >= MAX_QUEUE) return sendTo(user.id, { t: 'w:error', msg: 'La file est pleine.' });
+        if (room.queue.length >= MAX_QUEUE) return sendTo(user.id, { t: 'w:error', msg: 'File pleine. Retire une vidéo.' });
         room.queue.push(item);
         sys(room, `${me.name} ajoute « ${item.title} » à la file`);
         return broadcast(room, { act: 'queue', ...by });
@@ -645,7 +645,7 @@ function createWatch({ sendTo, sendWs }) {
         return broadcast(room, { act: 'qmove', ...by });
       }
       case 'w:next':
-        if (!room.queue.length) return sendTo(user.id, { t: 'w:error', msg: 'La file est vide.' });
+        if (!room.queue.length) return sendTo(user.id, { t: 'w:error', msg: 'File vide. Ajoute une vidéo.' });
         return advance(room, me.name);
       case 'w:dur': {
         if (msg.seq !== room.seq || room.dur) return;
@@ -703,7 +703,7 @@ function createWatch({ sendTo, sendWs }) {
         if (!text) return;
         const t0 = Date.now();
         const times = (room.chatTimes.get(user.id) || []).filter((x) => t0 - x < 10000);
-        if (times.length >= 8) return sendTo(user.id, { t: 'w:error', msg: 'Doucement sur le chat.' });
+        if (times.length >= 8) return sendTo(user.id, { t: 'w:error', msg: 'Attends un peu avant de renvoyer un message.' });
         times.push(t0);
         room.chatTimes.set(user.id, times);
         return pushChat(room, { uid: user.id, name: me.name, text });

@@ -15,7 +15,7 @@ async function api(path, opts = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== '/api/login' && path !== '/api/admin/login') showAuth();
-  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}. Réessaie.`);
   return data;
 }
 
@@ -174,7 +174,7 @@ function renderAllTemplates() {
     const img = el('img', { src: t.url, alt: t.name, loading: 'lazy' });
     const label = el('div', { className: 'name', textContent: t.name });
     const card = el('div', { className: 'tcard', title: 'Utiliser ce template' }, img, label);
-    card.dataset.title = t.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24) + '.jpg';
+    card.dataset.title = t.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 12) + '.jpg';
     if (t.source === 'custom') card.append(el('span', { className: 'badge', textContent: 'perso' }));
     card.addEventListener('click', () => {
       showView('create');
@@ -235,7 +235,7 @@ $('#upload').addEventListener('change', (e) => {
       document.querySelectorAll('.tpl.active').forEach((x) => x.classList.remove('active'));
       loadImage(dataUrl, file.name.replace(/\.[^.]+$/, ''), dataUrl);
     };
-    raw.onerror = () => alert("Impossible de lire cette image.");
+    raw.onerror = () => alert("Image illisible. Choisis un autre fichier.");
     raw.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -251,7 +251,7 @@ let uploadedData = null;
 let boxes = [];
 
 const FONTS = [
-  { id: 'Anton', label: 'Impact (classique)' },
+  { id: 'Anton', label: 'Impact' },
   { id: 'Bangers', label: 'Bangers (BD)' },
   { id: 'Comic Neue', label: 'Comic' },
   { id: 'Permanent Marker', label: 'Marqueur' },
@@ -295,7 +295,7 @@ function loadImage(src, name, uploaded, onReady) {
     if (pendingImage !== img) return;
     pendingImage = null;
     $('#canvas-wrap').removeAttribute('aria-busy');
-    alert("Impossible de charger l'image.");
+    alert("Image indisponible. Réessaie.");
   };
   img.src = src;
 }
@@ -474,7 +474,7 @@ function colorPicker(value, label, onChange) {
     closePop();
     const pop = el('div', { className: 'cpop' });
     pop._owner = btn;
-    pop.dataset.title = `couleur_${label}.exe`;
+    pop.dataset.title = `${label}.exe`;
     const grid = el('div', { className: 'cgrid' });
     for (const c of PALETTE) {
       const s = el('button', { type: 'button', className: 'cchip' + (c === value ? ' on' : ''), title: c });
@@ -507,7 +507,7 @@ function fontPicker(b) {
   const label = () => FONTS.find((f) => f.id === b.font)?.label || b.font;
   const btn = el('button', { type: 'button', className: 'fontbtn cswatch-like', title: 'Police' });
   const refresh = () => {
-    btn.textContent = `Police : ${label()}`;
+    btn.textContent = label();
     btn.style.fontFamily = `"${b.font}", sans-serif`;
   };
   refresh();
@@ -692,9 +692,9 @@ $('#save').addEventListener('click', async () => {
         height: canvas.height,
       },
     });
-    msg.textContent = `Meme #${r.id} sauvegardé dans la galerie.`;
+    msg.textContent = `Meme #${r.id} enregistré.`;
   } catch (err) {
-    msg.textContent = 'Erreur : ' + err.message;
+    msg.textContent = err.message;
   } finally {
     btn.disabled = false;
     btn.removeAttribute('aria-busy');
@@ -748,10 +748,10 @@ function card(m) {
     el('div', { className: 't', textContent: m.title || m.template_name || `Meme #${m.id}` }),
     el('div', { className: 'a', textContent: `${m.author || '?'} · ${date}` })
   );
-  const like = el('button', { className: 'like' + (m.liked ? ' on' : ''), textContent: `J'aime ${m.likes}` });
+  const like = el('button', { className: 'like' + (m.liked ? ' on' : ''), textContent: `J’aime ${m.likes}` });
   like.addEventListener('click', async () => {
     const r = await api(`/api/memes/${m.id}/like`, { method: 'POST' });
-    like.textContent = `J'aime ${r.likes}`;
+    like.textContent = `J’aime ${r.likes}`;
     like.classList.toggle('on', r.liked);
   });
   const dl = el('a', { className: 'button', href: `/m/${m.id}?dl=1`, textContent: 'Télécharger' });
@@ -952,9 +952,9 @@ function renderLobby(r) {
   $('#room-start').disabled = r.players.length < 2;
   $('#lobby-hint').textContent = isHost
     ? r.players.length < 2
-      ? 'Envoie le code ou le lien à tes potes : il faut au moins 2 joueurs.'
-      : 'Tout le monde est là ? Lance la partie.'
-    : "En attente de l'hôte…";
+      ? 'Invite au moins un pote.'
+      : ''
+    : 'En attente de l’hôte…';
 }
 for (const id of ['#set-rounds', '#set-time', '#set-rerolls'])
   $(id).addEventListener('change', () =>
@@ -965,7 +965,7 @@ $('#room-join').addEventListener('click', () => {
   const code = $('#room-code').value.trim().toUpperCase();
   // Le serveur dit à quel jeu appartient le code.
   if (code.length === 4) send({ t: 'd:find', code });
-  else $('#play-error').textContent = 'Le code fait 4 lettres.';
+  else $('#play-error').textContent = 'Entre les 4 lettres du code.';
 });
 $('#room-code').addEventListener('keydown', (e) => e.key === 'Enter' && $('#room-join').click());
 $('#room-start').addEventListener('click', () => send({ t: 'start' }));
@@ -1012,7 +1012,7 @@ function updateCreateBar() {
   const done = room.players.filter((p) => p.playing && p.submitted).length;
   const total = room.players.filter((p) => p.playing && p.connected).length;
   $('#gc-wait').classList.toggle('hidden', !submitted);
-  $('#gc-wait').textContent = `Meme envoyé. En attente des autres (${done}/${total})…`;
+  $('#gc-wait').textContent = `Envoyé · ${done}/${total}`;
   $('#gc-slot').classList.remove('hidden');
   $('#gc-slot').classList.toggle('submitted', submitted);
 }
@@ -1032,7 +1032,7 @@ function renderWaitSpectator(r) {
   $('#gc-round').classList.remove('last');
   $('#gc-round').textContent = `Manche ${r.round}/${r.settings.rounds}`;
   $('#gc-wait').classList.remove('hidden');
-  $('#gc-wait').textContent = 'Partie en cours : tu joues à la prochaine manche.';
+  $('#gc-wait').textContent = 'Tu joues au prochain tour.';
   $('#gc-slot').classList.add('hidden');
   $('#gc-reroll').disabled = true;
   $('#gc-submit').disabled = true;
@@ -1077,15 +1077,8 @@ function renderVote(r) {
       btns.append(b);
     });
   }
-  $('#gv-msg').textContent = revealed
-    ? mine
-      ? 'Ton meme !'
-      : ''
-    : mine
-      ? `C'est ton meme, les autres votent (${v.votes}/${v.voters})…`
-      : myVote
-        ? `Vote enregistré (${v.votes}/${v.voters})`
-        : `Note ce meme (${v.votes}/${v.voters} votes)`;
+  const prompt = mine ? 'Ton meme' : myVote ? 'Vote reçu' : 'Ta note ?';
+  $('#gv-msg').textContent = revealed ? (mine ? 'Ton meme !' : '') : `${prompt} · ${v.votes}/${v.voters}`;
   if (fresh) {
     if (revealed) MemeShow.note(v.votes ? v.points / v.votes : 0);
     else MemeShow.arrive();
@@ -1098,10 +1091,10 @@ function renderResults(r) {
   const end = r.phase === 'end';
   const fresh = moment(r);
   if (!fresh) FX.skip(); // une arrivée ou un départ remplace les marches
-  $('#gr-title').textContent = end ? 'Fin de la partie' : `Résultats de la manche ${r.round}`;
+  $('#gr-title').textContent = end ? 'Podium' : `Manche ${r.round}`;
   const sorted = [...r.players].sort((a, b) => b.score - a.score);
   const rank = (p) => sorted.findIndex((q) => q.score === p.score) + 1;
-  $('#gr-scores').replaceChildren(...sorted.map((p) => el('li', { value: rank(p), className: p.id === myId ? 'me' : '' }, el('span', { textContent: p.name }), el('b', { textContent: `${p.score} pts` }))));
+  $('#gr-scores').replaceChildren(...sorted.map((p) => el('li', { value: rank(p), className: p.id === myId ? 'me' : '' }, el('span', { textContent: p.name }), el('b', { textContent: `${p.score} pt${p.score > 1 ? 's' : ''}` }))));
   const podium = $('#gr-podium');
   podium.replaceChildren();
   podium.classList.toggle('hidden', !end);
@@ -1110,7 +1103,7 @@ function renderResults(r) {
       const place = rank(p);
       const name = Show.castFor(p.name, p.id === myId ? Show.mine() : '');
       podium.append(el('div', { className: `step step-${i + 1}` },
-        el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pts` }),
+        el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pt${p.score > 1 ? 's' : ''}` }),
         Show.perso(name, place === 1 ? 'joie' : 'pret'), el('div', { className: `pplace rank-${place}`, textContent: `${place}` })));
     });
   }
@@ -1118,8 +1111,8 @@ function renderResults(r) {
   $('#gr-memes').replaceChildren(
     ...list.map((e) =>
       (() => {
-        const f = el('figure', { className: 'rmeme' }, el('img', { src: `/m/${e.memeId}`, alt: '' }), el('figcaption', { textContent: `${e.best ? 'Meme de la partie : ' : ''}${e.name} · ${e.points} pts` }));
-        f.dataset.title = e.best ? 'meilleur_meme.jpg' : `meme_${e.memeId}.jpg`;
+        const f = el('figure', { className: 'rmeme' }, el('img', { src: `/m/${e.memeId}`, alt: '' }), el('figcaption', { textContent: `${e.best ? 'Meilleur meme : ' : ''}${e.name} · ${e.points} pt${e.points > 1 ? 's' : ''}` }));
+        f.dataset.title = e.best ? 'meilleur.jpg' : `meme_${e.memeId}.jpg`;
         return f;
       })()
     )
@@ -1128,7 +1121,7 @@ function renderResults(r) {
   $('#gr-actions').classList.toggle('hidden', !end);
   $('#room-again').classList.toggle('hidden', !isHost);
   $('#room-back').classList.toggle('hidden', !isHost);
-  $('#gr-next').textContent = end ? (isHost ? '' : "L'hôte peut relancer une partie.") : r.round >= r.settings.rounds ? 'Podium dans quelques secondes…' : 'Manche suivante dans quelques secondes…';
+  $('#gr-next').textContent = end ? (isHost ? '' : 'L’hôte peut relancer.') : r.round >= r.settings.rounds ? 'Place au podium…' : 'Manche suivante…';
   if (fresh) MemeShow.results(end, sorted);
 }
 
@@ -1195,7 +1188,7 @@ async function loadAdmin(reset) {
     $('#admin-grid').replaceChildren();
     updateAdminBtn();
     api('/api/admin/stats')
-      .then((s) => ($('#admin-stats').textContent = `${s.memes} memes · ${s.users} pseudos · ${(s.bytes / 1048576).toFixed(1)} Mo`))
+      .then((s) => ($('#admin-stats').textContent = `${s.memes} meme${s.memes > 1 ? 's' : ''} · ${s.users} pseudo${s.users > 1 ? 's' : ''} · ${(s.bytes / 1048576).toFixed(1)} Mo`))
       .catch(() => {});
   }
   const p = new URLSearchParams();
@@ -1255,10 +1248,10 @@ $('#admin-all').addEventListener('click', () => {
   }
 });
 $('#admin-del').addEventListener('click', async () => {
-  if (!adminSel.size || !confirm(`Supprimer définitivement ${adminSel.size} meme(s) ?`)) return;
+  if (!adminSel.size || !confirm(`Supprimer définitivement ${adminSel.size} meme${adminSel.size > 1 ? 's' : ''} ?`)) return;
   try {
     const r = await api('/api/admin/memes/delete', { method: 'POST', body: { ids: [...adminSel] } });
-    alert(`${r.deleted} meme(s) supprimé(s).`);
+    alert(`${r.deleted} meme${r.deleted > 1 ? 's supprimés' : ' supprimé'}.`);
     loadAdmin(true);
   } catch (err) {
     alert(err.message);

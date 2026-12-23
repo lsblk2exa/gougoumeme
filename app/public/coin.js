@@ -44,7 +44,7 @@
     const travel = Math.max(0,world.offsetHeight - box.clientHeight);
     const phase = Math.random()*Math.PI;
     const landing = 3.03;
-    c.say('La pièce est en l’air…');
+    c.say('Ça tourne…');
     document.querySelector('.coin-said').textContent = `${caller===1?'Tu annonces':`${c.names[seat]} annonce`} ${call}…`;
     box.classList.add('flying');
     c.scene.defer(() => { box.classList.remove('flying'); world.style.transform = ''; });
