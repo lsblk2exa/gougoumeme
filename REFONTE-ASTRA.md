@@ -49,11 +49,11 @@ Sur PokéClicker, `data-gougou` ne vise que notre étiquette et nos fenêtres.
   `:root[data-theme=sombre]`, puis utiliser `var(--nom)` dans la règle commune.
   Distinguer le texte sur un aplat vif (`--on-color`) du texte sur une fenêtre (`--ink`).
   Vérifier aussi les contrôles au clavier, les messages d’erreur et les SVG intégrés.
-- Dessin : garder le cadrage de jour dans `design/desktop.py`. Pour une scène de `SCENES`,
-  accepter `night=False` et placer la lune avec `sky(..., moon=(x, y, échelle))` en mode nuit.
-  Déclarer les deux URL (`nom.svg`, `nom-nuit.svg`) dans une même variable CSS : seule la
-  version affichée est chargée. Exécuter `python3 design/desktop.py` pour produire les SVG
-  et mettre à jour les URL. Ajouter les icônes en fin de planche, par pas de 20 px.
+- Dessin : garder le cadrage de jour dans `design/desktop.py` et placer la lune avec
+  `sky(..., moon=(x, y, échelle))` pour la nuit. Déclarer les deux URL (`nom.svg`, `nom-nuit.svg`)
+  dans une même variable CSS : seule la version affichée est chargée. Exécuter
+  `python3 design/desktop.py` pour produire les SVG et mettre à jour les URL. Ajouter les icônes
+  en fin de planche, par pas de 20 px.
 - Illustration : l’elfe est seule, en col roulé noir, casque rose autour du cou, dans le style de
   `arcade-nuit.webp`, qui sert de modèle à la série. Les images sont générées avec gpt-image-2. Partir
   de la version de nuit pour obtenir celle de jour : les contours doivent rester superposés.
