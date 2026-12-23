@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/theme.js?v=__V__"></script>
   <title>gougou</title>
   <link rel="icon" href="/logo/favicon.svg?v=__V__" sizes="16x16" type="image/svg+xml">
   <link rel="icon" href="/logo/favicon-32.png?v=__V__" sizes="32x32" type="image/png">
@@ -18,6 +19,7 @@
 <body>
   <!-- ===== Connexion ===== -->
   <section id="auth-view" class="view hidden">
+    <button class="theme" type="button" title="Passer en mode sombre" aria-label="Passer en mode sombre"><i class="icon"></i></button>
     <div class="auth-card" data-title="bienvenue.exe">
       <h1 class="brand">
         <img class="elf" src="/logo/mascot.svg?v=__V__" width="800" height="800" alt="">
@@ -44,6 +46,7 @@
         <button class="nav hidden" data-tab="admin" id="nav-admin">Admin</button>
       </nav>
       <div class="user">
+        <button class="theme" type="button" title="Passer en mode sombre" aria-label="Passer en mode sombre"><i class="icon"></i></button>
         <button class="companion" hidden></button><span id="me"></span>
         <button id="logout" title="Changer de pseudo" aria-label="Changer de pseudo"><i class="icon exit"></i></button>
       </div>

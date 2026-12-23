@@ -319,6 +319,12 @@ SCENES = {'arcade': arcade, 'cinema': cinema, 'echecs-decor': echecs, 'naval-dec
 def build(dest):
     OUT.mkdir(exist_ok=True)
     ICONS.update(cavalier=move(piece('N', True), k=2), main=move(hand('ciseaux'), -4, 2, .68), ball=move(ball(82), 100, 100))
+    # En fin de planche : les positions des icônes existantes sont fixes.
+    ICONS['lune'] = (shape('M104 21A80 80 0 1 0 179 122Q77 148 104 21Z', GOLD, 15)
+                     + move(spark(36, CYAN, 9), 152, 59) + ellipse(51, 112, 9, 8, PINK))
+    ICONS['soleil'] = (''.join(move(line('M0-70V-89', GOLD, 17), 100, 100, angle=a) for a in range(0, 360, 45))
+                       + ellipse(100, 100, 52, 52, GOLD, 12) + ellipse(81, 97, 6, 9) + ellipse(119, 97, 6, 9)
+                       + line('M90 115Q100 126 110 115', w=7))
     files = {'icones': (''.join(move(art, 200 * i, 0) for i, art in enumerate(ICONS.values())), 200 * len(ICONS), 200),
              'echecs': (''.join(move(piece(p, w), 100 * i, 100 * j) for j, w in enumerate((True, False)) for i, p in enumerate('KQRBNP')), 600, 200),
              'mains': (''.join(move(hand(k, *colors), 300*i, 300*j) for j, colors in enumerate(SLEEVES)

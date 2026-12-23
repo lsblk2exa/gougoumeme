@@ -13,7 +13,7 @@ body[data-tab=notes] .topbar { flex: none; }
 .notes-guide { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 0 2px 4px 0; }
 .notes-guide .skyline { height: 110px; background-size: auto 100%; }
 .notes-guide h3 { margin-top: 5px; }
-#notes-date { margin-top: auto; padding: 9px 5px 0; border-top: 2px solid #d5b6eb; color: var(--ink-soft); font-size: 15px; text-align: center; }
+#notes-date { margin-top: auto; padding: 9px 5px 0; border-top: 2px solid var(--paper-line); color: var(--ink-soft); font-size: 15px; text-align: center; }
 #notes-toggle, .no-toc h3.eyebrow { display: none; }
 #notes-toc { display: grid; align-content: start; gap: 7px; overflow-y: auto; padding: 3px 6px 6px 2px; counter-reset: item; }
 #notes-toc button {
@@ -22,17 +22,17 @@ body[data-tab=notes] .topbar { flex: none; }
 }
 #notes-toc button::before { flex: none; counter-increment: item; content: counter(item, decimal-leading-zero); font: 13px var(--mono); color: var(--edge); }
 #notes-toc button:hover, #notes-toggle[aria-expanded=true], .notes-tabs [aria-pressed=true], #notes-upload {
-  --face: #a7f4ff; --shade: #69bddd;
+  --face: var(--join); --shade: var(--join-low); color: var(--on-color);
 }
 
 /* Papier, marge rose et perforations du classeur. */
 .paper {
   --margin: 34px;
   min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain;
-  border: 2px solid var(--ink); box-shadow: inset 3px 3px #e6d9fc, 2px 2px #fff;
+  border: 2px solid var(--rim); box-shadow: inset 3px 3px var(--field-low), 2px 2px var(--shine);
   padding: 28px 32px 32px calc(var(--margin) + 24px);
-  background: linear-gradient(90deg, transparent var(--margin), #ffc9e6 var(--margin) calc(var(--margin) + 2px), transparent 0),
-    repeating-linear-gradient(#cdbae8 0 2px, #e5d7fa 2px 8px, transparent 8px 36px) 13px 20px / 8px 100% repeat-y, #fffcff;
+  background: linear-gradient(90deg, transparent var(--margin), var(--margin-line) var(--margin) calc(var(--margin) + 2px), transparent 0),
+    repeating-linear-gradient(var(--hole) 0 2px, var(--hole-low) 2px 8px, transparent 8px 36px) 13px 20px / 8px 100% repeat-y, var(--paper);
   overflow-wrap: anywhere; font-size: 18px; line-height: 1.5;
 }
 .paper:focus-visible, #notes-source:focus-visible { outline-offset: -5px; outline-width: 2px; }
@@ -41,31 +41,31 @@ body[data-tab=notes] .topbar { flex: none; }
 .paper > :first-child { margin-top: 0; }
 .paper h1 { font-size: 36px; }
 .paper h2 { font-size: 26px; text-shadow: none; }
-.paper h2::before { content: ''; display: inline-block; vertical-align: middle; width: 20px; height: 20px; margin-right: 8px; background: url('/sprites/icones.svg?0e9455') -120px 0 / auto 20px; }
+.paper h2::before { content: ''; display: inline-block; vertical-align: middle; width: 20px; height: 20px; margin-right: 8px; background: url('/sprites/icones.svg?191ebf') -120px 0 / auto 20px; }
 .paper h3 { font-size: 19px; color: var(--edge); }
 .paper h4, .paper h5, .paper h6 { font-size: 1em; }
 .paper a { font-weight: 700; text-decoration-thickness: 2px; }
-.paper a:hover { background: var(--cyan); color: var(--ink); }
-.paper a[target]::after { content: ''; display: inline-block; width: 11px; height: 11px; margin-left: 4px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11'%3E%3Cpath stroke='%235641bd' stroke-width='2' fill='none' d='M3 1h7v7m0-7L1 10'/%3E%3C/svg%3E"); }
-.paper img { max-width: 100%; height: auto; border: 2px solid var(--ink); padding: 3px; background: white; box-shadow: 3px 3px var(--bar); vertical-align: middle; }
-.paper blockquote { margin-inline: 0; padding: 10px 16px; background: #e2fbff; border-left: 5px solid var(--edge); }
+.paper a:hover { background: var(--cyan); color: var(--on-color); }
+.paper a[target]::after { content: ''; display: inline-block; width: 11px; height: 11px; margin-left: 4px; background: var(--external); }
+.paper img { max-width: 100%; height: auto; border: 2px solid var(--rim); padding: 3px; background: var(--field); box-shadow: 3px 3px var(--bar); vertical-align: middle; }
+.paper blockquote { margin-inline: 0; padding: 10px 16px; background: var(--quote); border-left: 5px solid var(--frame); }
 .paper blockquote > * + * { margin-top: 8px; }
 .paper :is(ul,ol) { padding-left: 1.4em; }
 .paper li::marker { color: var(--edge); }
 .paper li:has(> input) { list-style: none; }
 .paper input[type=checkbox] {
   appearance: none; vertical-align: middle; margin: 0 3px 2px -1.35em; padding: 0; font: inherit;
-  border-color: var(--edge); opacity: 1; background: white;
+  border-color: var(--frame); opacity: 1; background: var(--field);
 }
 .paper input:checked { background: var(--cyan) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M2 6l4 4 6-7' fill='none' stroke='%23342356' stroke-width='3'/%3E%3C/svg%3E") center no-repeat; }
 .paper code, #notes-source { font: 16px/1.5 ui-monospace, monospace; tab-size: 2; }
-.paper :not(pre) > code { color: #682b79; background: var(--win); padding: 1px 5px; }
-.paper pre { white-space: pre; overflow-x: auto; color: var(--neon); background: var(--black); border: 2px solid var(--edge); padding: 13px 16px; box-shadow: 3px 3px var(--lav); }
+.paper :not(pre) > code { color: var(--inline-code); background: var(--win); padding: 1px 5px; }
+.paper pre { white-space: pre; overflow-x: auto; color: var(--neon); background: var(--black); border: 2px solid var(--frame); padding: 13px 16px; box-shadow: 3px 3px var(--lav); }
 .paper hr { border: 0; border-top: 2px dashed var(--lav); }
 .notes-table { overflow-x: auto; }
 .paper table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
-.paper :is(th,td) { padding: 6px 12px; border: 2px solid var(--edge); }
-.paper th { background: #ded3ff; }
+.paper :is(th,td) { padding: 6px 12px; border: 2px solid var(--frame); }
+.paper th { background: var(--table-head); }
 .paper th:not([align]) { text-align: left; }
 .paper tr:nth-child(even) { background: var(--win-2); }
 
@@ -79,15 +79,15 @@ body[data-tab=notes] .topbar { flex: none; }
 #notes-upload { margin-right: auto; }
 .notes-tabs { display: none; }
 .notes-panes { flex: 1; display: grid; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); column-gap: 14px; }
-.notes-panes > :is(label,span) { background: var(--ink); color: white; padding: 7px 12px; font-size: 13px; font-weight: 700; }
+.notes-panes > :is(label,span) { background: var(--rim); color: var(--bright); padding: 7px 12px; font-size: 13px; font-weight: 700; }
 .notes-panes span { color: var(--cyan); }
 #notes-source { min-height: 0; padding: 20px; resize: none; border-color: var(--ink); }
 #notes-preview { --margin: 26px; padding: 20px 20px 20px 44px; background-position-x: 0, 10px; }
 #notes-preview:empty::after { content: 'Aucune note'; color: var(--ink-soft); }
-.dropping #notes-source { background: #e2fbff; outline: 3px dashed var(--edge); outline-offset: -6px; }
+.dropping #notes-source { background: var(--quote); outline: 3px dashed var(--edge); outline-offset: -6px; }
 .notes-status { color: var(--ink-soft); font-size: 15px; }
 #notes-state { margin-right: auto; font-weight: 700; }
-.notes-status kbd { font: 12px var(--mono); padding: 3px 6px; background: white; border: 1px solid var(--edge); box-shadow: 2px 2px var(--edge); }
+.notes-status kbd { font: 12px var(--mono); padding: 3px 6px; background: var(--field); border: 1px solid var(--frame); box-shadow: 2px 2px var(--edge); }
 
 @media (max-width: 850px) {
   #notes-panel { padding: 14px 10px; }
@@ -98,7 +98,7 @@ body[data-tab=notes] .topbar { flex: none; }
   .notes-guide > button { padding: 7px 10px; }
   #notes-date { border: 0; margin: 0 auto; padding: 0; font-size: 14px; }
   #notes-reader:not(.no-toc) #notes-toggle { display: flex; }
-  #notes-toc { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 1; max-height: 45dvh; width: min(320px,100%); border: 2px solid var(--edge); padding: 8px; background: var(--win); box-shadow: 3px 3px var(--ink); }
+  #notes-toc { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 1; max-height: 45dvh; width: min(320px,100%); border: 2px solid var(--frame); padding: 8px; background: var(--win); box-shadow: 3px 3px var(--rim); }
   #notes-toggle[aria-expanded=true] + #notes-toc { display: grid; }
   .paper, #notes-preview { --margin: 16px; background-position-x: 0, 6px; background-size: auto, 5px 100%; padding: 18px 13px 22px 28px; font-size: 17px; }
   .paper h1 { font-size: 29px; }

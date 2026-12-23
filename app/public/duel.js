@@ -36,7 +36,7 @@ function setupDuel() {
   };
 
   const stage = $('#duel-stage');
-  let game = GAMES[localStorage.getItem('jeu')] ? localStorage.getItem('jeu') : 'memes';
+  let game = GAMES[Preferences.getItem('jeu')] ? Preferences.getItem('jeu') : 'memes';
   let view = null; // ce qu'on affiche, vu de ma place
   let local = null; // partie contre l'ordi : l'état complet reste dans la page
   let busy = false; // une animation joue : les états suivants attendent dans la file
@@ -54,7 +54,7 @@ function setupDuel() {
   $('#game-list').append(...pickers.map(([, b]) => b));
   function choose(id) {
     game = id;
-    localStorage.setItem('jeu', id);
+    Preferences.setItem('jeu', id);
     const g = GAMES[id];
     for (const [k, b] of pickers) b.setAttribute('aria-pressed', k === id);
     $('#game-hero').dataset.title = g.file;
@@ -73,7 +73,7 @@ function setupDuel() {
     setting.firstChild.textContent = g.levels ? 'Niveau ' : 'Premier à ';
     const options = g.levels ? LEVELS : Rules.GOALS.map((n) => [n, `${n} point${n > 1 ? 's' : ''}`]);
     select.replaceChildren(...options.map(([value, textContent]) => el('option', { value, textContent })));
-    select.value = localStorage.getItem(g.levels ? 'niveau' : 'points') || (g.levels ? 'normal' : 3);
+    select.value = Preferences.getItem(g.levels ? 'niveau' : 'points') || (g.levels ? 'normal' : 3);
   }
   // Où en est la partie de PokéClicker de ce pseudo.
   async function pokeNews() {
@@ -92,7 +92,7 @@ function setupDuel() {
     if (!tab.location.pathname.startsWith('/poke')) tab.location = '/poke/';
     tab.focus();
   }
-  select.addEventListener('change', () => localStorage.setItem(GAMES[game].levels ? 'niveau' : 'points', select.value));
+  select.addEventListener('change', () => Preferences.setItem(GAMES[game].levels ? 'niveau' : 'points', select.value));
   choose(game);
 
   // ===================== CONTRE L'ORDI =====================

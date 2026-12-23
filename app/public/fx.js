@@ -37,7 +37,8 @@ const FX = (() => {
   }
   // Le deuxième appui d'un double-clic ne doit pas avaler la scène qui vient
   // de démarrer. Chaque riposte a son propre délai ; Échap reste immédiat.
-  document.addEventListener('pointerdown', () => {
+  document.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('.theme')) return;
     const now = performance.now();
     for (const s of active) if (now - s.started >= 450) s.end();
   }, true);

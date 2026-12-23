@@ -68,7 +68,7 @@
 
   const savedLead = (() => {
     try {
-      return JSON.parse(localStorage.getItem('w-lead')) || {};
+      return JSON.parse(Preferences.getItem('w-lead')) || {};
     } catch {
       return {};
     }
@@ -113,8 +113,8 @@
     wantSince: 0,
     dragging: false,
     dragPos: 0,
-    volume: clamp(Number(localStorage.getItem('w-vol') ?? 80), 0, 100),
-    muted: localStorage.getItem('w-muted') === '1',
+    volume: clamp(Number(Preferences.getItem('w-vol') ?? 80), 0, 100),
+    muted: Preferences.getItem('w-muted') === '1',
     durSent: -1,
     endedSent: -1,
     errorSent: -1,
@@ -636,7 +636,7 @@
       if (!stalled && Math.abs(raw) < 1.5) {
         S.seekLead[p.kind] = clamp(S.seekLead[p.kind] - raw * 0.5, 0, 1);
         try {
-          localStorage.setItem('w-lead', JSON.stringify(S.seekLead));
+          Preferences.setItem('w-lead', JSON.stringify(S.seekLead));
         } catch {}
       }
       S.seekCheck = 0;
@@ -796,7 +796,7 @@
     const p = S.player;
     if (p?.kind !== 'yt' || !p.ready) return;
     p.ccSet(t);
-    if (t) localStorage.setItem('w-cc-last', t.code);
+    if (t) Preferences.setItem('w-cc-last', t.code);
     renderCc();
   }
   async function toggleCc() {
@@ -806,7 +806,7 @@
     const list = await ccList(p);
     if (p !== S.player) return;
     if (!list.length) return toast('Aucun sous-titre disponible.');
-    ccChoose(ccPick(list, localStorage.getItem('w-cc-last') || 'fr'));
+    ccChoose(ccPick(list, Preferences.getItem('w-cc-last') || 'fr'));
   }
   async function renderCc() {
     const p = S.player;
@@ -864,7 +864,7 @@
     S.muted = !S.muted;
     if (!S.muted && S.volume === 0) S.volume = 50;
     $('#w-vol').value = String(S.muted ? 0 : S.volume);
-    localStorage.setItem('w-muted', S.muted ? '1' : '0');
+    Preferences.setItem('w-muted', S.muted ? '1' : '0');
     applyVolume();
   }
 
@@ -1365,8 +1365,8 @@
   vol.addEventListener('input', () => {
     S.volume = Number(vol.value);
     S.muted = S.volume === 0;
-    localStorage.setItem('w-vol', String(S.volume));
-    localStorage.setItem('w-muted', S.muted ? '1' : '0');
+    Preferences.setItem('w-vol', String(S.volume));
+    Preferences.setItem('w-muted', S.muted ? '1' : '0');
     applyVolume();
   });
   applyVolume();
