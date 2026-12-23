@@ -1,6 +1,8 @@
 'use strict';
 
 // Chargé avant PokéClicker : une horloge et des minuteries que le pilote peut accélérer.
+// La page du jeu a son propre head. Ne thématiser que les ajouts de gougou.
+if (window.document) import('/theme.js' + new URL(document.currentScript.src).search);
 // Tant que `at` est nul, tout se comporte exactement comme d'habitude.
 (() => {
   const RealDate = Date;

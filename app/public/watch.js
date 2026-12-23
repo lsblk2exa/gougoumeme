@@ -58,7 +58,7 @@
   const SB = {
     sponsor: ['Sponsors', '#00d400', 'Sponsor'],
     selfpromo: ['Autopromo', '#ffff00', 'Autopromo'],
-    interaction: ["Rappels d'abonnement", '#cc00ff', "Rappel d'abonnement"],
+    interaction: ['Rappels d’abonnement', '#cc00ff', 'Rappel d’abonnement'],
     intro: ['Intros', '#00ffff', 'Intro'],
     outro: ['Outros, génériques', '#0202ed', 'Outro'],
     preview: ['Aperçus, récaps', '#008fd6', 'Aperçu'],
@@ -68,7 +68,7 @@
 
   const savedLead = (() => {
     try {
-      return JSON.parse(localStorage.getItem('w-lead')) || {};
+      return JSON.parse(Preferences.getItem('w-lead')) || {};
     } catch {
       return {};
     }
@@ -113,8 +113,8 @@
     wantSince: 0,
     dragging: false,
     dragPos: 0,
-    volume: clamp(Number(localStorage.getItem('w-vol') ?? 80), 0, 100),
-    muted: localStorage.getItem('w-muted') === '1',
+    volume: clamp(Number(Preferences.getItem('w-vol') ?? 80), 0, 100),
+    muted: Preferences.getItem('w-muted') === '1',
     durSent: -1,
     endedSent: -1,
     errorSent: -1,
@@ -171,19 +171,19 @@
     return ytApi;
   }
   const YT_ERR = {
-    2: 'Lien de vidéo invalide.',
-    5: 'Le lecteur YouTube ne peut pas lire cette vidéo.',
-    100: 'Vidéo introuvable, supprimée ou privée.',
-    101: "L'auteur interdit la lecture de cette vidéo hors de YouTube.",
-    150: "L'auteur interdit la lecture de cette vidéo hors de YouTube.",
-    152: 'YouTube refuse la lecture intégrée de cette vidéo.',
-    153: 'YouTube refuse la lecture intégrée (configuration du lecteur).',
+    2: 'Lien YouTube invalide. Recopie le lien de la vidéo.',
+    5: 'Lecture interrompue. Relance la vidéo.',
+    100: 'Vidéo introuvable ou privée. Vérifie le lien.',
+    101: 'Lecture réservée à YouTube. Choisis une autre vidéo.',
+    150: 'Lecture réservée à YouTube. Choisis une autre vidéo.',
+    152: 'YouTube bloque la lecture. Change de vidéo.',
+    153: 'Lecteur bloqué. Recharge la page.',
   };
   const FILE_ERR = {
-    1: 'Chargement interrompu.',
-    2: 'Erreur réseau en chargeant la vidéo.',
-    3: 'Vidéo illisible (format ou fichier abîmé).',
-    4: 'Format non supporté ou lien invalide.',
+    1: 'Chargement interrompu. Relance la vidéo.',
+    2: 'Erreur réseau. Vérifie ta connexion et réessaie.',
+    3: 'Vidéo illisible. Essaie un autre fichier.',
+    4: 'Lien invalide ou format incompatible. Essaie un MP4.',
   };
 
   // états communs (ceux de YouTube) : -1 pas démarré, 0 fini, 1 lecture, 2 pause, 3 chargement, 5 prête
@@ -245,14 +245,14 @@
                 if ([2, 100, 101, 150, 152, 153].includes(e.data)) this.failed = true;
                 else if (this.st === 1) return; // 5 pendant la lecture : YouTube se débrouille
                 else this.failed = true;
-                cb('error', YT_ERR[e.data] || `Erreur du lecteur YouTube (${e.data}).`);
+                cb('error', YT_ERR[e.data] || `Erreur YouTube ${e.data}. Réessaie.`);
               },
             },
           });
         })
         .catch(() => {
           this.failed = true;
-          cb('error', 'Impossible de charger le lecteur YouTube (bloqueur de pub ?).');
+          cb('error', 'Lecteur bloqué. Vérifie tes extensions.');
         });
     }
     state() {
@@ -356,7 +356,7 @@
         v.addEventListener(ev, () => cb('state', this.state()));
       v.addEventListener('error', () => {
         this.failed = true;
-        cb('error', FILE_ERR[v.error?.code] || 'Lecture impossible.');
+        cb('error', FILE_ERR[v.error?.code] || 'Lecture impossible. Change de vidéo.');
       });
       v.src = item.url;
       host.replaceChildren(v);
@@ -636,7 +636,7 @@
       if (!stalled && Math.abs(raw) < 1.5) {
         S.seekLead[p.kind] = clamp(S.seekLead[p.kind] - raw * 0.5, 0, 1);
         try {
-          localStorage.setItem('w-lead', JSON.stringify(S.seekLead));
+          Preferences.setItem('w-lead', JSON.stringify(S.seekLead));
         } catch {}
       }
       S.seekCheck = 0;
@@ -796,7 +796,7 @@
     const p = S.player;
     if (p?.kind !== 'yt' || !p.ready) return;
     p.ccSet(t);
-    if (t) localStorage.setItem('w-cc-last', t.code);
+    if (t) Preferences.setItem('w-cc-last', t.code);
     renderCc();
   }
   async function toggleCc() {
@@ -805,8 +805,8 @@
     if (p.cc) return ccChoose(null);
     const list = await ccList(p);
     if (p !== S.player) return;
-    if (!list.length) return toast('Pas de sous-titres pour cette vidéo.');
-    ccChoose(ccPick(list, localStorage.getItem('w-cc-last') || 'fr'));
+    if (!list.length) return toast('Aucun sous-titre disponible.');
+    ccChoose(ccPick(list, Preferences.getItem('w-cc-last') || 'fr'));
   }
   async function renderCc() {
     const p = S.player;
@@ -831,7 +831,7 @@
     };
     if (!yt || !p.ready) {
       box.replaceChildren();
-      info.textContent = !S.room?.cur ? 'Lance une vidéo d’abord.' : yt ? 'Chargement du lecteur…' : 'Les sous-titres ne marchent que pour les vidéos YouTube.';
+      info.textContent = !S.room?.cur ? 'Lance une vidéo d’abord.' : yt ? 'Chargement du lecteur…' : 'Seulement pour les vidéos YouTube.';
       return;
     }
     // « Désactivés » tout de suite, même pendant que la liste arrive
@@ -847,8 +847,8 @@
     for (const t of sorted) items.push(opt(t.name || langName(t.languageCode), { code: t.languageCode, kind: t.kind }));
     box.replaceChildren(...items);
     info.textContent = list.length
-      ? `${list.length} langue${list.length > 1 ? 's' : ''} · réglage perso, pas pour tout le salon.`
-      : 'Aucun sous-titre pour cette vidéo.';
+      ? `${list.length} langue${list.length > 1 ? 's' : ''} · pour toi uniquement`
+      : 'Aucun sous-titre disponible.';
   }
   function applyVolume() {
     const muted = S.muted || S.autoMuted || S.volume === 0;
@@ -864,7 +864,7 @@
     S.muted = !S.muted;
     if (!S.muted && S.volume === 0) S.volume = 50;
     $('#w-vol').value = String(S.muted ? 0 : S.volume);
-    localStorage.setItem('w-muted', S.muted ? '1' : '0');
+    Preferences.setItem('w-muted', S.muted ? '1' : '0');
     applyVolume();
   }
 
@@ -903,7 +903,7 @@
       seek: `saut à ${fmt(r.pos)}`,
       rate: `vitesse ×${r.rate}`,
       next: 'passe à la suivante',
-      queue: 'ajoute une vidéo à la file',
+      queue: 'vidéo ajoutée à la file',
       sbcats: 'change les réglages SponsorBlock',
       unskip: 'revoit le passage sauté',
     }[m.act];
@@ -973,12 +973,12 @@
     $('#w-sbinfo').textContent = !r?.cur
       ? ''
       : !yt
-        ? 'SponsorBlock ne marche que pour les vidéos YouTube.'
+        ? 'Seulement pour les vidéos YouTube.'
         : r.sb == null
           ? 'Recherche des passages…'
           : segs.length
-            ? `${segs.length} passage${segs.length > 1 ? 's' : ''} repéré${segs.length > 1 ? 's' : ''} dans cette vidéo, ${n} à sauter.`
-            : 'Aucun passage repéré dans cette vidéo.';
+            ? `Passages à sauter : ${n}/${segs.length}`
+            : 'Aucun passage repéré.';
     const btn = $('#w-sbbtn');
     btn.classList.toggle('has', n > 0);
     btn.textContent = n > 0 ? `SB ${n}` : 'SB';
@@ -1043,15 +1043,15 @@
   function renderNow() {
     const c = S.room?.cur;
     $('#w-now').replaceChildren(
-      c
-        ? el(
+      ...(c
+        ? [el(
             'div',
             {},
             el('div', { className: 'muted small', textContent: 'En cours' }),
             el('div', { className: 'w-now-t', textContent: c.title, title: c.title }),
-            el('div', { className: 'muted small', textContent: [c.author, c.by ? `ajouté par ${c.by}` : ''].filter(Boolean).join(' · ') })
-          )
-        : el('div', { className: 'muted small', textContent: 'Rien en cours.' })
+            el('div', { className: 'muted small', textContent: [c.author, c.by ? `par ${c.by}` : ''].filter(Boolean).join(' · ') })
+          )]
+        : [])
     );
   }
   function renderQueue() {
@@ -1078,7 +1078,7 @@
       })
     );
     $('#w-queue-empty').classList.toggle('hidden', q.length > 0);
-    $('#w-next').disabled = !q.length;
+    $('#w-next').hidden = !q.length;
   }
 
   const ST_LABEL = { pause: 'en pause', buffer: 'chargement', load: 'chargement', wait: 'prêt', blocked: 'clic requis', error: 'erreur', idle: 'prêt', off: 'déconnecté' };
@@ -1144,7 +1144,7 @@
             'span',
             { className: 'w-rinfo' },
             el('b', { textContent: r.n ? `${r.n} pote${r.n > 1 ? 's' : ''} : ${r.names.join(', ')}` : 'vide' }),
-            el('span', { className: 'muted small', textContent: r.title ? `${r.playing ? 'regarde' : 'en pause'} : ${r.title}` : 'pas encore de vidéo' })
+            el('span', { className: 'muted small', textContent: r.title ? `${r.playing ? 'regarde' : 'en pause'} : ${r.title}` : 'aucune vidéo' })
           ),
           b
         );
@@ -1286,7 +1286,7 @@
   $('#w-join').addEventListener('click', () => {
     const c = $('#w-code').value.trim().toUpperCase();
     if (c.length === 4) send({ t: 'w:join', code: c });
-    else $('#w-error').textContent = 'Le code fait 4 lettres.';
+    else $('#w-error').textContent = 'Code incomplet. Entre les 4 lettres.';
   });
   $('#w-code').addEventListener('keydown', (e) => e.key === 'Enter' && $('#w-join').click());
   $('#w-leave').addEventListener('click', () => {
@@ -1298,7 +1298,7 @@
     const link = `${location.origin}/?watch=${S.code}#watch`;
     try {
       await navigator.clipboard.writeText(link);
-      toast('Lien du salon copié');
+      toast('Lien copié');
     } catch {
       prompt('Lien du salon :', link);
     }
@@ -1365,8 +1365,8 @@
   vol.addEventListener('input', () => {
     S.volume = Number(vol.value);
     S.muted = S.volume === 0;
-    localStorage.setItem('w-vol', String(S.volume));
-    localStorage.setItem('w-muted', S.muted ? '1' : '0');
+    Preferences.setItem('w-vol', String(S.volume));
+    Preferences.setItem('w-muted', S.muted ? '1' : '0');
     applyVolume();
   });
   applyVolume();
@@ -1488,7 +1488,7 @@
     const close = el('button', { className: 'ghost', textContent: 'Fermer' });
     close.addEventListener('click', closeResults);
     if (!items.length) {
-      box.replaceChildren(el('div', { className: 'row w-res-head' }, el('p', { textContent: message || 'Aucun résultat.' }), close));
+      box.replaceChildren(el('div', { className: 'row w-res-head' }, el('p', { textContent: message || 'Aucun résultat. Essaie un autre titre.' }), close));
       return;
     }
     const grid = el('div', { className: 'w-res-grid' });
@@ -1521,7 +1521,7 @@
         )
       );
     }
-    box.replaceChildren(el('div', { className: 'row w-res-head' }, el('span', { className: 'muted small', textContent: `${items.length} vidéos` }), close), grid);
+    box.replaceChildren(el('div', { className: 'row w-res-head' }, el('span', { className: 'muted small', textContent: `${items.length} vidéo${items.length > 1 ? 's' : ''}` }), close), grid);
   }
   async function search(q) {
     const id = ++searchId;
@@ -1533,7 +1533,7 @@
     try {
       const res = await fetch(`/api/watch/search?q=${encodeURIComponent(q)}`);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Recherche impossible.');
+      if (!res.ok) throw new Error(data.error || 'Recherche indisponible. Colle un lien.');
       if (id === searchId) renderResults(data);
     } catch (err) {
       if (id === searchId) renderResults([], err.message);

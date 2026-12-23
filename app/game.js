@@ -111,12 +111,12 @@ module.exports = function createGame({ sendTo, getTemplates, saveMeme, taken }) 
 
   function join(user, code) {
     const room = rooms.get(code);
-    if (!room) return sendTo(user.id, { t: 'error', msg: 'Salon introuvable.' });
+    if (!room) return sendTo(user.id, { t: 'error', msg: 'Salon introuvable. Vérifie le code.' });
     const prev = userRoom.get(user.id);
     if (prev && prev !== code) leave(user.id);
     let p = room.players.get(user.id);
     if (!p) {
-      if (room.players.size >= 16) return sendTo(user.id, { t: 'error', msg: 'Salon plein (16 max).' });
+      if (room.players.size >= 16) return sendTo(user.id, { t: 'error', msg: 'Salon complet (16 joueurs). Crée le tien.' });
       p = { id: user.id, name: user.username, score: 0, connected: true, playing: room.phase === 'lobby' };
       room.players.set(user.id, p);
     }
@@ -237,7 +237,7 @@ module.exports = function createGame({ sendTo, getTemplates, saveMeme, taken }) 
 
     switch (msg.t) {
       case 'create': {
-        if (rooms.size >= 200) return sendTo(user.id, { t: 'error', msg: 'Trop de salons ouverts, réessaie plus tard.' });
+        if (rooms.size >= 200) return sendTo(user.id, { t: 'error', msg: 'Trop de salons. Réessaie plus tard.' });
         if (code) leave(user.id);
         const c = newCode();
         rooms.set(c, {
@@ -276,7 +276,7 @@ module.exports = function createGame({ sendTo, getTemplates, saveMeme, taken }) 
       case 'start':
         if (!isHost || (room.phase !== 'lobby' && room.phase !== 'end')) return;
         if ([...room.players.values()].filter((p) => p.connected).length < 2)
-          return sendTo(user.id, { t: 'error', msg: 'Il faut au moins 2 joueurs.' });
+          return sendTo(user.id, { t: 'error', msg: 'Il faut deux joueurs. Invite un pote.' });
         room.round = 0;
         room.best = null;
         room.usedTpl = new Set();
@@ -312,7 +312,7 @@ module.exports = function createGame({ sendTo, getTemplates, saveMeme, taken }) 
           sendTo(user.id, { t: 'submitted' });
         } catch (e) {
           room.subs.delete(user.id);
-          return sendTo(user.id, { t: 'error', msg: e.message || 'Envoi impossible.' });
+          return sendTo(user.id, { t: 'error', msg: e.message || 'Envoi impossible. Réessaie.' });
         }
         if (room.phase === 'collect') {
           const active = [...room.players.values()].filter((x) => x.connected && x.playing);

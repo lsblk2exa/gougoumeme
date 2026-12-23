@@ -60,13 +60,13 @@ app.use((req, res, next) => {
   // http -> https (la requête arrive en http depuis Cloudflare)
   if (PROD && req.headers['cf-visitor'] && !isHttps(req)) {
     if (req.method === 'GET' || req.method === 'HEAD') return res.redirect(301, `https://${PUBLIC_HOST}${req.originalUrl}`);
-    return res.status(403).json({ error: 'HTTPS requis.' });
+    return res.status(403).json({ error: 'Connexion non sécurisée. Ouvre gougou en HTTPS.' });
   }
   // anti-CSRF : les requêtes qui modifient quelque chose doivent venir du site
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.path !== '/_deploy') {
     const origin = req.headers.origin;
     if (origin && origin !== `https://${PUBLIC_HOST}` && !(!PROD && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)))
-      return res.status(403).json({ error: 'Origine refusée.' });
+      return res.status(403).json({ error: 'Accès refusé depuis cette page. Ouvre gougou directement.' });
   }
   next();
 });
@@ -147,7 +147,7 @@ const auth = wrap(async (req, res, next) => {
     req.user = user;
     return next();
   }
-  res.status(401).json({ error: 'Non connecté' });
+  res.status(401).json({ error: 'Connexion requise. Entre ton pseudo.' });
 });
 
 async function openSession(req, res, userId) {
@@ -166,7 +166,7 @@ app.post(
   wrap(async (req, res) => {
     const username = String(req.body?.username || '').trim();
     if (!/^[\p{L}\p{N}_.\- ]{2,24}$/u.test(username))
-      return res.status(400).json({ error: 'Pseudo : 2 à 24 caractères (lettres, chiffres, espace, _ . -).' });
+      return res.status(400).json({ error: 'Pseudo invalide. 2 à 24 caractères : lettres, chiffres, espaces, _ . -' });
     let { rows } = await pool.query('SELECT id FROM users WHERE lower(username) = lower($1)', [username]);
     if (!rows[0]) {
       ({ rows } = await pool.query(
@@ -194,7 +194,7 @@ app.get('/api/me', auth, (req, res) => res.json(req.user));
 
 // ---------- admin (mot de passe dans ADMIN_PASSWORD, jamais lié au pseudo) ----------
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const admin = (req, res, next) => (req.user?.is_admin ? next() : res.status(403).json({ error: 'Réservé à l\'admin.' }));
+const admin = (req, res, next) => (req.user?.is_admin ? next() : res.status(403).json({ error: 'Réservé à l’admin.' }));
 
 app.post(
   '/api/admin/login',
@@ -203,7 +203,7 @@ app.post(
   wrap(async (req, res) => {
     const a = Buffer.from(sha256(String(req.body?.password || '')));
     const b = Buffer.from(sha256(ADMIN_PASSWORD));
-    if (!ADMIN_PASSWORD || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'Mot de passe admin incorrect.' });
+    if (!ADMIN_PASSWORD || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'Mot de passe incorrect.' });
     await pool.query('UPDATE sessions SET is_admin = TRUE WHERE token_hash = $1', [sha256(parseCookies(req.headers.cookie)[COOKIE])]);
     res.json({ ok: true });
   })
@@ -224,7 +224,7 @@ app.post(
   admin,
   wrap(async (req, res) => {
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(toInt).filter(Boolean).slice(0, 500);
-    if (!ids.length) return res.status(400).json({ error: 'Aucun meme sélectionné.' });
+    if (!ids.length) return res.status(400).json({ error: 'Aucun meme sélectionné. Choisis-en au moins un.' });
     const { rowCount } = await pool.query('DELETE FROM memes WHERE id = ANY($1::int[])', [ids]);
     res.json({ deleted: rowCount });
   })
@@ -335,7 +335,7 @@ app.post(
   auth,
   wrap(async (req, res) => {
     const img = decodeImage(req.body?.data);
-    if (!img) return res.status(400).json({ error: 'Image invalide (png/jpeg/webp/gif, 8 Mo max).' });
+    if (!img) return res.status(400).json({ error: 'Image refusée. PNG, JPEG, GIF ou WebP, 8 Mo maximum.' });
     const name = String(req.body?.name || 'Sans nom').slice(0, 80);
     const { rows } = await pool.query(
       'INSERT INTO templates (name, mime, image, width, height, user_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
@@ -382,7 +382,7 @@ app.get(
 
 async function saveMeme(userId, body, title) {
   const img = decodeImage(body?.data);
-  if (!img) throw new Error('Image invalide (8 Mo max).');
+  if (!img) throw new Error('Image refusée. PNG, JPEG, GIF ou WebP, 8 Mo maximum.');
   const { rows } = await pool.query(
     `INSERT INTO memes (title, template_name, mime, image, width, height, user_id)
      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
@@ -447,22 +447,22 @@ app.get('/api/notes', auth, wrap(async (req, res) => {
 app.put('/api/notes', auth, admin, wrap(async (req, res) => {
   const { markdown, revision } = req.body;
   if (typeof markdown !== 'string' || markdown.includes('\0') || markdown.length > 100000)
-    return res.status(400).json({ error: 'Texte invalide (100 000 caractères maximum).' });
+    return res.status(400).json({ error: 'Texte trop long. Raccourcis-le à 100 000 caractères maximum.' });
   if (!Number.isInteger(revision) || revision < 0 || revision > 2147483647)
-    return res.status(400).json({ error: 'Numéro de version invalide.' });
+    return res.status(400).json({ error: 'Version inconnue. Copie ton brouillon et recharge.' });
   // Deux onglets d'administration ne doivent pas écraser leurs modifications.
   const { rows } = await pool.query(
     `UPDATE notes SET markdown = $1, revision = revision + 1, updated_at = now()
      WHERE revision = $2 RETURNING revision, updated_at`, [markdown, revision]
   );
-  if (!rows.length) return res.status(409).json({ error: 'La page a changé. Copie ton brouillon avant de la recharger.' });
+  if (!rows.length) return res.status(409).json({ error: 'Notes modifiées. Copie ton brouillon avant de recharger.' });
   rt.broadcast({ t: 'notes:changed', revision: rows[0].revision });
   res.json(rows[0]);
 }));
 
 app.post('/api/notes/images', auth, admin, rateLimit(20, 10 * 60 * 1000), wrap(async (req, res) => {
   const img = decodeImage(req.body?.data);
-  if (!img) return res.status(400).json({ error: 'Image invalide (png/jpeg/webp/gif, 8 Mo max).' });
+  if (!img) return res.status(400).json({ error: 'Image refusée. PNG, JPEG, GIF ou WebP, 8 Mo maximum.' });
   // Ne pas rendre les images d'un brouillon devinables à partir des précédentes.
   const id = crypto.randomBytes(12).toString('hex');
   await pool.query('INSERT INTO note_images (id, mime, image) VALUES ($1,$2,$3)', [id, img.mime, img.buf]);
@@ -487,7 +487,7 @@ const authOrHome = wrap(async (req, res, next) => {
     return next();
   }
   if ((req.headers.accept || '').includes('text/html')) return res.redirect(302, '/');
-  res.status(401).json({ error: 'Non connecté' });
+  res.status(401).json({ error: 'Connexion requise. Entre ton pseudo.' });
 });
 app.get('/m/:id', authOrHome, serveImage('memes'));
 app.get('/t/:id', authOrHome, serveImage('templates'));
@@ -505,7 +505,7 @@ app.get(
       res.json(await searchYouTube(q));
     } catch (e) {
       console.error('recherche YouTube', e.message);
-      res.status(502).json({ error: 'Recherche YouTube indisponible : colle directement un lien.' });
+      res.status(502).json({ error: 'Recherche indisponible. Colle un lien.' });
     }
   })
 );
@@ -519,7 +519,7 @@ app.get(
       res.json(await captionTracks(req.params.id));
     } catch (e) {
       console.error('sous-titres YouTube', e.message);
-      res.status(502).json({ error: 'Liste des sous-titres indisponible.' });
+      res.status(502).json({ error: 'Sous-titres indisponibles. Réessaie.' });
     }
   })
 );
@@ -531,9 +531,11 @@ app.get('/healthz', wrap(async (req, res) => {
 
 // index.html avec version des assets (cache-busting à chaque démarrage/déploiement)
 const ASSET_V = Date.now().toString(36);
-const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8').replaceAll('__V__', ASSET_V);
-const sendIndex = (req, res) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(INDEX_HTML);
-app.get(['/', '/index.html'], sendIndex);
+const page = (file) => fs.readFileSync(path.join(__dirname, 'public', file), 'utf8').replaceAll('__V__', ASSET_V);
+const sendPage = (html) => (req, res) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(html);
+const INDEX_HTML = page('index.html');
+app.get(['/', '/index.html'], sendPage(INDEX_HTML));
+app.get('/credits.html', sendPage(page('credits.html')));
 // panel admin caché : seulement visible via l'URL secrète ADMIN_PATH
 const ADMIN_PATH = (process.env.ADMIN_PATH || '').replace(/[^a-zA-Z0-9_-]/g, '');
 const ADMIN_HTML = INDEX_HTML.replace('<body>', '<body data-admin="1">');
@@ -552,18 +554,18 @@ app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), { maxAge:
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
 
 // 404 : JSON pour l'API, jolie page sinon
-app.use('/api', (req, res) => res.status(404).json({ error: 'Introuvable.' }));
-const NOT_FOUND_HTML = fs.readFileSync(path.join(__dirname, 'public/404.html'), 'utf8').replaceAll('__V__', ASSET_V);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Introuvable. Vérifie le lien.' }));
+const NOT_FOUND_HTML = page('404.html');
 app.use((req, res) => {
   if (req.method === 'GET' && req.accepts('html')) return res.status(404).set('Cache-Control', 'no-store').type('html').send(NOT_FOUND_HTML);
-  res.status(404).json({ error: 'Introuvable.' });
+  res.status(404).json({ error: 'Introuvable. Vérifie le lien.' });
 });
 
 app.use((err, req, res, next) => {
-  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Image trop lourde.' });
-  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Requête invalide.' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Image trop lourde. Réduis sa taille.' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Requête invalide. Recharge la page.' });
   console.error(err);
-  res.status(500).json({ error: 'Erreur serveur' });
+  res.status(500).json({ error: 'Erreur serveur. Réessaie.' });
 });
 
 let rt;

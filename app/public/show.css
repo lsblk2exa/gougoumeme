@@ -1,10 +1,32 @@
 /* Les dessins sont découpés au cadre du jeu, jamais à celui du navigateur. */
+:root {
+  --duo: #ff84c7; --rival: #8875e6; --duoline: #e456a0; --rivalline: #6553ba;
+  --victory: #ffacd9; --defeat: #8175d3; --tie: #92f5ff; --ray: #ffffff38;
+  --winfloor: #ff84c7; --losefloor: #6454a7; --tiefloor: #71d4e5;
+  --leftwing: #eb64a7; --rightwing: #8261db;
+  --port: #a4eaff; --starboard: #ffc3df; --cloudtop: #fff8e6; --cloudbase: #ffc9e6;
+  --swell: #619ee5; --surf: #72caff; --foam: #fffaff; --inshore: #419ae4; --deep: #4174c6;
+  --velvet: #a887f7; --fold: #7954ca; --silk: #d6c6ff;
+  --satin: #ff84c7; --pleat: #c53978; --ribbon: #ffbee4;
+  --spotlight: #ffe57999; --mystery: #2a1b47;
+}
+:root[data-theme=sombre] {
+  --duo: #79396e; --rival: #423c8e; --duoline: #af4a89; --rivalline: #6360bc;
+  --victory: #703868; --defeat: #34316b; --tie: #255475; --ray: #f3cbff21;
+  --winfloor: #4a2b59; --losefloor: #242046; --tiefloor: #1b3858;
+  --leftwing: #873e70; --rightwing: #493589;
+  --port: #303479; --starboard: #602f69; --cloudtop: #9274c2; --cloudbase: #62529b;
+  --swell: #264588; --surf: #3a73ac; --foam: #91e0ff; --inshore: #245897; --deep: #193567;
+  --velvet: #513c93; --fold: #362967; --silk: #8e73d6;
+  --satin: #863963; --pleat: #5a284e; --ribbon: #da6fa1;
+  --spotlight: #ffe57952; --mystery: #ffe579;
+}
 @font-face { font-family: 'M PLUS Black'; src: url('/fonts/MPlusRounded-Black.woff2') format('woff2'); font-weight: 900; font-display: swap; }
 #fx { position: fixed; inset: 0; z-index: 30; pointer-events: none; contain: strict; }
 #fx > .shot { position: absolute; }
 .podium, .vote-stage, .game-bar { overflow: clip; }
-#gv-reveal .average { display: inline-block; margin-left: .5em; padding-inline: .5em; color: #2a1b47; background: #ffe579; text-shadow: none; font-size: .88em; }
-#gc-round.last { background: #ffe579; }
+#gv-reveal .average { display: inline-block; margin-left: .5em; padding-inline: .5em; color: var(--drawing); background: var(--gold-art); text-shadow: none; font-size: .88em; }
+#gc-round.last { background: var(--gold-art); }
 .perso { display: block; height: auto; aspect-ratio: 378 / 400; pointer-events: none; }
 .players .duel-face { flex: none; width: 38px; margin: -4px 0 -4px -4px; }
 @media (max-width: 850px) { .players .duel-face { width: 34px; } }
@@ -13,7 +35,7 @@ html.sleep #play-panel *, html.sleep #play-panel *::before, html.sleep #play-pan
 /* Échecs */
 .moving .sq:is(.go,.take)::after { display: none; }
 .moving .sq.on { --tint: transparent; }
-.sq .held { filter: drop-shadow(0 9px 0 #2a1b4744); }
+.sq .held { filter: drop-shadow(0 9px 0 var(--piece-shadow)); }
 .sq .fallen { transform: rotate(92deg) translate(-4%, -4%); }
 .sq.own:hover .chess-piece:not(.held) { transform: translateY(-7%); }
 .sq.on .chess-piece:not(.held) { animation: ready .6s ease-in-out infinite alternate; }
@@ -24,15 +46,15 @@ html.sleep #play-panel *, html.sleep #play-panel *::before, html.sleep #play-pan
 /* Mer */
 .sea { isolation: isolate; }
 .swell { position: absolute; inset: 0; overflow: hidden; z-index: -1; }
-.swell::before, .swell::after { content: ''; position: absolute; inset: 0 -90px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='67' fill='none' stroke-linecap='round' stroke-width='3'%3E%3Cpath stroke='%23afe7ff' d='M4 13q7 6 14 0t14 0t14 0M59 46h13'/%3E%3C/svg%3E"); animation: drift 6s linear infinite; animation-delay: var(--now); }
+.swell::before, .swell::after { content: ''; position: absolute; inset: 0 -90px; background: var(--waves); animation: drift 6s linear infinite; animation-delay: var(--now); }
 .swell::after { inset: -35px -130px; animation-duration: 10s; animation-direction: reverse; opacity: .48; }
 @keyframes drift { to { transform: translateX(90px); } }
 .ship:not(.sunk,.held) { animation: moor 3s ease-in-out infinite alternate; animation-delay: var(--now); }
 @keyframes moor { from { translate: 0 -2%; } to { translate: 0 2%; } }
 .ship.sunk { opacity: .73; clip-path: polygon(0 0,47% 0,51% 37%,42% 52%,48% 100%,0 100%,0 0,53% 0,57% 36%,50% 52%,55% 100%,100% 100%,100% 0); }
-.cell.new { outline: 3px solid white; outline-offset: -3px; }
-.hit::after { inset: 15%; background: #ff526f; border: 2px solid #2a1b47; clip-path: polygon(0 22%,22% 0,50% 29%,78% 0,100% 22%,71% 50%,100% 78%,78% 100%,50% 71%,22% 100%,0 78%,29% 50%); }
-.wreck.hit::after { inset: 26%; background: #2a1b47; }
+.cell.new { outline: 3px solid var(--bright); outline-offset: -3px; }
+.hit::after { inset: 15%; background: var(--hit); border: 2px solid var(--drawing); clip-path: polygon(0 22%,22% 0,50% 29%,78% 0,100% 22%,71% 50%,100% 78%,78% 100%,50% 71%,22% 100%,0 78%,29% 50%); }
+.wreck.hit::after { inset: 26%; background: var(--sunk-mark); }
 .naval:not(.scene) { overflow: clip; overflow-clip-margin: 4px; }
 
 /* Spectateurs */
@@ -50,10 +72,9 @@ html.sleep #play-panel *, html.sleep #play-panel *::before, html.sleep #play-pan
 @keyframes pulse-fist { to { translate: 0 -6%; } }
 .fist-picks button:not(:disabled):hover .fist { transform: rotate(-9deg) translateY(-4%); }
 .fist-picks .fist { transition: transform .19s var(--ease); }
-.coin-sky { position: relative; background: #17134a; }
+.coin-sky { position: relative; background: var(--space); }
 .coin-view { position: absolute; inset: 0; overflow: hidden; }
-.coin-world { position: absolute; inset: auto 0 0; }
-.coin-world img { display: block; width: 100%; }
+.coin-world { position: absolute; inset: auto 0 0; width: 100%; aspect-ratio: 1600 / 4400; background: var(--space-art) center / cover; }
 .coin-world .fan { width: min(120px, 18cqw); bottom: 3.4cqw; }
 .coin-world .fan.left { left: 4%; } .coin-world .fan.right { right: 4%; }
 .coin-sky.flying :is(.fan,.coin-air) { visibility: hidden; }

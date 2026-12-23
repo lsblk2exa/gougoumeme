@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/theme.js?v=__V__"></script>
   <title>gougou</title>
   <link rel="icon" href="/logo/favicon.svg?v=__V__" sizes="16x16" type="image/svg+xml">
   <link rel="icon" href="/logo/favicon-32.png?v=__V__" sizes="32x32" type="image/png">
@@ -18,14 +19,15 @@
 <body>
   <!-- ===== Connexion ===== -->
   <section id="auth-view" class="view hidden">
+    <button class="theme" type="button" title="Passer en mode sombre" aria-label="Passer en mode sombre"><i class="icon"></i></button>
     <div class="auth-card" data-title="bienvenue.exe">
       <h1 class="brand">
         <img class="elf" src="/logo/mascot.svg?v=__V__" width="800" height="800" alt="">
         <img class="wordmark" src="/logo/wordmark.svg?v=__V__" width="270" height="50" alt="lsblk2exa">
       </h1>
       <form id="auth-form" autocomplete="on">
-        <label for="pseudo">Choisis ton pseudo</label>
-        <input id="pseudo" name="username" placeholder="Ton pseudo" autocomplete="nickname" maxlength="24" required autofocus>
+        <label for="pseudo">Ton pseudo</label>
+        <input id="pseudo" name="username" autocomplete="nickname" maxlength="24" required autofocus>
         <button type="submit" class="primary big" id="auth-submit"><i class="icon heart"></i>Entrer</button>
         <p id="auth-error" class="error" role="alert"></p>
       </form>
@@ -44,6 +46,7 @@
         <button class="nav hidden" data-tab="admin" id="nav-admin">Admin</button>
       </nav>
       <div class="user">
+        <button class="theme" type="button" title="Passer en mode sombre" aria-label="Passer en mode sombre"><i class="icon"></i></button>
         <button class="companion" hidden></button><span id="me"></span>
         <button id="logout" title="Changer de pseudo" aria-label="Changer de pseudo"><i class="icon exit"></i></button>
       </div>
@@ -51,15 +54,15 @@
     <nav id="subnav" class="subnav hidden" aria-label="Memes">
       <button class="sub" data-view="gallery">Galerie</button>
       <button class="sub" data-view="templates">Templates</button>
-      <button class="sub" data-view="create">Studio libre</button>
+      <button class="sub" data-view="create">Studio</button>
     </nav>
 
     <!-- Créer -->
     <main id="create-panel" class="panel hidden">
       <aside class="templates" data-title="templates.exe">
         <div class="row">
-          <input id="tpl-search" placeholder="Chercher un template…">
-          <label class="button import"><i class="icon folder"></i>Importer une image<input id="upload" type="file" accept="image/*"></label>
+          <input id="tpl-search" placeholder="Chercher">
+          <label class="button import"><i class="icon folder"></i>Importer<input id="upload" type="file" accept="image/*"></label>
         </div>
         <div id="tpl-grid" class="tpl-grid"></div>
       </aside>
@@ -69,18 +72,18 @@
           <p id="canvas-empty" class="muted"><i class="icon picture"></i>Choisis un template<br>ou importe une image</p>
           <canvas id="canvas" class="hidden"></canvas>
         </div>
-        <p class="muted small">Astuce : glisse les textes directement sur l'image.</p>
+        <p class="muted small">Glisse le texte sur l’image.</p>
       </section>
 
       <aside class="controls" data-title="textes.exe">
-        <input id="title" placeholder="Titre du meme (optionnel)" maxlength="140">
+        <input id="title" placeholder="Titre (facultatif)" maxlength="140">
         <div id="boxes"></div>
-        <button id="add-box" class="ghost">Ajouter un texte</button>
+        <button id="add-box" class="ghost">Ajouter du texte</button>
         <div class="row">
           <button id="save" class="primary" disabled>Sauvegarder</button>
           <button id="download" class="ghost" disabled>Télécharger</button>
         </div>
-        <label class="check hidden"><input type="checkbox" id="save-tpl"> Garder l'image importée comme template partagé</label>
+        <label class="check hidden"><input type="checkbox" id="save-tpl"> Partager ce template</label>
         <p id="save-msg" class="small" role="status"></p>
       </aside>
     </main>
@@ -90,10 +93,9 @@
       <!-- accueil -->
       <section id="play-home" class="play-step">
         <div class="win games" data-title="jeux.exe"><div id="game-list" role="group" aria-label="Choix du jeu"></div></div>
-        <div id="game-hero" class="play-hero" data-title="partie.exe">
+        <div id="game-hero" class="play-hero" data-title="memes.exe">
           <div class="scene arcade" aria-hidden="true"></div>
           <div class="launch">
-            <div id="game-count" class="eyebrow"></div>
             <h2 id="game-title"></h2>
             <p id="game-text"></p>
             <label id="game-setting" class="setting hidden">Réglage <select></select></label>
@@ -101,7 +103,6 @@
               <button id="room-create" class="primary big"><i class="icon plus"></i><span id="launch-label">Créer un salon</span></button>
               <button id="bot-start" class="big hidden"><i class="icon robot"></i>Contre l’ordi</button>
             </div>
-            <label class="divider" for="room-code">Ou avec un code</label>
             <div class="row join-row">
               <input id="room-code" placeholder="CODE" aria-label="Code du salon" maxlength="4" spellcheck="false" autocomplete="off" autocapitalize="characters">
               <button id="room-join">Rejoindre</button>
@@ -137,27 +138,27 @@
         <div class="lobby" data-title="salon.exe">
           <div class="lobby-head">
             <div>
-              <div class="muted small">Code du salon</div>
+              <div class="muted small">Code</div>
               <div id="lobby-code" class="room-code chrome-text"></div>
             </div>
             <button id="copy-link" class="ghost">Copier le lien</button>
           </div>
           <div class="lobby-cols">
             <div>
-              <h3>Joueurs</h3>
+              <h3>Joueurs (2 à 16)</h3>
               <ul id="lobby-players" class="players"></ul>
             </div>
             <div>
               <h3>Réglages</h3>
               <label class="setting">Manches <select id="set-rounds"></select></label>
-              <label class="setting">Temps par meme <select id="set-time"></select></label>
-              <label class="setting">Nouveaux tirages par manche <select id="set-rerolls"></select></label>
+              <label class="setting">Chrono <select id="set-time"></select></label>
+              <label class="setting">Changements par manche <select id="set-rerolls"></select></label>
               <p id="lobby-hint" class="muted small"></p>
             </div>
           </div>
           <div class="row lobby-actions">
-            <button id="room-start" class="primary big">Lancer la partie</button>
-            <button id="room-leave" class="ghost">Quitter le salon</button>
+            <button id="room-start" class="primary big">Jouer</button>
+            <button id="room-leave" class="ghost">Quitter</button>
           </div>
         </div>
       </section>
@@ -169,7 +170,7 @@
           <span id="gc-tpl" class="tpl-name"></span>
           <span id="gc-timer" class="timer"></span>
           <button id="gc-reroll">Changer</button>
-          <button id="gc-submit" class="primary">Valider mon meme</button>
+          <button id="gc-submit" class="primary">Envoyer</button>
         </div>
         <div id="gc-wait" class="wait hidden" data-title="attente.exe"></div>
         <div id="gc-slot" class="game-editor"><div id="gc-side" class="side-col"><div class="girl-free"><canvas class="girl-stage" aria-hidden="true"></canvas></div></div></div>
@@ -217,11 +218,9 @@
         <div class="play-hero" data-title="watch2gether.exe">
           <div class="scene cinema" aria-hidden="true"></div>
           <div class="launch">
-            <div class="eyebrow"><i class="icon tv"></i>Vidéo synchronisée</div>
             <h2>Watch2gether</h2>
-            <p>Lance une vidéo YouTube ou un fichier MP4. Tout le salon regarde au même rythme et peut discuter en direct.</p>
+            <p>Regarde YouTube ou un MP4 avec tes potes.</p>
             <button id="w-create" class="primary big"><i class="icon plus"></i>Créer un salon</button>
-            <label class="divider" for="w-code">Ou avec un code</label>
             <div class="row join-row">
               <input id="w-code" placeholder="CODE" aria-label="Code du salon" maxlength="4" spellcheck="false" autocomplete="off" autocapitalize="characters">
               <button id="w-join">Rejoindre</button>
@@ -229,9 +228,9 @@
             <p id="w-error" class="error" role="alert"></p>
           </div>
         </div>
-        <div class="win w-rooms-win" data-title="salons_ouverts.exe">
+        <div class="win w-rooms-win" data-title="salons.exe">
           <ul id="w-rooms" class="w-rooms"></ul>
-          <p id="w-rooms-empty" class="muted small">Aucun salon ouvert pour l'instant.</p>
+          <p id="w-rooms-empty" class="muted small">Aucun salon ouvert.</p>
         </div>
       </section>
 
@@ -242,9 +241,9 @@
               <div class="w-stage">
                 <div id="w-player" class="w-player"></div>
                 <div id="w-shield" class="w-shield"></div>
-                <div id="w-empty" class="w-empty"><span><i class="icon tv"></i>Ajoute une vidéo<br>pour lancer la séance.</span></div>
+                <div id="w-empty" class="w-empty"><span><i class="icon tv"></i>Ajoute une vidéo.</span></div>
                 <div id="w-err" class="w-err hidden"></div>
-                <button id="w-unlock" class="primary big w-unlock hidden">Cliquer pour lancer la vidéo</button>
+                <button id="w-unlock" class="primary big w-unlock hidden">Lancer la vidéo</button>
                 <button id="w-sound" class="w-sound hidden">Activer le son</button>
                 <div id="w-toast" class="w-toast"></div>
                 <div id="w-skipbar" class="w-skipbar hidden"><span id="w-skiptxt"></span><button id="w-unskip">Revoir</button></div>
@@ -259,7 +258,7 @@
                   <div id="w-segs" class="w-segs"></div>
                   <input id="w-seek" class="w-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position">
                 </div>
-                <button id="w-sync" class="w-sync" title="Cliquer pour se resynchroniser tout de suite" aria-label="Resynchroniser"></button>
+                <button id="w-sync" class="w-sync" title="Resynchroniser la vidéo" aria-label="Resynchroniser"></button>
                 <button id="w-sbbtn" class="w-sbbtn" title="SponsorBlock : passages sautés automatiquement" aria-label="SponsorBlock">SB</button>
                 <button id="w-ccbtn" class="w-sbbtn w-ccbtn" title="Sous-titres (c)" aria-label="Sous-titres" aria-pressed="false">CC</button>
                 <select id="w-rate" class="w-rate" aria-label="Vitesse" title="Vitesse (pour tout le monde)"></select>
@@ -272,20 +271,20 @@
                 <p id="w-ccinfo" class="muted small"></p>
               </div>
               <div id="w-sbpop" class="win w-sbpop hidden" data-title="sponsorblock.exe">
-                <p class="small w-sbhelp">Passages sautés automatiquement, pour tout le salon :</p>
+                <p class="small w-sbhelp">À sauter pour tout le salon</p>
                 <div id="w-sbcats" class="w-sbcats"></div>
                 <p id="w-sbinfo" class="muted small"></p>
                 <p class="muted w-sbcredit">Données <a href="https://sponsor.ajay.app" target="_blank" rel="noopener">SponsorBlock</a> (CC BY-NC-SA 4.0)</p>
               </div>
             </div>
           </div>
-          <div id="w-results" class="win w-results hidden" data-title="recherche_youtube.exe"></div>
+          <div id="w-results" class="win w-results hidden" data-title="youtube.exe"></div>
         </div>
         <aside class="w-side">
           <div class="win w-salon" data-title="salon.exe">
             <div class="w-head">
               <div>
-                <div class="muted small">Code du salon</div>
+                <div class="muted small">Code</div>
                 <div id="w-room-code" class="room-code chrome-text w-code"></div>
               </div>
               <div class="w-head-btns">
@@ -295,24 +294,23 @@
             </div>
             <ul id="w-members" class="players w-members"></ul>
           </div>
-          <div class="win w-add" data-title="ajouter_une_video.exe">
+          <div class="win w-add" data-title="video.exe">
             <form id="w-form" class="row w-form">
-              <input id="w-url" placeholder="Lien ou recherche…" aria-label="Lien vidéo ou recherche YouTube" title="Un lien : Lire le lance, + File l'ajoute à la file. Du texte : recherche YouTube." autocomplete="off" maxlength="2000">
+              <input id="w-url" placeholder="Lien ou titre" aria-label="Lien vidéo ou recherche YouTube" autocomplete="off" maxlength="2000">
               <button type="submit" class="primary">Lire</button>
               <button type="button" id="w-queue-btn">+ File</button>
             </form>
-            <p class="muted small w-add-help">Entre un titre pour chercher sur YouTube, ou colle un lien pour lire la vidéo.</p>
           </div>
-          <div class="win w-file" data-title="file_attente.exe">
+          <div class="win w-file" data-title="file.exe">
             <div id="w-now" class="w-now"></div>
             <ol id="w-queue" class="w-queue"></ol>
-            <p id="w-queue-empty" class="muted small">La file est vide.</p>
-            <button id="w-next" class="ghost">Passer à la suivante</button>
+            <p id="w-queue-empty" class="muted small">File vide.</p>
+            <button id="w-next" class="ghost">Suivante</button>
           </div>
           <div class="win w-chat" data-title="chat.exe">
             <div id="w-chat-log" class="w-chat-log" role="log" aria-label="Discussion"></div>
             <form id="w-chat-form" class="row">
-              <input id="w-chat-in" maxlength="400" placeholder="Message…" autocomplete="off">
+              <input id="w-chat-in" maxlength="400" placeholder="Message" autocomplete="off">
               <button class="primary">Envoyer</button>
             </form>
           </div>
@@ -326,7 +324,7 @@
         <p id="notes-message" role="status">Chargement…</p>
         <div id="notes-empty" hidden>
           <div class="skyline"><img src="/logo/mascot.svg?v=__V__" width="96" height="96" alt=""></div>
-          <h2>Aucune note pour l’instant</h2>
+          <h2>Aucune note</h2>
         </div>
         <div id="notes-reader" hidden>
           <aside class="notes-guide">
@@ -364,12 +362,12 @@
         </div>
         <div class="notes-panes">
           <label for="notes-source">Markdown</label><span>Aperçu</span>
-          <textarea id="notes-source" maxlength="100000" aria-label="Markdown" placeholder="Écris en Markdown…" autocapitalize="sentences"></textarea>
+          <textarea id="notes-source" maxlength="100000" aria-label="Markdown" placeholder="Écris ici" autocapitalize="sentences"></textarea>
           <article id="notes-preview" class="paper" tabindex="0" aria-label="Aperçu"></article>
         </div>
         <footer class="notes-status">
           <span id="notes-state" role="status"></span>
-          <span>Glisse ou colle une image · 8 Mo max</span><kbd>Ctrl + S</kbd>
+          <span>Colle une image · 8 Mo max</span><kbd>Ctrl + S</kbd>
         </footer>
       </div>
     </template>
@@ -378,7 +376,7 @@
     <main id="templates-panel" class="panel hidden">
       <div class="row gallery-bar">
         <i class="icon folder"></i>
-        <input id="all-search" placeholder="Chercher un template…">
+        <input id="all-search" placeholder="Chercher">
         <span id="all-count" class="muted small"></span>
       </div>
       <div id="all-grid" class="all-grid"></div>
@@ -388,9 +386,9 @@
     <main id="admin-panel" class="panel hidden">
       <div id="admin-login" class="admin-box" data-title="admin.exe">
         <h2><i class="icon alert"></i>Administration</h2>
-        <label for="admin-pass">Mot de passe admin</label>
+        <label for="admin-pass">Mot de passe</label>
         <form id="admin-form" class="row">
-          <input id="admin-pass" type="password" autocomplete="current-password" placeholder="Mot de passe">
+          <input id="admin-pass" type="password" autocomplete="current-password">
           <button class="primary">Entrer</button>
         </form>
         <p id="admin-error" class="error"></p>
@@ -398,10 +396,10 @@
       <div id="admin-main" class="hidden">
         <div class="admin-bar win" data-title="moderation.exe">
           <span id="admin-stats"></span>
-          <input id="admin-search" placeholder="Chercher (titre, template, pseudo)…">
+          <input id="admin-search" placeholder="Titre, template, pseudo">
           <button id="admin-all">Tout sélectionner</button>
           <button id="admin-del" class="danger" disabled>Supprimer (0)</button>
-          <button id="admin-out" class="ghost">Quitter l'admin</button>
+          <button id="admin-out" class="ghost">Quitter</button>
         </div>
         <div id="admin-grid" class="admin-grid"></div>
         <button id="admin-more" class="ghost hidden">Charger plus</button>
@@ -412,11 +410,11 @@
     <main id="gallery-panel" class="panel hidden">
       <div class="row gallery-bar">
         <div class="seg"><button class="seg-btn active" data-gal="gallery">Tous</button><button class="seg-btn" data-gal="mine">Les miens</button></div>
-        <input id="gal-search" placeholder="Chercher (titre, template, pseudo)…">
+        <input id="gal-search" placeholder="Titre, template, pseudo">
       </div>
       <div id="gallery" class="gallery"></div>
       <button id="more" class="ghost hidden">Charger plus</button>
-      <p id="gal-empty" class="muted hidden"><i class="icon picture"></i>Aucun meme ici pour l’instant.<br><a class="button primary" href="#studio">Ouvrir le studio</a></p>
+      <p id="gal-empty" class="muted hidden"><i class="icon picture"></i>Aucun meme.<br><a class="button primary" href="#studio">Créer un meme</a></p>
     </main>
   </section>
 

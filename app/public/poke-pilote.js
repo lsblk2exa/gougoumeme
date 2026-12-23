@@ -57,7 +57,7 @@
     if (!res.ok) throw new Error(res.status);
     account = await res.json();
   } catch {
-    windowed('erreur.exe', node('h2', { textContent: 'Sauvegarde injoignable' }), node('p', { textContent: 'Le serveur ne répond pas. Ta partie n’est pas perdue, réessaie dans un instant.' }), button('Réessayer', () => location.reload(), 'main'));
+    windowed('erreur.exe', node('h2', { textContent: 'Sauvegarde indisponible' }), node('p', { textContent: 'Ta partie n’est pas perdue. Réessaie dans un instant.' }), button('Réessayer', () => location.reload(), 'main'));
     return;
   }
   const key = `-u${account.id}`;
@@ -94,13 +94,13 @@
         body,
       });
       if (res.status === 409) return stolen();
-      if (res.status === 401) return tell('Reconnecte-toi sur gougou', 'warn');
+      if (res.status === 401) return tell('Session terminée. Reconnecte-toi sur gougou.', 'warn');
       if (!res.ok) throw new Error(res.status);
       localStorage.setItem(revKey, (await res.json()).rev);
       sentText = text;
       tell('gougou');
     } catch {
-      tell('Hors ligne, sauvegardé ici', 'warn');
+      tell('Sauvegarde locale · hors ligne', 'warn');
     } finally {
       sending = false;
     }
@@ -109,7 +109,7 @@
     mode = 'arrêt';
     window.onbeforeunload = null;
     chip.remove();
-    windowed('pause.exe', node('h2', { textContent: 'Partie ouverte ailleurs' }), node('p', { textContent: 'Tu joues sur un autre appareil ou dans un autre onglet. Rien n’est perdu : tu peux reprendre ici.' }), button('Reprendre ici', () => location.reload(), 'main'));
+    windowed('pause.exe', node('h2', { textContent: 'Partie ouverte ailleurs' }), node('p', { textContent: 'Reprendre ici mettra l’autre partie en pause.' }), button('Reprendre ici', () => location.reload(), 'main'));
   }
 
   // ---------- le jeu ----------
@@ -236,7 +236,7 @@
     if (long) {
       bar = node('i');
       line = node('p');
-      windowed('rattrapage.exe', node('h2', { textContent: 'Ta partie rattrape le temps' }), node('div', { className: 'bar' }, bar), line, button('Arrêter là', () => (stopped = true)));
+      windowed('rattrapage.exe', node('h2', { textContent: 'Rattrapage en cours…' }), node('div', { className: 'bar' }, bar), line, button('Arrêter là', () => (stopped = true)));
     }
     const restore = lighten();
     clock.hold();
@@ -265,7 +265,7 @@
           const [done, total] = [last - from, now() - from];
           const got = tally();
           bar.style.width = `${(100 * done) / total}%`;
-          line.textContent = `${span(done)} sur ${span(total)} · ${number(got.beaten - before.beaten)} Pokémon battus`;
+          line.textContent = `${span(done)} / ${span(total)} · ${number(got.beaten - before.beaten)} Pokémon battu${got.beaten - before.beaten > 1 ? 's' : ''}`;
         }
         await breathe();
       }
@@ -294,8 +294,8 @@
     ].filter(([, n]) => n);
     const list = node('dl');
     for (const [name, n] of rows) list.append(node('dt', { textContent: name }), node('dd', { textContent: (n > 0 ? '+' : '−') + number(Math.abs(n)) }));
-    const box = windowed('pendant_ton_absence.txt', node('h2', { textContent: `Ta partie a avancé de ${span(lived)}` }),
-      rows.length ? list : node('p', { textContent: 'Tu étais en ville : pas de combat, mais la ferme, la mine et le calendrier ont continué.' }), button('Continuer', () => box.remove(), 'main'));
+    const box = windowed('absence.txt', node('h2', { textContent: `En ton absence · ${span(lived)}` }),
+      rows.length ? list : node('p', { textContent: 'Aucun Pokémon battu ou capturé.' }), button('Continuer', () => box.remove(), 'main'));
     box.querySelector('button').focus();
   }
 

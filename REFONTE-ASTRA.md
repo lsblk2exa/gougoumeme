@@ -27,6 +27,38 @@ Le serveur, les protocoles de jeu et de synchronisation vidéo et le déploiemen
 Les premiers commits de la refonte sont `feb3393` (graphismes et générateurs) et `7e94e2a`
 (interface et animations).
 
+## Écriture
+
+- Tutoie, avec une seule idée par texte et l’apostrophe ’.
+- Présente un jeu en une phrase de dix mots au plus.
+- Garde seulement les aides indispensables (huit mots) et les confirmations.
+- Trois mots par commande, cinq par statut hors pseudo, seize caractères par titre de fenêtre.
+- Une erreur dit ce qui s’est passé, puis quoi faire (dix mots). Un compteur dit ce qu’il compte.
+- Réserve « … » aux opérations en cours.
+
+## Thèmes
+
+`theme.js` s’exécute dans le `head`, avant les feuilles de style. Le site suit l’appareil
+en direct. Le bouton indique le thème de destination et ne retient, sous `theme`, qu’un
+choix contraire au réglage de l’appareil (`clair` ou `sombre`) : y revenir efface la clé et
+le site suit de nouveau. Les autres onglets et PokéClicker écoutent `storage`. Si le stockage
+est bloqué, le choix reste valable sur la page.
+Sur PokéClicker, `data-gougou` ne vise que notre étiquette et nos fenêtres.
+
+- Couleur : nommer son rôle dans `:root`, donner sa valeur de nuit dans
+  `:root[data-theme=sombre]`, puis utiliser `var(--nom)` dans la règle commune.
+  Distinguer le texte sur un aplat vif (`--on-color`) du texte sur une fenêtre (`--ink`).
+  Vérifier aussi les contrôles au clavier, les messages d’erreur et les SVG intégrés.
+- Dessin : garder le cadrage de jour dans `design/desktop.py`. Pour une scène de `SCENES`,
+  accepter `night=False` et placer la lune avec `sky(..., moon=(x, y, échelle))` en mode nuit.
+  Déclarer les deux URL (`nom.svg`, `nom-nuit.svg`) dans une même variable CSS : seule la
+  version affichée est chargée. Exécuter `python3 design/desktop.py` pour produire les SVG
+  et mettre à jour les URL. Ajouter les icônes en fin de planche, par pas de 20 px.
+- Spectacle : déclarer les couleurs de décor dans `show.css` et leurs noms dans `palette()`
+  de `atelier.js`. Lire `Atelier.paint` au dessin, pas avant le début du plan. L’événement
+  `gougou:theme` renouvelle les aplats sans rejouer la scène. Les personnages, le logo,
+  les illustrations du joueur et le canevas d’export gardent leurs propres couleurs.
+
 ## Jeux à deux
 
 L’accueil de Jeu propose les memes, les échecs, la bataille navale, pierre-papier-ciseaux et

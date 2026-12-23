@@ -53,13 +53,14 @@
     }
   }
   Show.play.naval = async (c) => {
+    const { paint } = Atelier;
     if (c.old.phase === 'setup') {
       c.reveal(); c.tell();
       if (c.s.phase !== 'play') return;
       return film(c.scene, frame(), .71, (g, t, w, h) => {
         g.translate(w * (1 - ease(t,0,.68)), 0);
         wave(g,t*5,h*(1-arc(t,0,.69)), '#fff', 76, 80);
-        wave(g,t*5,h*(1-arc(t,0,.69))+18, '#7fc3ff', 90, 60);
+        wave(g,t*5,h*(1-arc(t,0,.69))+18, paint.water, 90, 60);
       });
     }
     const { seat, cell, hit, sunk } = c.s.last;
@@ -89,14 +90,14 @@
       }
       g.translate(cx, cy); g.fillStyle = ink; g.fillRect(-wide/2-4,-high/2-4,wide+8,high+8);
       g.beginPath(); g.rect(-wide/2,-high/2,wide,high); g.clip();
-      g.fillStyle = mine ? '#a4eaff' : '#ffc3df'; g.fillRect(-w,-h,2*w,2*h);
+      g.fillStyle = mine ? paint.port : paint.starboard; g.fillRect(-w,-h,2*w,2*h);
       const k = zoom * (1 + .21 * arc(t,.18,.72) - .08 * ease(u,.35,1.35));
       g.save(); g.scale(k, k);
       g.translate(dir*98*(1-ease(t,0,.45)), Math.sin(55*u)*arc(u,0,.28)*11);
       oval(g, 202 - seed, -88, 59,59,gold);
       sprite(g, 'bank', -267 + t*31,-43,.89); sprite(g, 'bank', 275 - t*18,-68,.63);
-      wave(g,t,-11,'#619ee5',68,58);
-      wave(g,t,15,'#72caff',84,-85);
+      wave(g,t,-11,paint.swell,68,58);
+      wave(g,t,15,paint.surf,84,-85);
       if (u < 0) {
         const p = range(t,.03,.45), a = (1-p)*dir;
         for (let i = 1; i <= 8; i++) oval(g, 425*a + i*18*dir, 39-244*(1-p*p)-i*13, 23-i*2, 15-i, '#fff');
@@ -109,9 +110,9 @@
           if (broken) spray(g, u-.81, s*155,.83);
         }
       }
-      wave(g,t,46+7*Math.sin(t*7),'#fffaff',78,106);
-      wave(g,t,58+7*Math.sin(t*7),'#419ae4',78,106);
-      wave(g,t,107,'#4174c6',97,-66);
+      wave(g,t,46+7*Math.sin(t*7),paint.foam,78,106);
+      wave(g,t,58+7*Math.sin(t*7),paint.inshore,78,106);
+      wave(g,t,107,paint.deep,97,-66);
       for (let j = 0; j < 17; j++) oval(g, (j*119 + t*92)%990-490, 82+j*23%136, 8+j%4*10, 2, cyan);
       g.restore();
       if (open > .63) {

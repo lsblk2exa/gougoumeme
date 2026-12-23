@@ -54,11 +54,11 @@ module.exports = function createDuel({ sendTo, gameHas }) {
 
   function join(user, code, perso) {
     const room = rooms.get(code);
-    if (!room) return error(user.id, 'Salon introuvable.');
+    if (!room) return error(user.id, 'Salon introuvable. Vérifie le code.');
     let p = room.seats.find((x) => x?.id === user.id);
     if (!p) {
       const seat = room.seats.indexOf(null);
-      if (seat < 0) return error(user.id, 'Salon complet : ce jeu se joue à deux.');
+      if (seat < 0) return error(user.id, 'Salon complet. Crée le tien.');
       leave(user.id);
       p = room.seats[seat] = { id: user.id, name: user.username };
       userRoom.set(user.id, code);
@@ -72,7 +72,7 @@ module.exports = function createDuel({ sendTo, gameHas }) {
 
   function create(user, { kind, goal, perso }) {
     if (!Rules.has(kind)) return;
-    if (rooms.size >= 200) return error(user.id, 'Trop de salons ouverts, réessaie plus tard.');
+    if (rooms.size >= 200) return error(user.id, 'Trop de salons. Réessaie plus tard.');
     let code;
     do code = Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
     while (rooms.has(code) || gameHas(code));
@@ -97,7 +97,7 @@ module.exports = function createDuel({ sendTo, gameHas }) {
         case 'd:find': // un seul champ « code » pour tous les jeux
           return rooms.has(code) || gameHas(code)
             ? sendTo(user.id, { t: 'd:found', code, duel: rooms.has(code) })
-            : error(user.id, 'Salon introuvable.');
+            : error(user.id, 'Salon introuvable. Vérifie le code.');
         case 'd:leave':
           return leave(user.id);
       }

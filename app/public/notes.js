@@ -134,7 +134,7 @@ function setupNotes() {
   }
   function leave() {
     if (document.body.dataset.tab !== 'notes') return true;
-    if (dirty() && !confirm('Quitter sans enregistrer les modifications ?')) return false;
+    if (dirty() && !confirm('Quitter sans enregistrer ?')) return false;
     reset();
     return true;
   }
@@ -204,7 +204,7 @@ function setupNotes() {
     };
     function insert(value, from = value.length, to = from) {
       if (text.value.length + value.length - (text.selectionEnd - text.selectionStart) > text.maxLength)
-        return status('Limite de 100 000 caractères atteinte.', true);
+        return status('Texte trop long. Raccourcis-le à 100 000 caractères maximum.', true);
       selectTab(false);
       text.focus();
       const pos = text.selectionStart;
@@ -240,14 +240,14 @@ function setupNotes() {
     async function upload(image) {
       if (!image || form.busy) return;
       if (!file.accept.split(',').includes(image.type) || image.size > 8 * 1024 * 1024)
-        return status('PNG, JPEG, GIF ou WebP · 8 Mo max', true);
+        return status('Image refusée. PNG, JPEG, GIF ou WebP, 8 Mo maximum.', true);
       busy(true);
       status('Import…');
       try {
         const data = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error('Lecture impossible.'));
+          reader.onerror = () => reject(new Error('Image illisible. Essaie un autre fichier.'));
           reader.readAsDataURL(image);
         });
         if (form !== editor) return;

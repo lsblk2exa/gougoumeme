@@ -58,7 +58,7 @@ PIECES = {
 }
 
 
-def piece(kind, white):
+def piece(kind, white, night=False):
     fill, shade, light = ('#fff9fd', '#ffb5dc', '#ffffff') if white else ('#6a4bc4', '#432c8c', '#b7a0ff')
     *shapes, (inner, glint) = PIECES[kind]
     out = ''
@@ -70,6 +70,10 @@ def piece(kind, white):
         out += shape(d, fill, 5)
     if kind == 'P':
         out += ellipse(50, 29, 15, 15, fill, 5)
+    if night and not white:
+        # Filet extérieur en une seule planche, sans filtre par case.
+        rim = out.replace(INK, '#e1ccff').replace('stroke-width="5"', 'stroke-width="9"').replace('stroke-width="4.5"', 'stroke-width="8.5"')
+        out = rim + out.replace(fill, '#8661e2')
     out += shape('M27 84Q28 80 33 80H67Q72 80 73 84V87H27Z', shade, 0)
     if inner:
         out += line(inner, shade if kind != 'B' else INK, 4)
@@ -143,22 +147,32 @@ def cloud(x, y, k, night):
     return move(shape(d, low, 0) + move(shape('M10-14C-20-14-26-40 4-42C2-82 52-94 72-62C100-114 168-104 170-52C204-70 238-52 230-28C196-14 60-14 10-14Z', top, 0)), x, y, k)
 
 
-def sky(w, h, night, horizon, seed=21):
+def sky(w, h, night, horizon, seed=21, moon=None):
+    """Le crépuscule des échecs et du cinéma reste intact. À minuit on place
+    le croissant à la main, dans une trouée entre les personnages."""
     rng = Random(seed)
     colors = (['#463592', '#5848ad', '#6b59c8', '#8a6be0', '#b483ee', '#e597ec', '#ffbee9'] if night else
               ['#7495f1', '#86b0ff', '#98ccff', '#b5e0ff', '#e3dcff', '#ffd3ec', '#ffb6c4'])
+    if moon:
+        colors = ['#191746', '#22205a', '#2c2a76', '#3d398f', '#5644ab', '#8655bc', '#db76b4']
     out = f'<rect width="{w}" height="{h}" fill="{colors[0]}"/>'
     for i, c in enumerate(colors[1:], 1):
         y = horizon * i / len(colors)
         a = 14 + 5 * (i % 3)
         out += shape(f'M0 {y:g}C{w*.2:g} {y-a:g} {w*.3:g} {y+a:g} {w*.5:g} {y:g}S{w*.8:g} {y-a:g} {w} {y+4:g}V{horizon+20}H0Z', c, 0)
-    if night:
+    if moon:
+        out += move(shape('M26-110A111 111 0 1 0 108 31A100 100 0 0 1 26-110Z', '#fff1aa', 9)
+                    + move(star(34, GOLD, 5), 56, -42, angle=15), *moon)
+    elif night:
         out += move(shape('M30-100C-70-80-104 30-40 92C20 146 108 116 120 40C50 78-40 0 30-100Z', '#fff2a4', 0), w - 330, 210 if h > 900 else 90)
     for i in range(w // 60):
         out += move(spark(rng.randint(9, 20) if i % 3 else 30), rng.randrange(w), rng.randrange(int(horizon * .6)))
     for x, y, k in [(-90, .3, 1.3), (w - 330, .5, 1.25), (w * .36, .66, .9), (w - 700, .24, .8)]:
-        out += cloud(x, horizon * y, k, night)
-    for level, c in enumerate(['#a886db', '#6951b5']):
+        bank = cloud(x, horizon * y, k, night)
+        if moon:
+            bank = bank.replace('#f2b6ea', '#7861b9').replace('#c58be4', '#524397')
+        out += bank
+    for level, c in enumerate(['#40347c', '#241e50'] if moon else ['#a886db', '#6951b5']):
         x = -20
         while x < w:
             bw = rng.randint(70, 130)
@@ -186,13 +200,20 @@ def floor(y0=910):
     return out + f'<rect y="{y0-6}" width="{W}" height="12" fill="#fff0ff"/><rect y="{y0+6}" width="{W}" height="9" fill="#94ffff"/>'
 
 
-def girl(name, x, y, k=1.9, frame=0, mood='link', flip=False):
+def shade(x, y, k):
+    return ellipse(x, y, 118 * k, 20 * k, '#55418b')
+
+
+def girl(name, x, y, k=1.9, frame=0, mood='link', flip=False, shadow=True):
     """Pose un personnage, pieds en (x, y)."""
     art = move(portrait(name, frame, mood), -170, -352)
-    return ellipse(x, y, 118 * k, 20 * k, '#55418b') + move(art, x, y, k, flip=flip)
+    return (shade(x, y, k) if shadow else '') + move(art, x, y, k, flip=flip)
 
 
-def backdrop(night):
+def backdrop(night, moon=None):
+    if moon:
+        tiles = floor().replace('#8c69cc', '#433578').replace('#bea1f0', '#67509e')
+        return sky(W, H, True, 910, moon=moon) + tiles
     return sky(W, H, night, 910) + floor()
 
 
@@ -200,7 +221,17 @@ def sparks(*spots):
     return ''.join(move(spark(r), x, y) for x, y, r in spots)
 
 
-def arcade():
+def garland():
+    cord = line('M-10 10Q400 260 800 0Q1200 260 1610 10', '#b590e5', 8)
+    for i, x in enumerate(range(70, 800, 132)):
+        u = x / 800
+        y = round(10 * (1-u)**2 + 520 * u * (1-u))
+        bulb = line('M0 0V30', w=10) + ellipse(0, 40, 18, 24, (GOLD, PINK, CYAN)[i % 3], 6)
+        cord += move(bulb, x, y) + move(bulb, W-x, y)
+    return cord
+
+
+def arcade(night=False):
     pad = (shape('M-190-92H190C290-92 330 60 312 150C300 206 232 200 196 146L168 108H-168L-196 146C-232 200-300 206-312 150C-330 60-290-92-190-92Z', '#8ffff4', 15)
            + shape('M300 40C318 100 316 150 304 164C280 196 232 184 204 142L176 98H-60C120 92 250 60 268-60C286-40 296 0 300 40Z', '#5bbfd8', 0)
            + shape('M-206-40H-170V-4H-134V32H-170V68H-206V32H-242V-4H-206Z', INK, 6) + line('M-50 10H-10M20 10H60', w=17)
@@ -208,10 +239,15 @@ def arcade():
     thumb = shape('M-70 60C-96 20-80-40-30-52C10-60 44-40 40-10C70-6 74 30 44 40C20 70-40 90-70 60Z', SKIN, 14)
     cuff = shape('M-150 130C-150 60-110 20-62 24L-24 110C-50 160-110 180-150 130Z', '#1b1428', 14) + shape('M-74 14L-14 104', w=34) + shape('M-74 14L-14 104', w=14, ink='#ffffff')
     fist = cuff + move(thumb, 24, 24)
-    out = backdrop(False) + move(elfe(transparent=True, skin=SKIN).split('</title>')[1].rsplit('</svg>', 1)[0], 310, 168, 1.3)
-    out += girl('suzu', 196, 1130, 1.55) + girl('menthe', 1404, 1130, 1.55, 2, flip=True)
+    out = backdrop(night, (1230, 320, .96) if night else None)
+    if night:  # l’ombre de Menthe passe sous les cheveux de l’elfe
+        out += garland() + shade(1404, 1130, 1.55)
+    out += move(elfe(transparent=True, skin=SKIN).split('</title>')[1].rsplit('</svg>', 1)[0], 310, 168, 1.3)
+    out += girl('suzu', 196, 1130, 1.55) + girl('menthe', 1404, 1130, 1.55, 2, flip=True, shadow=not night)
     out += move(pad, 800, 1030, .92) + move(fist, 540, 1030, .94) + move(fist, 1060, 1030, .94, flip=True)
-    return out + move(heart(1.6), 200, 330) + move(heart(1.9), 420, 150) + move(heart(1.6), 1400, 300) + sparks((420, 330, 44), (1180, 170, 50), (120, 560, 36), (1500, 620, 40))
+    # La nuit, le cœur et l’étoile se glissent entre les ampoules.
+    top, glint = ((466, 182), (1165, 60)) if night else ((420, 150), (1180, 170))
+    return out + move(heart(1.6), 200, 330) + move(heart(1.9), *top) + move(heart(1.6), 1400, 300) + sparks((420, 330, 44), (*glint, 50), (120, 560, 36), (1500, 620, 40))
 
 
 def cinema():
@@ -239,39 +275,53 @@ def echecs():
     return out + move(star(46), 640, 220, angle=-10) + sparks((330, 420, 44), (1130, 300, 50), (820, 420, 34))
 
 
-def naval():
-    out = sky(W, H, False, 760, 8) + f'<rect y="760" width="{W}" height="440" fill="#5aa9f0"/>'
+def naval(night=False):
+    out = sky(W, H, night, 760, 8, (480, 200, 1.3) if night else None)
+    sea = ['#2464a2', '#4284bc', '#295690', '#23437b', '#1d305f'] if night else ['#5aa9f0', '#7cc4ff', '#4d97e6', '#3b7fd4', '#2f68bd']
+    out += f'<rect y="760" width="{W}" height="440" fill="{sea[0]}"/>'
     waves = lambda y, c, a, s: shape(f'M-60 {y}' + ''.join(f'q{s/2:g} {-a} {s} 0t{s} 0' for _ in range(int(W / s / 2) + 2)) + f'V{H}H-60Z', c, 0)
-    out += waves(800, '#7cc4ff', 26, 90) + move(side_ship('#b9a0ff', '#7f66d3'), 1130, 790, 1.15)
-    out += waves(900, '#4d97e6', 34, 110) + move(side_ship('#ff9fd0', '#d6609f'), 560, 940, 1.5) + move(move(portrait('neige', 2, 'link'), -170, -352), 270, 960, 1.15)
-    out += waves(1000, '#3b7fd4', 40, 130)
+    out += waves(800, sea[1], 26, 90) + move(side_ship('#b9a0ff', '#7f66d3'), 1130, 790, 1.15)
+    out += waves(900, sea[2], 34, 110) + move(side_ship('#ff9fd0', '#d6609f'), 560, 940, 1.5) + move(move(portrait('neige', 2, 'link'), -170, -352), 270, 960, 1.15)
+    out += waves(1000, sea[3], 40, 130)
     splash = shape('M-70 60C-90 0-60-20-50-70C-30-30-20-40 0-120C20-40 30-30 50-70C60-20 90 0 70 60Z', '#e6fbff', 11)
     out += move(splash, 960, 1010, 1.3) + move(portrait('gougou', 1, 'link'), 1130, 780, 1.1)
-    out += waves(1098, '#2f68bd', 44, 150)
+    out += waves(1098, sea[4], 44, 150)
+    if night:
+        out += line('M395 1024h95m40 0h18m-94 36h106m-212 72h58m45 0h145m-188 40h106', '#ffdda3', 12)
+        out += line('M82 1064h90m586 84h113m338 8h90m206-116h45', CYAN, 9)
     target = ellipse(0, 0, 80, 80, 'none', 30) + shape('M0-120V-40M0 120V40M-120 0H-40M120 0H40', w=30)
     cross = target.replace('stroke-width="30"', 'stroke-width="13"').replace(INK, '#ff526f')
     return out + move(target + cross, 1150, 560, .95) + sparks((140, 480, 40), (820, 300, 46), (1480, 200, 40))
 
 
-def chifoumi():
-    out = backdrop(False)
-    burst = shape(points(14, 430, 330), '#fff3b8', 0)
+def chifoumi(night=False):
+    out = backdrop(night, (530, 180, 1) if night else None)
+    if night:
+        for x, y in ((130, 270), (288, 120), (1312, 120), (1470, 270)):
+            lamp = (line('M0-300V120', GOLD, 8) + ellipse(0, 0, 64, 82, PINK, 10)
+                    + ellipse(0, 0, 38, 77, '#ffb178') + line('M-38-76H38M-38 76H38', w=19) + spark(36, '#fff6a6'))
+            out += move(lamp, x, y)
+    burst = shape(points(14, 430, 330), '#af538f' if night else '#fff3b8', 0)
     out += move(burst, 800, 560)
     out += girl('suzu', 210, 1130, 1.75) + girl('miel', 1390, 1130, 1.75, 2, flip=True)
     out += move(hand('pierre'), 400, 520, 1.35, -14) + move(hand('ciseaux', '#8793f1', '#5760ac'), 1200, 440, 1.35, 14, flip=True) + move(hand('feuille', '#4ed5c5', '#2f9ba6'), 590, 270, 1.4)
     return out + sparks((300, 300, 50), (1320, 260, 50), (800, 140, 40))
 
 
-def pileface():
-    out = backdrop(False) + move(shape(points(16, 440, 350), '#fff3b8', 0), 800, 500)
+def pileface(night=False):
+    out = backdrop(night, (260, 204, 1) if night else None)
+    if night:
+        out += line('M1160 170l220-105m-110 156l260-115', '#ffb3da', 10)
+        out += move(star(48), 1150, 175, angle=12) + move(star(32), 1260, 223, angle=-17)
+    out += move(shape(points(16, 440, 350), '#8f519f' if night else '#fff3b8', 0), 800, 500)
     out += girl('menthe', 290, 1130, 1.9) + girl('gougou', 1330, 1130, 1.9, 2, flip=True)
     out += ellipse(800, 1050, 210, 30, '#55418b') + move(coin('face'), 545, 245, 1.7)
-    for x, y, a in ((470, 250, -20), (1130, 760, 24), (1150, 260, 14)):
+    for x, y in ((440, 260), (800, 833), (1160, 260)) if night else ((470, 250), (1130, 760), (1150, 260)):
         out += move(coin('pile'), x - 45, y - 45, .3)
     return out + sparks((360, 420, 44), (1300, 420, 50), (800, 120, 40))
 
 
-def espace():
+def espace(night=False):
     """Le trajet de la pièce, du trottoir jusqu’à l’espace : 1600 × 4400, on démarre en bas."""
     rng = Random(4)
     out = f'<rect width="{W}" height="4400" fill="#17134a"/>'
@@ -290,7 +340,11 @@ def espace():
                 + line('M0-46V-92', w=11) + ellipse(0, -100, 13, 13, PINK, 9) + ellipse(0, 0, 18, 18, GOLD, 9), 1290, 1720, angle=16)
     out += line('M980 760L1210 650', '#fff3b8', 13) + move(star(34), 960, 772, angle=-20)
     for x, y, k in ((-120, 2560, 1.6), (1150, 2380, 1.3), (1050, 2900, 1.8), (-60, 3080, 1.5), (620, 3260, 1.2)):
-        out += cloud(x, y, k, False)
+        out += cloud(x, y, k, night)
+    if night:
+        out = out.replace('#4a4dc4', '#343583').replace('#5a68dc', '#2c2a76').replace('#6a84ea', '#22205a')
+        out += move(sky(W, 900, True, 760, moon=(1170, 196, .9)), 0, 3500)
+        return out + shape('M0 4262H1600V4400H0Z', '#67509e', 0) + shape('M0 4300H1600V4400H0Z', '#433578', 0) + line('M-20 4262H1620', w=13)
     out += move(sky(W, 900, False, 760), 0, 3500)
     return out + f'<rect y="4262" width="{W}" height="138" fill="#bea1f0"/><rect y="4300" width="{W}" height="100" fill="#8c69cc"/>' + line('M-20 4262H1620', w=13)
 
@@ -302,14 +356,19 @@ def ball(r):
                 + line('M-96 0H96', w=17) + ellipse(0, 0, 100, 100, 'none', 13) + ellipse(0, 0, 30, 30, '#fffaff', 13) + ellipse(0, 0, 12, 12, '#d9ccff'), k=k)
 
 
-def poke():
+def poke(night=False):
     rng = Random(11)
-    out = sky(W, H, False, 820, 5) + shape('M0 800Q400 720 800 790T1600 760V1200H0Z', '#7ed99a', 0) + shape('M0 930Q500 850 900 930T1600 900V1200H0Z', '#5cc284', 0)
+    out = sky(W, H, night, 820, 5, (900, 182, 1.2) if night else None)
+    out += shape('M0 800Q400 720 800 790T1600 760V1200H0Z', '#7ed99a', 0) + shape('M0 930Q500 850 900 930T1600 900V1200H0Z', '#5cc284', 0)
     tuft = lambda x, y, k: move(shape('M-60 0Q-66-50-86-84Q-46-60-32-24Q-26-80-6-118Q14-70 18-24Q36-66 78-90Q58-46 56 0Z', '#3fae7e', 9), x, y, k)
     out += ''.join(tuft(x, y, k) for x, y, k in sorted(((rng.randrange(W), rng.randrange(860, 1010), rng.uniform(.6, 1)) for _ in range(16)), key=lambda t: t[1]))
     out += ellipse(800, 1050, 300, 44, '#2f8d68') + move(ball(290), 800, 780, angle=-9)
     out += girl('neige', 270, 1120, 1.85) + girl('gougou', 1330, 1120, 1.85, 2, flip=True)
     out += ''.join(tuft(x, 1215, 1.3) for x in range(-20, 1700, 150))
+    if night:
+        out = out.replace('#7ed99a', '#36778c').replace('#5cc284', '#235173').replace('#3fae7e', '#388e88').replace('#2f8d68', '#192a55')
+        for i in range(24):
+            out += move(spark(12 + i % 4 * 3, '#c6ff8c'), rng.randrange(W), rng.randrange(1030, H) if i % 2 else rng.randrange(350, 560))
     return out + move(star(48), 520, 330, angle=-12) + move(heart(1.5), 1120, 330) + sparks((330, 420, 44), (1330, 440, 50), (820, 300, 40))
 
 
@@ -319,14 +378,25 @@ SCENES = {'arcade': arcade, 'cinema': cinema, 'echecs-decor': echecs, 'naval-dec
 def build(dest):
     OUT.mkdir(exist_ok=True)
     ICONS.update(cavalier=move(piece('N', True), k=2), main=move(hand('ciseaux'), -4, 2, .68), ball=move(ball(82), 100, 100))
+    # En fin de planche : les positions des icônes existantes sont fixes.
+    ICONS['lune'] = (shape('M104 21A80 80 0 1 0 179 122Q77 148 104 21Z', GOLD, 15)
+                     + move(spark(36, CYAN, 9), 152, 59) + ellipse(51, 112, 9, 8, PINK))
+    ICONS['soleil'] = (''.join(move(line('M0-70V-89', GOLD, 17), 100, 100, angle=a) for a in range(0, 360, 45))
+                       + ellipse(100, 100, 52, 52, GOLD, 12) + ellipse(81, 97, 6, 9) + ellipse(119, 97, 6, 9)
+                       + line('M90 115Q100 126 110 115', w=7))
     files = {'icones': (''.join(move(art, 200 * i, 0) for i, art in enumerate(ICONS.values())), 200 * len(ICONS), 200),
              'echecs': (''.join(move(piece(p, w), 100 * i, 100 * j) for j, w in enumerate((True, False)) for i, p in enumerate('KQRBNP')), 600, 200),
              'mains': (''.join(move(hand(k, *colors), 300*i, 300*j) for j, colors in enumerate(SLEEVES)
                                for i, k in enumerate(('pierre', 'feuille', 'ciseaux'))), 900, 600),
              'espace': (espace(), W, 4400), 'face': (coin('face'), 300, 300), 'pile': (coin('pile'), 300, 300), 'ciel': (sky(2240, 820, False, 820), 2240, 820)}
+    files['echecs-nuit'] = (''.join(move(piece(p, w, True), 100 * i, 100 * j)
+                                   for j, w in enumerate((True, False)) for i, p in enumerate('KQRBNP')), 600, 200)
     for name, n in FLEET:
         files[name] = (ship(name, n), n * 100, 100)
     files.update({k: (f(), W, H) for k, f in SCENES.items()})
+    files.update({k + '-nuit': (f(True), W, H) for k, f in SCENES.items() if f not in (echecs, cinema)})
+    files['ciel-nuit'] = (sky(2240, 820, True, 820, moon=(1410, 170, .92)), 2240, 820)
+    files['espace-nuit'] = (espace(True), W, 4400)
     for name, (art, w, h) in files.items():
         (OUT / f'{name}.svg').write_text(svg(art, w, h) + '\n')
     stamp()

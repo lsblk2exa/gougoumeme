@@ -85,7 +85,7 @@ module.exports = function setupPoke(app, { pool, auth, wrap, userFromCookie, ver
   }
   app.put('/api/poke/save', auth, express.raw({ type: 'application/octet-stream', limit: MAX_SAVE }), wrap(async (req, res) => {
     const data = req.body;
-    if (!Buffer.isBuffer(data) || data.length < 20 || data[0] !== 0x1f || data[1] !== 0x8b) return res.status(400).json({ error: 'Sauvegarde invalide.' });
+    if (!Buffer.isBuffer(data) || data.length < 20 || data[0] !== 0x1f || data[1] !== 0x8b) return res.status(400).json({ error: 'Sauvegarde invalide. Vérifie le fichier.' });
     // La première sauvegarde de chaque jour est gardée à part : le pseudo n'a pas de mot de passe.
     const { rows } = await pool.query(
       `WITH old AS (SELECT user_id, data FROM poke_saves WHERE user_id = $1 AND holder = $2 FOR UPDATE),
@@ -95,7 +95,7 @@ module.exports = function setupPoke(app, { pool, auth, wrap, userFromCookie, ver
        RETURNING p.rev`,
       [req.user.id, String(req.headers['x-poke-holder'] || ''), data, readResume(req.headers['x-poke-resume'])]
     );
-    if (!rows[0]) return res.status(409).json({ error: 'Partie ouverte ailleurs.' });
+    if (!rows[0]) return res.status(409).json({ error: 'Partie ouverte ailleurs. Recharge pour reprendre.' });
     res.json({ rev: rows[0].rev });
   }));
 
