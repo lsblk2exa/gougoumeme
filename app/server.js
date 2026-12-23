@@ -531,9 +531,11 @@ app.get('/healthz', wrap(async (req, res) => {
 
 // index.html avec version des assets (cache-busting à chaque démarrage/déploiement)
 const ASSET_V = Date.now().toString(36);
-const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8').replaceAll('__V__', ASSET_V);
-const sendIndex = (req, res) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(INDEX_HTML);
-app.get(['/', '/index.html'], sendIndex);
+const page = (file) => fs.readFileSync(path.join(__dirname, 'public', file), 'utf8').replaceAll('__V__', ASSET_V);
+const sendPage = (html) => (req, res) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(html);
+const INDEX_HTML = page('index.html');
+app.get(['/', '/index.html'], sendPage(INDEX_HTML));
+app.get('/credits.html', sendPage(page('credits.html')));
 // panel admin caché : seulement visible via l'URL secrète ADMIN_PATH
 const ADMIN_PATH = (process.env.ADMIN_PATH || '').replace(/[^a-zA-Z0-9_-]/g, '');
 const ADMIN_HTML = INDEX_HTML.replace('<body>', '<body data-admin="1">');
@@ -553,7 +555,7 @@ app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
 
 // 404 : JSON pour l'API, jolie page sinon
 app.use('/api', (req, res) => res.status(404).json({ error: 'Introuvable. Vérifie le lien.' }));
-const NOT_FOUND_HTML = fs.readFileSync(path.join(__dirname, 'public/404.html'), 'utf8').replaceAll('__V__', ASSET_V);
+const NOT_FOUND_HTML = page('404.html');
 app.use((req, res) => {
   if (req.method === 'GET' && req.accepts('html')) return res.status(404).set('Cache-Control', 'no-store').type('html').send(NOT_FOUND_HTML);
   res.status(404).json({ error: 'Introuvable. Vérifie le lien.' });

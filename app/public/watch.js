@@ -1043,15 +1043,15 @@
   function renderNow() {
     const c = S.room?.cur;
     $('#w-now').replaceChildren(
-      c
-        ? el(
+      ...(c
+        ? [el(
             'div',
             {},
             el('div', { className: 'muted small', textContent: 'En cours' }),
             el('div', { className: 'w-now-t', textContent: c.title, title: c.title }),
             el('div', { className: 'muted small', textContent: [c.author, c.by ? `par ${c.by}` : ''].filter(Boolean).join(' · ') })
-          )
-        : el('div', { className: 'muted small', textContent: 'Rien en cours.' })
+          )]
+        : [])
     );
   }
   function renderQueue() {

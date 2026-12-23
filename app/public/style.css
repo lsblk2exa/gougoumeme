@@ -597,7 +597,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 #lobby-code { color: var(--code); text-shadow: 3px 3px var(--code-edge), 5px 5px var(--code-pink); }
 .lobby-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .lobby h3, .results h3 { margin: 0 0 10px; color: var(--edge); }
-.players, .scores { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.players, .scores { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 #lobby-players { overflow: auto; max-height: min(31dvh, 250px); }
 .players li, .scores li { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--win-2); border: 2px solid var(--lav); font-weight: 700; }
 .players li.me, .scores li.me { border-color: var(--me-rim); background: var(--me); }
@@ -679,7 +679,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 
 /* Administration */
 .admin-box { width: min(460px, 100%); margin: 8vh auto; display: grid; gap: 14px; }
-.admin-box h2 { font-size: 24px; }
+.admin-box h2 { display: flex; align-items: center; gap: 10px; font-size: 24px; }
 .admin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: var(--gap); }
 .admin-bar input { flex: 1 1 220px; }
 #admin-stats { font-size: 14px; font-weight: 700; }
@@ -849,6 +849,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .w-st.off { background: var(--off); color: var(--off-type); }
 .w-now { margin-bottom: 10px; padding: 8px 10px; background: var(--field); border: 2px solid var(--pink); }
 .w-now-t { font-weight: 700; overflow-wrap: anywhere; }
+:is(.w-now, .w-queue):empty { display: none; }
 .w-queue { list-style: none; margin: 0 0 10px; padding: 0 2px 0 0; display: grid; gap: 6px; max-height: 330px; overflow-y: auto; }
 .w-queue li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 6px; background: var(--win-2); border: 2px solid var(--lav); }
 .w-queue img, .w-qfile { width: 64px; height: 48px; object-fit: cover; border: 1px solid var(--frame); background: var(--film); }
@@ -905,6 +906,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
   body.watching[data-tab=watch] .w-chat-log { flex: 1; height: auto; min-height: 36px; }
 }
 @media (min-width: 1001px) and (max-height: 860px) {
+  body.watching[data-tab=watch] :is(.w-file, .w-chat) { min-height: 160px; } /* le champ du chat reste à l’écran, file remplie comprise */
   .w-now { padding: 5px 8px; margin-bottom: 6px; }
   .w-side .win { --title-h: 26px; padding-top: 38px; }
 }
@@ -946,7 +948,8 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
   .w-side .w-queue { margin-bottom: 6px; }
   .w-side #w-next { padding-block: 4px; font-size: 14px; }
   body.watching[data-tab=watch] .w-file .w-queue { min-height: 52px; }
-  body.watching[data-tab=watch] .w-file .w-queue:empty { min-height: 0; }
+  /* file vide : la fenêtre se tasse et laisse sa place au chat */
+  body.watching[data-tab=watch] .w-file:has(.w-queue:empty) { flex: none; min-height: 0; }
 }
 
 .w-head-btns { grid-auto-flow: column; }

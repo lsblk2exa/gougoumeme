@@ -37,10 +37,11 @@ Les premiers commits de la refonte sont `feb3393` (graphismes et générateurs) 
 
 ## Thèmes
 
-`theme.js` s’exécute dans le `head`, avant les feuilles de style. Sans choix, le site
-suit l’appareil en direct. Le bouton indique le thème de destination. Il conserve `clair`
-ou `sombre` sous `theme` et les autres onglets écoutent `storage`. Effacer cette clé
-rend la main à l’appareil. Si le stockage est bloqué, le choix reste valable sur la page.
+`theme.js` s’exécute dans le `head`, avant les feuilles de style. Le site suit l’appareil
+en direct. Le bouton indique le thème de destination et ne retient, sous `theme`, qu’un
+choix contraire au réglage de l’appareil (`clair` ou `sombre`) : y revenir efface la clé et
+le site suit de nouveau. Les autres onglets et PokéClicker écoutent `storage`. Si le stockage
+est bloqué, le choix reste valable sur la page.
 Sur PokéClicker, `data-gougou` ne vise que notre étiquette et nos fenêtres.
 
 - Couleur : nommer son rôle dans `:root`, donner sa valeur de nuit dans

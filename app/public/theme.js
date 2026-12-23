@@ -15,6 +15,7 @@
   const preferences = {
     getItem(key) { try { return localStorage.getItem(key); } catch { return null; } },
     setItem(key, value) { try { localStorage.setItem(key, value); } catch {} },
+    removeItem(key) { try { localStorage.removeItem(key); } catch {} },
   };
   let choice = preferences.getItem('theme');
   const night = () => choice === 'sombre' || (choice !== 'clair' && system.matches);
@@ -52,8 +53,12 @@
     for (const button of document.querySelectorAll('button.theme')) {
       label(button);
       button.addEventListener('click', () => {
-        choice = night() ? 'clair' : 'sombre';
-        preferences.setItem('theme', choice);
+        // Seul un choix contraire à l’appareil est retenu. Revenir à son réglage
+        // efface ce choix : le site le suit de nouveau, ici et dans les autres onglets.
+        const dark = !night();
+        choice = dark === system.matches ? null : dark ? 'sombre' : 'clair';
+        if (choice) preferences.setItem('theme', choice);
+        else preferences.removeItem('theme');
         apply();
       });
     }

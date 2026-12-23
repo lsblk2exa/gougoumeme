@@ -51,7 +51,7 @@
 .duel-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; min-height: 0; }
 .duel-side .win { padding: 47px 12px 12px; }
 #duel-players li { min-height: 44px; }
-.players .duel-who { flex: 0 1 auto; min-width: 48px; }
+.players .duel-who { flex: 0 1 auto; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .duel-score { margin-left: auto; font: 26px/1 var(--mono); color: var(--edge); }
 #duel-players .badge { margin-left: auto; }
 .duel-taken { flex: 1; display: flex; flex-wrap: wrap; min-width: 0; }
