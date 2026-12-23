@@ -224,13 +224,20 @@ la barre ; une reconnexion en création conserve la durée prévue pour la manch
 `IntersectionObserver` arrête le dessin hors champ. En mouvement réduit, le chrono
 met à jour le sable sans animer le personnage.
 
+**La scène de `memes.exe`** (`design/joueuse.py`) montre l’elfe de trois quarts, d’après
+`logo-elfe-ref.jpg` (en local dans `design/ref/`). Elle joue sans ciller, Suzu lui tend un
+meme, Menthe jubile. Les mêmes tracés servent le jour et la nuit : `DAY` et `NIGHT` donnent
+les couleurs, `lights()` les lumières du ciel. Certaines largeurs rognent 135 unités en haut
+et en bas, et la page fait scintiller deux étoiles autour de (375, 280) et (1385, 185) :
+laisser ces endroits sans rien d’important.
+
 ### Régénérer les graphismes
 
 Depuis la racine du dépôt, avec Python 3, Pillow et CairoSVG. `design/trait.py` fournit
 l’encre et les formes communes. `casting.py` exporte les curseurs, `theatre.py` assemble
-les pantins, navires et accessoires dans `sprites/traits.js`. `desktop.py` et `casting.py`
-réécrivent aussi les empreintes des images dans le CSS. Les fichiers produits sont
-versionnés : le serveur n’a pas besoin de Python.
+les pantins, navires et accessoires dans `sprites/traits.js`. `desktop.py` exporte les décors,
+dont la scène de `joueuse.py`. Avec `casting.py`, il réécrit aussi les empreintes des images
+dans le CSS. Les fichiers produits sont versionnés : le serveur n’a pas besoin de Python.
 
 ```sh
 python3 design/casting.py --preview "$TMPDIR/astra-shots"

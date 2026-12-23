@@ -56,7 +56,7 @@
   --credits: #e6d5f8;
   --sky: #bfb9ff;
   --sky-art: url('/sprites/ciel.svg?cea8f2');
-  --arcade-art: url('/sprites/arcade.svg?e85a0c');
+  --arcade-art: url('/sprites/arcade.svg?ef7092');
   --sticker: none;
   --film: #000;
   --blurb: #544073;
@@ -195,7 +195,7 @@
   --credits: #443665;
   --sky: #25224f;
   --sky-art: url('/sprites/ciel-nuit.svg?4098d7');
-  --arcade-art: url('/sprites/arcade-nuit.svg?0c9907');
+  --arcade-art: url('/sprites/arcade-nuit.svg?062cf0');
   --sticker: drop-shadow(1px 0 0 #e1ccff) drop-shadow(-1px 0 0 #e1ccff);
   --blurb: #e1d7f7;
   --rule: #796399;
