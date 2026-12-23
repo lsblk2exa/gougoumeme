@@ -45,7 +45,7 @@ les codes de tous les jeux : le serveur répond quel jeu correspond.
 - **Spectacle** : sur `animations-astra`, `app/public/atelier.js` dessine les scènes dans
   la fenêtre du jeu selon le temps écoulé, indépendamment de la fréquence de l’écran.
   `fx.js` libère les calques, animations et minuteries de chaque scène. Un appui ne coupe
-  pas ses 240 premières millisecondes, pour absorber le double-clic sans bloquer les boutons.
+  pas ses 450 premières millisecondes, pour absorber le double-clic sans bloquer les boutons.
   Échap fonctionne dès la première image. Une riposte ou une finale a son propre délai.
   `duel.js` présente les états un par un : `reveal()` affiche le plateau, `tell()` le score.
   Couper le dernier coup affiche le bon état puis laisse jouer la finale. Quitter, masquer
@@ -196,9 +196,9 @@ met à jour le sable sans animer le personnage.
 
 Depuis la racine du dépôt, avec Python 3, Pillow et CairoSVG. `design/trait.py` fournit
 l’encre et les formes communes. `casting.py` exporte les curseurs, `theatre.py` assemble
-les pantins, navires et accessoires dans `sprites/traits.js`. `desktop.py` réécrit aussi
-les empreintes des SVG dans le CSS. Les fichiers produits sont versionnés : le serveur
-n’a pas besoin de Python.
+les pantins, navires et accessoires dans `sprites/traits.js`. `desktop.py` et `casting.py`
+réécrivent aussi les empreintes des images dans le CSS. Les fichiers produits sont
+versionnés : le serveur n’a pas besoin de Python.
 
 ```sh
 python3 design/casting.py --preview "$TMPDIR/astra-shots"

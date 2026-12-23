@@ -39,7 +39,7 @@ const FX = (() => {
   // de démarrer. Chaque riposte a son propre délai ; Échap reste immédiat.
   document.addEventListener('pointerdown', () => {
     const now = performance.now();
-    for (const s of active) if (now - s.started >= 240) s.end();
+    for (const s of active) if (now - s.started >= 450) s.end();
   }, true);
   document.addEventListener('keydown', (e) => e.key === 'Escape' && skip());
   document.addEventListener('visibilitychange', () => {

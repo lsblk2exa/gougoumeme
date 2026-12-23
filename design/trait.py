@@ -1,4 +1,6 @@
 """Trait commun des dessins de gougou : aplats, encre et reflets découpés, sans dégradé."""
+import re
+from hashlib import md5
 from io import BytesIO
 from math import cos, pi, sin
 from pathlib import Path
@@ -74,3 +76,10 @@ def render(art, w, h, box, supersample=2):
 def save(im, path):
     """Peu de couleurs, donc une palette : trois fois plus léger, sans bavure."""
     im.quantize(128, method=Image.Quantize.FASTOCTREE).convert('RGBA').save(path, lossless=True, quality=100, method=6)
+
+
+def stamp():
+    """Les navigateurs gardent les images 4 h : dans le CSS, l’adresse change avec le dessin."""
+    tag = lambda m: f'/{m[1]}?{md5((PUBLIC / m[1]).read_bytes()).hexdigest()[:6]}'
+    for css in PUBLIC.glob('*.css'):
+        css.write_text(re.sub(r'/((?:sprites|cursors)/[\w-]+\.(?:svg|webp))(?:\?\w+)?', tag, css.read_text()))

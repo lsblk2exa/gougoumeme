@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-from trait import PUBLIC, ellipse, heart, limb, mirror, move, render, save, shape, star
+from trait import PUBLIC, ellipse, heart, limb, mirror, move, render, save, shape, stamp, star
 
 OUT = PUBLIC / 'cursors'
 SKIN, SHADE, BLUSH = '#ffeadb', '#f7c3b4', '#ffa9b0'
@@ -320,6 +320,7 @@ def build(dest):
             dest.mkdir(parents=True, exist_ok=True)
             preview(atlas, dest / f'curseurs-{name}.png')
     save(catalog, OUT / 'portraits.webp')
+    stamp()
     if dest:
         preview(catalog, dest / 'casting.png')
 

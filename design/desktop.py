@@ -3,8 +3,6 @@
 Tout sort en SVG : net sur n’importe quel écran.
 """
 import argparse
-import re
-from hashlib import md5
 from math import cos, pi, sin
 from pathlib import Path
 from random import Random
@@ -13,7 +11,7 @@ from casting import SKIN, portrait
 from elfe import PINK
 from elfe import portrait as elfe
 from logo import head as profil
-from trait import INK, PUBLIC, ellipse, heart, limb, move, points, render, shape, spark, star, svg
+from trait import INK, PUBLIC, ellipse, heart, limb, move, points, render, shape, spark, stamp, star, svg
 
 OUT = PUBLIC / 'sprites'
 W, H = 1600, 1200
@@ -331,10 +329,7 @@ def build(dest):
     files.update({k: (f(), W, H) for k, f in SCENES.items()})
     for name, (art, w, h) in files.items():
         (OUT / f'{name}.svg').write_text(svg(art, w, h) + '\n')
-    # Les navigateurs gardent les images 4 h : dans le CSS, l'adresse change avec le dessin.
-    stamp = lambda m: f'/sprites/{m[1]}?{md5((OUT / m[1]).read_bytes()).hexdigest()[:6]}'
-    for css in PUBLIC.glob('*.css'):
-        css.write_text(re.sub(r'/sprites/([\w-]+\.svg)(?:\?\w+)?', stamp, css.read_text()))
+    stamp()
     if dest:
         from PIL import Image
         dest.mkdir(parents=True, exist_ok=True)

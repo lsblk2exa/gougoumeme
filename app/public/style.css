@@ -178,7 +178,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-
 .companion { background: none; border: 0; padding: 0; box-shadow: none; flex: none; }
 .companion::before, .cast span {
   content: ''; display: block; width: 34px; height: 36px;
-  background: url('/cursors/portraits.webp') var(--portrait, 0) 0 / 272px 216px;
+  background: url('/cursors/portraits.webp?bf1a26') var(--portrait, 0) 0 / 272px 216px;
 }
 .companion:hover::before, .cast span { animation: wave 1.35s steps(6) infinite; }
 @keyframes wave { to { background-position-y: -216px; } }
