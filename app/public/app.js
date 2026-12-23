@@ -1139,30 +1139,24 @@ function trackPhase(r) {
   const key = `${r.code}:${r.phase}:${r.round}:${r.vote ? r.vote.index : ''}`;
   if (key !== phaseKey) {
     phaseKey = key;
-    phaseTotal = Math.max(1, r.remaining || 1);
+    // Après une reconnexion en pleine création, le verre ne repart pas à plein.
+    phaseTotal = r.phase === 'create' ? r.settings.time * 1000 : Math.max(1, r.remaining || 1);
   }
 }
-const stages = new Map();
-let lastFrame = performance.now();
-function animGirls(now) {
-  const dt = Math.min(100, now - lastFrame);
-  lastFrame = now;
-  const frac = endAt ? Math.max(0, endAt - Date.now()) / phaseTotal : 0;
-  const urgent = !!endAt && endAt - Date.now() < 10000 && endAt > Date.now();
-  for (const c of document.querySelectorAll('.girl-stage')) {
-    if (!c.offsetParent) continue;
-    if (!stages.has(c)) stages.set(c, Mascot.createStage(c));
-    const celebrate = room?.phase === 'results' || room?.phase === 'end';
-    stages.get(c).tick(dt, frac, urgent, phaseKey, celebrate);
-  }
-  requestAnimationFrame(animGirls);
-}
-requestAnimationFrame(animGirls);
+const keepers = Array.from(document.querySelectorAll('.girl-stage'), (node) =>
+  Tika.watch(node, () => ({
+    remaining: endAt ? Math.max(0, endAt - Date.now()) : 0,
+    total: phaseTotal, phase: phaseKey,
+    celebrate: room?.phase === 'results' || room?.phase === 'end',
+  }))
+);
 let clockTimer;
 document.addEventListener('visibilitychange', tickClock);
 function tickClock() {
   clearTimeout(clockTimer);
   if (document.hidden || document.body.dataset.tab !== 'jeu') return;
+  // Sans mouvement, seul le chrono rafraîchit le niveau du sable.
+  if (FX.calm.matches) keepers.forEach((refresh) => refresh());
   if (!endAt) {
     $('#gc-timer').textContent = '';
     $('#gv-timer').textContent = '';
