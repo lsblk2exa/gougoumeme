@@ -193,6 +193,8 @@ function setupDuel() {
   function close() {
     queue.length = 0;
     FX.skip();
+    report?.close();
+    stage.removeAttribute('tabindex');
     faces = ['pret', 'pret'];
     view = local = null;
     notice = '';
@@ -262,8 +264,16 @@ function setupDuel() {
     } else if (live && old && played(s) === played(old) + 1) {
       await run(Show.play[kind], old);
     } else paint();
+    // L'information reste due même si l'onglet était caché ou la scène coupée.
+    let sank = false;
+    if (view === next && kind === 'naval' && old && s?.last) {
+      const side = s.last.seat === you ? 'foe' : 'mine';
+      const i = s[side].sunk.findIndex((down, k) => down && !old[side].sunk[k]);
+      sank = i !== -1;
+      if (sank) await sinking(i, s[side].sunk, side === 'mine');
+    }
     // Couper le dernier coup avance jusqu'à la finale, sans la couper elle aussi.
-    if (view === next && live && visible() && !queue.length && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
+    if (view === next && (sank || (live && !queue.length)) && visible() && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
   }
   async function run(number, old, extra) {
     const scene = FX.scene();
@@ -708,6 +718,136 @@ function setupDuel() {
     return [el('div', { className: 'naval' }, foeSea, mySea)];
   }
 
+  // navire_coule.exe : le décor est peint une fois, seules les bulles remontent.
+  let report = null;
+  function sketch(width, height, draw, className = '') {
+    const canvas = el('canvas', { width, height, className, ariaHidden: 'true' });
+    const g = canvas.getContext('2d');
+    g.lineJoin = g.lineCap = 'round';
+    draw(g);
+    return canvas;
+  }
+  function seabed(i, loss) {
+    const { sprite } = Atelier;
+    // On évite de scier le mât du croiseur et le périscope en deux.
+    const split = [0, 76, 8, 24, 30][i];
+    const wreck = sketch(900, 320, (g) => {
+      for (const dir of [-1, 1]) {
+        const cut = new Path2D(`M0-210L9-41L-14-7L10 16L-2 120H${dir * 380}V-210Z`);
+        g.save();
+        g.translate(528 + split + dir * 22, 208);
+        g.rotate(-dir * .14);
+        g.clip(cut);
+        sprite(g, 'hull' + i, -split, 0, .93);
+        g.globalCompositeOperation = 'source-atop'; // encrer la cassure, pas l'eau
+        g.strokeStyle = Atelier.ink;
+        g.lineWidth = 13;
+        g.stroke(cut);
+        g.restore();
+      }
+    });
+    const art = sketch(900, 320, (g) => {
+      sprite(g, 'seabed');
+      sprite(g, 'bubble', 135, 132, 1.12);
+      g.drawImage(wreck, 0, 0);
+    });
+    const face = Show.perso(persoOf(view.you), loss ? 'triste' : 'joie');
+    const air = () => sketch(40, 40, (g) => sprite(g, 'airBubble'), 'air');
+    const deep = el('div', { className: 'deep' }, art, face, air(), air(), air());
+    deep.style.setProperty('--vent', `${(528 + split) / 9}%`);
+    return deep;
+  }
+  function sinking(i, sunk, loss) {
+    const { name } = FLEET[i];
+    const left = sunk.filter((down) => !down).length;
+    const ships = `${left} navire${left > 1 ? 's' : ''}`;
+    const headline = loss ? `Ton ${name.toLowerCase()} a coulé` : `${name} coulé !`;
+    const line = !left ? `C’était le dernier, ${loss ? 'ta' : 'toute la'} flotte est au fond.`
+      : loss ? `Il te reste ${ships}.` : `Encore ${ships} à trouver chez ${foeInside()}.`;
+    const fleet = FLEET.map((f, k) => {
+      const title = `${f.name} : ${k === i ? 'vient de couler' : sunk[k] ? 'coulé' : 'à flot'}`;
+      const ship = sketch(140, 75, (g) => Atelier.sprite(g, 'hull' + k, 70, 50, .245));
+      return el('li', { className: k === i ? 'lost latest' : sunk[k] ? 'lost' : '', ariaLabel: title, title }, ship);
+    });
+    const ok = el('button', { type: 'button', textContent: 'OK', autofocus: true });
+    const bars = Array.from({ length: 10 }, () => el('i'));
+    const time = el('small', { ariaHidden: 'true' });
+    const box = el('div', { className: 'win' }, seabed(i, loss), el('h2', { id: 'sunk-title', textContent: headline }),
+      el('p', { id: 'sunk-info', textContent: line }), el('ul', { ariaLabel: loss ? 'Ta flotte' : 'Flotte adverse' }, ...fleet),
+      el('footer', {}, el('div', { className: 'count' }, ...bars), time, ok));
+    box.dataset.title = 'navire_coule.exe';
+    const dialog = el('dialog', { className: loss ? 'sinking loss' : 'sinking' }, box);
+    dialog.setAttribute('aria-labelledby', 'sunk-title');
+    dialog.setAttribute('aria-describedby', 'sunk-info');
+    $('#duel-win').append(dialog);
+    return new Promise((resolve) => {
+      const duration = left ? 5000 : 2500;
+      const events = new AbortController();
+      let remaining = duration, start, last, timer, hover = false;
+      function finish() {
+        clearTimeout(timer);
+        events.abort();
+        dialog.close();
+        dialog.remove();
+        report = null;
+        stage.tabIndex = -1;
+        stage.focus({ preventScroll: true });
+        resolve();
+      }
+      function place() {
+        const { x, y, w, h } = Atelier.rect($('#duel-win'));
+        box.style.setProperty('--dx', `${x + (w - innerWidth) / 2}px`);
+        box.style.setProperty('--dy', `${Math.min(y + (h - innerHeight) / 2, (innerHeight - box.offsetHeight) / 2 - 12)}px`);
+      }
+      function sync() {
+        clearTimeout(timer);
+        const now = performance.now();
+        if (last != null) remaining -= now - last;
+        if (remaining <= 0) return finish();
+        const away = $('#play-panel').classList.contains('hidden');
+        if (away) dialog.close();
+        else if (!document.hidden && !dialog.open) {
+          start = now;
+          hover = false;
+          dialog.showModal();
+          place();
+        }
+        const paused = away || document.hidden || hover;
+        last = paused ? null : now;
+        const step = duration / bars.length;
+        bars.forEach((bar, k) => { bar.hidden = k * step >= remaining; });
+        time.textContent = paused ? 'Pause' : `${Math.ceil(remaining / 1000)} s`;
+        if (!paused) timer = setTimeout(sync, Math.ceil(remaining % step || step));
+      }
+      // Échap a pu couper la scène et ouvrir le dialogue pendant le même événement.
+      const ready = () => performance.now() - start >= 450;
+      let armed = false;
+      dialog.onpointerdown = () => { armed = ready(); };
+      dialog.onclick = (e) => {
+        if ((e.target === dialog || e.target === ok) && (armed || !e.detail) && ready()) finish();
+      };
+      dialog.oncancel = (e) => { e.preventDefault(); if (ready()) finish(); };
+      dialog.onkeydown = (e) => {
+        if (e.key !== 'Escape' && e.key !== 'Enter') return;
+        e.stopPropagation();
+        e.preventDefault();
+        if (!e.repeat && ready()) finish();
+      };
+      box.onpointerenter = box.onpointerleave = (e) => {
+        if (e.pointerType !== 'mouse' || !dialog.open) return;
+        hover = e.type === 'pointerenter';
+        sync();
+      };
+      report = { close: finish, sync };
+      const { signal } = events;
+      // Après pointerdown, le mousedown du clic qui coupe la scène volerait le focus à OK.
+      document.addEventListener('mousedown', (e) => { if (dialog.open) e.preventDefault(); }, { signal, capture: true });
+      document.addEventListener('visibilitychange', sync, { signal });
+      window.addEventListener('resize', place, { signal });
+      sync();
+    });
+  }
+
   // ===================== PIERRE-PAPIER-CISEAUX =====================
   const handArt = (sign) => {
     const i = el('i', { className: 'fist' });
@@ -810,6 +950,10 @@ function setupDuel() {
     create: () => (GAMES[game].solo ? openPoke() : send({ t: 'd:create', kind: game, goal: Number(select.value) || 3, perso: Show.mine() })),
     refresh: () => GAMES[game].solo && pokeNews(),
     reset: () => view && close(),
-    seen: () => (visible() ? view && !busy && !drag && paint() : FX.skip()),
+    seen() {
+      if (report) return report.sync();
+      if (!visible()) FX.skip();
+      else if (view && !busy && !drag) paint();
+    },
   };
 }

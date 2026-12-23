@@ -1,5 +1,5 @@
 """Profils de la lunette navale. La vague passe vers y=52, la cassure à x=0."""
-from trait import INK, ellipse, move, shape
+from trait import INK, ellipse, limb, move, shape, spark, star
 
 WHITE, BLUE, PINK, GOLD = '#fffaff', '#92f5ff', '#ff84c7', '#ffe579'
 
@@ -80,3 +80,31 @@ def torpedo_boat():
 
 def profiles():
     return {f'hull{i}': draw() for i, draw in enumerate((carrier, cruiser, destroyer, submarine, torpedo_boat))}
+
+
+def air_bubble():
+    return (ellipse(20, 20, 17, 17, '#abfaff', 4)
+            + shape('M9 17Q11 10 18 9M28 27L30 24', w=5, ink='#fff'))
+
+
+def seabed():
+    """Fond transparent : l'eau de la fenêtre change de couleur selon le propriétaire de l'épave."""
+    water = (shape('M0 0H900V16Q820 40 732 20T545 21T350 24T165 19T0 26Z', '#ffffff55', 0)
+             + shape('M116 0H215L89 270H0ZM247 0H270L163 270H123ZM450 0H570L485 270H337Z'
+                     'M600 0H635L557 270H502ZM821 0H876L853 270H763Z', '#ffffff39', 0)
+             + shape('M0 140Q90 194 173 177T441 191T711 144T900 90V320H0Z', '#32439936', 0)
+             + shape('M0 199Q47 165 130 210T410 233T694 214T900 169V320H0Z', '#35257944', 0))
+    fish = shape('M-28 0Q-7-21 17-4L32-13V13L17 4Q-7 21-28 0Z', '#35257988', 0)
+    water += ''.join(move(fish, x, y, k) for x, y, k in [(777, 60, .82), (833, 45, .55), (826, 78, .68)])
+    water += ''.join(move(spark(r), x, y) for x, y, r in [(52, 48, 15), (251, 95, 21), (278, 68, 9), (718, 116, 14)])
+    sand = (shape('M-6 244Q105 213 236 248T515 253T905 220V325H-6Z', '#ffecb6', 5)
+            + shape('M0 293Q123 255 281 303T650 296T900 260V320H0Z', '#ffbd91', 0)
+            + ellipse(516, 278, 229, 17, '#ab6b91')
+            + shape('M119 301h24m83-25h26m50 21h7m87 12h26m224-10h18m63-31h22m95 23h21', w=7, ink='#d78279'))
+    weed = (shape('M0 0C-61-32-14-86-27-140C40-83-19-61 7-35Q7-80 62-93C22-57 69-26 0 0Z', '#58e1aa', 6)
+            + shape('M0-12Q-10-31-7-54M13-17L29-51', w=6, ink='#229694'))
+    coral = limb('M0 0V-66M0-24Q-36-24-36-56M0-43Q29-43 29-78M-36-43Q-53-43-53-65', '#ff739f', 17, 5)
+    face = star(37, '#ff926b', 5) + ellipse(-7, 0, 3, 5) + ellipse(7, 0, 3, 5) + shape('M-3 6Q0 10 3 6', w=3)
+    return (water + sand + move(weed, 26, 269, .93) + move(coral, 57, 310, .88, -12)
+            + move(weed, 883, 257, 1.12, flip=True) + move(coral, 814, 286, 1.17, 16, True)
+            + move(face, 190, 279, 1, -13) + move(star(23, GOLD, 5), 775, 301, angle=15))

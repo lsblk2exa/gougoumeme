@@ -5,7 +5,7 @@ import json
 from xml.etree import ElementTree as ET
 
 import casting as cast
-from flotte import profiles
+from flotte import air_bubble, profiles, seabed
 from trait import PUBLIC, INK, ellipse, heart, move, shape, spark, star
 
 
@@ -132,6 +132,7 @@ def build():
     art['foam'] = shape('M-114 0Q-63-4-95-82Q-54-78-43-48C-63-109-3-129-7-191Q35-157 16-97Q37-121 71-121Q43-84 47-46Q62-66 95-59Q76-19 116 0Z','#fffaff',6) + shape('M-74 0L-63-41L-32-14Q-31-80-9-112Q-11-46 6-41L27-68Q23-32 40-17L60-31L75 0Z','#92f5ff',0)
     for key in 'pnbrqkPNBRQK':
         art[key] = move(piece(key.upper(), key.isupper()), -50, -50)
+    art.update(seabed=seabed(), airBubble=air_bubble())
     data['props'] = {k: paths(v) for k, v in art.items()}
     text = ',\n'.join(f'  {k}: ' + json.dumps(v, separators=(',', ':')) for k, v in data.items())
     (PUBLIC / 'sprites/traits.js').write_text('// Généré par design/theatre.py\nconst Traits = {\n' + text + '\n};\n')
