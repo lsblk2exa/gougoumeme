@@ -2,9 +2,9 @@
 :root {
   --board-art: url('/sprites/echecs-decor.webp?034667');
   --naval-art: url('/sprites/naval-decor.webp?85f010');
-  --hands-art: url('/sprites/chifoumi-decor.svg?6d1d8f');
-  --coin-art: url('/sprites/piece-decor.svg?46f56b');
-  --poke-art: url('/sprites/poke-decor.svg?66a916');
+  --hands-art: url('/sprites/chifoumi-decor.webp?d16e68');
+  --coin-art: url('/sprites/piece-decor.webp?60a90c');
+  --poke-art: url('/sprites/poke-decor.webp?2c998a');
   --space-art: url('/sprites/espace.svg?9a2a4c');
   --chess-art: url('/sprites/echecs.svg?c49e56');
   --sunk-mark: var(--drawing);
@@ -12,9 +12,9 @@
 :root[data-theme=sombre] {
   --board-art: url('/sprites/echecs-decor-nuit.webp?f03e41');
   --naval-art: url('/sprites/naval-decor-nuit.webp?07e65b');
-  --hands-art: url('/sprites/chifoumi-decor-nuit.svg?3a6ce9');
-  --coin-art: url('/sprites/piece-decor-nuit.svg?1e405b');
-  --poke-art: url('/sprites/poke-decor-nuit.svg?3bdac1');
+  --hands-art: url('/sprites/chifoumi-decor-nuit.webp?97f25f');
+  --coin-art: url('/sprites/piece-decor-nuit.webp?91d451');
+  --poke-art: url('/sprites/poke-decor-nuit.webp?755d26');
   --space-art: url('/sprites/espace-nuit.svg?859770');
   --chess-art: url('/sprites/echecs-nuit.svg?8b2357');
   --sunk-mark: var(--gold);
