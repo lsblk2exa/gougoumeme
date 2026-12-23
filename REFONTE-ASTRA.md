@@ -42,14 +42,28 @@ les codes de tous les jeux : le serveur répond quel jeu correspond.
 - **Ordi** : aux échecs, recherche alpha-bêta dans `chess-worker.js` (1,4 s au plus en
   Difficile). À la bataille navale, carte de probabilités, sans accès à ta flotte.
   La partie en cours survit à un rechargement grâce à `sessionStorage`.
-- **Spectacle** : `public/fx.js` gère les interruptions. `atelier.js` dessine dans un cadre
-  limité à la fenêtre du jeu, à partir du temps écoulé et non du nombre d’images. `show.js`
-  dirige les deux pantins du VS, le couronnement, le nuage et la réconciliation. Pour changer
-  les calques des personnages et les accessoires, voir `design/casting.py` et relancer
-  `python3 design/theatre.py` (tracés vectoriels de `public/sprites/traits.js`).
+- **Spectacle** : sur `animations-astra`, `app/public/atelier.js` dessine les scènes dans
+  la fenêtre du jeu selon le temps écoulé, indépendamment de la fréquence de l’écran.
+  `fx.js` libère les calques, animations et minuteries de chaque scène. Un appui ne coupe
+  pas ses 240 premières millisecondes, pour absorber le double-clic sans bloquer les boutons.
+  Échap fonctionne dès la première image. Une riposte ou une finale a son propre délai.
   `duel.js` présente les états un par un : `reveal()` affiche le plateau, `tell()` le score.
-  Un clic ou Échap coupe la scène. L’onglet caché et la réduction du mouvement passent
-  directement à l’état final.
+  Couper le dernier coup affiche le bon état puis laisse jouer la finale. Quitter, masquer
+  l’onglet ou réduire les animations ne met pas de scènes en attente.
+  - `show.js` : l’éclair part des poings, puis le VS s’ouvre au-dessus des visages. Le cadre
+    s’élargit pour le saut du vainqueur. Les phrases du bas font au moins 17 px CSS, sur
+    deux lignes si nécessaire. Défaite sous le parapluie, réconciliation en cas de nul.
+  - `moves.js` : six allures et prises, coups spéciaux, échec et mat. La caméra centre le roi
+    sous la herse, en découvrant les remparts si elle dépasse le bord de l’échiquier.
+  - `sea.js` : suivi de l’obus, impact, cassure et naufrage. Les cinq profils de
+    `design/flotte.py` sont visibles sur sa propre flotte et lors d’un naufrage. Un simple
+    « touché » adverse utilise uniquement `hullUnknown`.
+  - `hands.js` : ouverture des mains, puis gros plan sur le choc entre les signes, encadré
+    par les réactions des compagnons. `coin.js` : lancer, orbite et rebond avant la révélation.
+  - `meme-show.js` : rideau de 0,98 s pendant le chargement, rose et or pour la dernière
+    manche, décompte près du texte, envoi, vote et note. À partir de 4/5, les confettis
+    contournent l’image. Sur le podium, les marches montent avant la révélation des premiers ;
+    les ex æquo ont le même rang dans le tableau et sur les marches.
 - **Tests** : `cd app && node --test`, lancé aussi par GitHub Actions. Les comptages de
   positions d’échecs viennent de chessprogramming.org.
 
@@ -85,7 +99,7 @@ barre d’outils, trois modes d’import, image HTTPS, raccourci, avertissements
 lecteurs. Aucun script, gestionnaire `onerror` ou lien `javascript:` / `data:` actif en aperçu,
 en lecture ou après rechargement. Contrôle de la disposition de 320 à 1860 px, mobile émulé.
 
-Captures hors dépôt : `/root/homelab/memes/astra-shots/notes-{vide,lecture,edition,image}-{desktop,mobile}.png`,
+Captures hors dépôt : `notes-{vide,lecture,edition,image}-{desktop,mobile}.png`,
 `notes-apercu-mobile.png` et `notes-sommaire-mobile.png`.
 
 ## Logo
@@ -122,7 +136,7 @@ restent « gougou ». Le chat rose reste un compagnon de curseur.
 Depuis la racine, avec Python 3, Pillow et CairoSVG (bibliothèque système Cairo) :
 
 ```sh
-python3 design/logo.py --preview --export /root/homelab/memes/logo-elfe-export/
+python3 design/logo.py --preview --export "$TMPDIR/logo-elfe-export"
 ```
 
 Sans options, le script régénère `app/public/logo/` et `app/public/favicon.ico`.
@@ -141,7 +155,7 @@ retour de la 404 et contrôle du placement de la signature et du numéro sur hui
 Aucun chevauchement ni débordement de la barre de navigation à 130 largeurs de 320 à
 1860 px avec un pseudo de 24 caractères.
 
-Captures hors dépôt dans `/root/homelab/memes/astra-shots/` :
+Captures du logo hors dépôt :
 
 - `logo-elfe-torse-avant-apres.png` : gros plans du buste avant et après sur noir et sur blanc.
 - `logo-elfe-comparaison.png` : référence, portrait, déclinaisons, œil à ×4, favicons à
@@ -163,33 +177,53 @@ Chaque compagnon a 13 animations de six images, avec point actif et durée par i
 - Prise, glisser, action interdite et déplacement.
 - Redimensionnement horizontal, vertical et dans les deux diagonales.
 
-Les 104 combinaisons ont été contrôlées dans les planches PNG puis dans les variables CSS
-animées. Chacune comporte entre trois et six images distinctes. Les appareils uniquement
-tactiles gardent le pointeur natif. La réduction des animations et leur reprise ont été testées.
+`mascot.js` anime uniquement le geste survolé. Le personnage bouge, pas l’outil : les
+coordonnées `hx`, `hy`, la taille de 48 px et la densité 2× sont conservées. Les 104
+combinaisons ont été vérifiées dans les WebP et les variables CSS (quatre à six poses
+distinctes). Pas de minuterie en arrière-plan ni en mouvement réduit. Les appareils
+uniquement tactiles gardent le pointeur natif.
 
-**Tika**, la gardienne du temps, se promène librement sur le fond du jeu. Sa planche
-`app/public/sprites/tika.webp` contient 64 images de 320 × 256 pixels, huit par action :
-repos, marche dans les deux sens par symétrie, regard autour d’elle, chute, ramassage du
-sablier, panique sous dix secondes, retournement et célébration en fin de manche et au podium.
-Le verre est dessiné dans chaque pose. Les coordonnées et la rotation de `app/public/sprites/tika.json`
-permettent au sable de suivre le verre en vol. Le niveau du sable suit le temps restant de la phase.
+**Tika** est un pantin vectoriel (`tika.js`, `sprites/horloge.js`), y compris dans les
+crédits. Elle retourne le sablier, marche, regarde autour d’elle, trébuche, le ramasse,
+se repose, sprinte sous dix secondes et fête le résultat. Le verre, son contour et le
+sable tournent autour du même pivot. `design/tika.py` calcule la hauteur correspondant
+à chaque pourcentage d’aire de l’ampoule. Le temps restant vient du même chrono que
+la barre ; une reconnexion en création conserve la durée prévue pour la manche.
+`IntersectionObserver` arrête le dessin hors champ. En mouvement réduit, le chrono
+met à jour le sable sans animer le personnage.
 
 ### Régénérer les graphismes
 
-Depuis la racine du dépôt, avec Python 3, Pillow et CairoSVG, exécuter les trois commandes
-suivantes. `design/trait.py` contient l’encre, les formes et l’export communs. Les fichiers
-produits sont déjà versionnés : le serveur n’a pas besoin de Python.
+Depuis la racine du dépôt, avec Python 3, Pillow et CairoSVG. `design/trait.py` fournit
+l’encre et les formes communes. `casting.py` exporte les curseurs, `theatre.py` assemble
+les pantins, navires et accessoires dans `sprites/traits.js`. `desktop.py` réécrit aussi
+les empreintes des SVG dans le CSS. Les fichiers produits sont versionnés : le serveur
+n’a pas besoin de Python.
 
 ```sh
 python3 design/casting.py --preview "$TMPDIR/astra-shots"
-python3 design/tika.py --preview "$TMPDIR/astra-shots"
+python3 design/theatre.py
+python3 design/tika.py
 python3 design/desktop.py --preview "$TMPDIR/astra-shots"
 ```
 
 Définir `TMPDIR` sur un répertoire de travail accessible en écriture, ou omettre `--preview`
 et son argument. La régénération locale n’a produit aucune différence avec les fichiers versionnés.
 
-## Vérifications locales
+## Vérifications des animations
+
+- Chromium, 1366 × 768, 1920 × 1080 et 390 × 844 émulé. Double appui à 130 ms à la
+  souris et au toucher sur le lancement, la main et le tir. Coupure du dernier coup puis
+  de la finale dans les quatre duels. Mat sur un bord, dans un coin et au centre.
+- Sans capture ni ralenti, sur le VS, le mat suivi de la finale, le naufrage suivi de
+  la riposte et le chifoumi : médiane 16,7 ms, pire 95e centile 27,9 ms. Le sablier a
+  été contrôlé du plein au vide, après défilement, onglet masqué et mouvement réduit.
+- Salon de memes avec un robot, deux manches, envois, notes de 2/5, 4/5 et 5/5 et podium.
+  Le podium à trois et les égalités ont aussi été rejoués à partir d’états de test.
+- Les films `final-*.mp4` et les planches `final-*.png` restent hors dépôt. La planche
+  `final-navires.png` compare les profils avant, pendant et après la cassure.
+
+## Vérifications locales de la refonte initiale
 
 - **Partie complète sur l’image Docker** : salon `JJWS`, deux navigateurs Chrome dont un en
   émulation tactile, deux bots WebSocket, deux manches de 30 secondes. Nouveau tirage, envoi
@@ -218,10 +252,8 @@ et son argument. La régénération locale n’a produit aucune différence avec
 
 ## Captures et mesures
 
-Aperçu général : `/root/.hermes/cache/scratch/astra-shots/apercu-refonte.png`.
-
-Les 93 PNG vérifiés se trouvent dans `/root/.hermes/cache/scratch/astra-shots/`, hors du dépôt.
-Voici les fichiers à ouvrir en priorité dans ce dossier :
+Aperçu de la refonte initiale : `apercu-refonte.png`. Les 93 PNG se trouvent hors du dépôt.
+Voici les fichiers à ouvrir en priorité :
 
 | Écran | Fichiers |
 | --- | --- |
