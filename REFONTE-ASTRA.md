@@ -60,7 +60,9 @@ les codes de tous les jeux : le serveur répond quel jeu correspond.
     « touché » adverse utilise uniquement `hullUnknown`.
     À chaque nouveau `sunk`, `duel.js` attend la fermeture de `navire_coule.exe` avant la
     riposte ou la finale, même sans animation. Le décompte (5 s, 2,5 s pour le dernier)
-    s’arrête au survol ou en onglet caché. Le fond marin vient aussi de `design/flotte.py`.
+    s’arrête quand la souris bouge dessus ou en onglet caché. Après une fermeture automatique,
+    les tirs sont ignorés 450 ms : un clic qui visait OK ne part pas dans la grille. Le fond
+    marin vient aussi de `design/flotte.py`.
   - `hands.js` : ouverture des mains, puis gros plan sur le choc entre les signes, encadré
     par les réactions des compagnons. `coin.js` : lancer, orbite et rebond avant la révélation.
   - `meme-show.js` : rideau de 0,98 s pendant le chargement, rose et or pour la dernière

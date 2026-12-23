@@ -784,7 +784,7 @@ function setupDuel() {
       const duration = left ? 5000 : 2500;
       const events = new AbortController();
       let remaining = duration, start, last, timer, hover = false;
-      function finish() {
+      function finish(rest = 0) {
         clearTimeout(timer);
         events.abort();
         dialog.close();
@@ -792,7 +792,7 @@ function setupDuel() {
         report = null;
         stage.tabIndex = -1;
         stage.focus({ preventScroll: true });
-        resolve();
+        setTimeout(resolve, rest);
       }
       function place() {
         const { x, y, w, h } = Atelier.rect($('#duel-win'));
@@ -803,7 +803,8 @@ function setupDuel() {
         clearTimeout(timer);
         const now = performance.now();
         if (last != null) remaining -= now - last;
-        if (remaining <= 0) return finish();
+        // Un clic qui visait OK, parti une fraction de seconde trop tard, ne doit pas tirer dessous.
+        if (remaining <= 0) return finish(myTurn() ? 450 : 0);
         const away = $('#play-panel').classList.contains('hidden');
         if (away) dialog.close();
         else if (!document.hidden && !dialog.open) {
@@ -833,9 +834,11 @@ function setupDuel() {
         e.preventDefault();
         if (!e.repeat && ready()) finish();
       };
-      box.onpointerenter = box.onpointerleave = (e) => {
-        if (e.pointerType !== 'mouse' || !dialog.open) return;
-        hover = e.type === 'pointerenter';
+      // La souris restée sur la case du tir se retrouve sous la fenêtre : seul un vrai mouvement la retient.
+      box.onpointermove = box.onpointerleave = (e) => {
+        const over = e.type === 'pointermove';
+        if (e.pointerType !== 'mouse' || !dialog.open || hover === over) return;
+        hover = over;
         sync();
       };
       report = { close: finish, sync };
