@@ -1,6 +1,7 @@
 /* Jeux à deux : choix du jeu, bandeau, échiquier, mers, mains et pièce. */
 :root {
-  --naval-art: url('/sprites/naval-decor.svg?63360a');
+  --board-art: url('/sprites/echecs-decor.webp?034667');
+  --naval-art: url('/sprites/naval-decor.webp?85f010');
   --hands-art: url('/sprites/chifoumi-decor.svg?6d1d8f');
   --coin-art: url('/sprites/piece-decor.svg?46f56b');
   --poke-art: url('/sprites/poke-decor.svg?66a916');
@@ -9,7 +10,8 @@
   --sunk-mark: var(--drawing);
 }
 :root[data-theme=sombre] {
-  --naval-art: url('/sprites/naval-decor-nuit.svg?3285b1');
+  --board-art: url('/sprites/echecs-decor-nuit.webp?f03e41');
+  --naval-art: url('/sprites/naval-decor-nuit.webp?07e65b');
   --hands-art: url('/sprites/chifoumi-decor-nuit.svg?3a6ce9');
   --coin-art: url('/sprites/piece-decor-nuit.svg?1e405b');
   --poke-art: url('/sprites/poke-decor-nuit.svg?3bdac1');
@@ -17,7 +19,7 @@
   --chess-art: url('/sprites/echecs-nuit.svg?8b2357');
   --sunk-mark: var(--gold);
 }
-.echecs { background-image: url('/sprites/echecs-decor.svg?75a870'); }
+.echecs { background-image: var(--board-art); }
 .naval.scene { background-image: var(--naval-art); }
 .chifoumi { background-image: var(--hands-art); }
 .piece { background-image: var(--coin-art); }
