@@ -56,7 +56,7 @@
     c.scene.defer(() => grid.classList.remove('moving'));
     const hit = dropped ? .035 : castle ? .49 : Math.min(.34, .18 + .025 * length + (kind === 2 ? .1 : 0));
     const alert = hit + (promo ? .55 : .13);
-    const duration = mate ? alert + 1.94 : check ? alert + .62 : promo ? hit + .85 : taken ? hit + .59 : castle ? .77 : hit + .13;
+    const duration = mate ? alert + 2.06 : check ? Math.min(alert + .62, promo ? 1.6 : 1.2) : promo ? hit + .85 : taken ? hit + .59 : castle ? .77 : hit + .13;
     let told = false;
     await film(c.scene, box, duration, (g, t, w) => {
       g.translate(3, 3); g.scale((w - 6) / 8, (w - 6) / 8);
@@ -155,13 +155,31 @@
     }
   }
   function prison(g, t, pos, point, king, x, y, shots) {
-    // Travelling vers le roi, sans jamais perdre le bord de l'échiquier.
-    const zoom = ease(t,.09,.63) - ease(t,1.49,1.93), z = 1 + .62*zoom;
-    g.translate(x*(1-z),y*(1-z)); g.scale(z,z);
-    const slam = ease(t,.61,.89), fall = ease(t,.96,1.3), lift = ease(t,1.42,1.79);
+    // On centre la case, pas seulement le zoom : même en a8 les pointes
+    // parcourent toute la moitié supérieure du champ avant l'impact.
+    const zoom = ease(t,.09,.65) - ease(t,1.58,2.06), z = 1 + 1.08 * zoom;
+    const slam = range(t,.49,.93) ** 2, fall = ease(t,1.01,1.36), lift = ease(t,1.47,1.92);
+    const shake = arc(t,.93,1.13) * Math.sin(72 * t);
+    const cx = mix(x,4,zoom), cy = mix(y,4.35,zoom) + .13*shake;
+    const left = x - cx/z, top = y - cy/z, right = left + 8/z, bottom = top + 8/z;
+    if (left < 0 || top < 0 || right > 8 || bottom > 8) {
+      g.fillStyle = '#494080'; g.fillRect(-1,-1,10,10);
+      sprite(g, 'moon', 6.8, .97, .017, -.21);
+      for (let i = 0; i < 26; i++) sprite(g, 'shine', i*17%23*.36, i*13%19*.32, .002 + .001*Math.sin(i+6*t));
+      for (let i = 0; i < 8; i++) {
+        const roof = 2.7 + .33 * Math.cos(i * 3) - .56 * zoom;
+        sprite(g, 'tower', .15 + i*1.13, roof, .013);
+        if (bottom > 8 || left < 0 || right > 8) sprite(g, 'tower', i*1.31, roof + 3.08, .022);
+      }
+    }
+    g.translate(cx, cy);
+    g.scale(z,z); g.translate(-x,-y);
+    g.fillStyle = ink; g.fillRect(-.12,-.12,8.24,8.24);
+    g.fillStyle = gold; g.fillRect(-.07,-.07,8.14,8.14);
     for (let i = 0; i < 128; i++) {
       if (i & 8) continue;
       const [a,b] = point(i);
+      if (a < left-.6 || a > right+.6 || b < top-.6 || b > bottom+.6) continue;
       g.fillStyle = i === king ? pink : ((i + (i>>4)) & 1) ? '#c5a4ec' : '#ffeaf7';
       g.fillRect(a-.503,b-.503,1.006,1.006);
       if (i !== king && pos.b[i]) sprite(g, letter(pos.b[i]), a, b, .009);
@@ -171,14 +189,15 @@
     g.translate(x, y);
     const dir = x > 4 ? -1 : 1;
     sprite(g, letter(pos.b[king]), 0, 0, .009, 1.61*fall);
-    const high = y < 4 ? -1 : 1;
-    g.save();
-    g.beginPath(); g.rect(-.6,-.52,1.2,1.04); g.clip();
-    g.scale(1,-high); sprite(g, 'gate', 0, (slam-lift-1)*1.12, .011);
-    g.restore();
-    if (t > .89) {
-      const p = range(t,.96,1.8);
-      sprite(g, 'crown', dir*(.12+1.88*p), -high*(.21+arc(p,0,.65)*.98+.24*arc(p,.65,1)), .006*(1-p**4), dir*p*5.7);
+    const gate = 2.72 * (slam - 1) - .11 * arc(t,.93,1.09) - 5 * lift;
+    if (t > .48) sprite(g, 'gate', 0, gate, .011);
+    if (t > .93) {
+      const dust = range(t,.94,1.32);
+      for (const s of [-1,1]) for (let i = 0; i < 5; i++) {
+        sprite(g, 'chips', s*(.48 + (.32+.15*i)*dust), .46 - (.26+.08*i)*arc(dust,0,1), .005*(1-dust), s*dust*8);
+      }
+      const p = range(t,1,1.81);
+      sprite(g, 'crown', dir*(.12+1.6*p), -.21-arc(p,0,.65)*.98-.24*arc(p,.65,1), .006*(1-p**4), dir*p*5.7);
     }
   }
 })();

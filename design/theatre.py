@@ -82,10 +82,28 @@ def chifoumi():
     return out
 
 
+def fortress():
+    # La caméra franchit parfois deux bords de l'échiquier à la fois.
+    tower = (shape('M-34 180V4H34V180Z', '#6557aa', 5)
+             + shape('M10 7V180H30V7Z', '#524488', 0)
+             + shape('M-44 12V-17H-26V-4H-10V-17H10V-4H26V-17H44V12Z', '#b9a0ff', 5)
+             + shape('M-7 54V35Q0 21 7 35V54ZM-7 102V83Q0 69 7 83V102Z', '#ffe579', 4)
+             + shape('M0-17V-74', w=5) + shape('M1-71L45-58L1-44Z', '#ff84c7', 5))
+    gate = ''
+    for x in (-48, -22, 22, 48):
+        gate += move(shape('M-4-95H4V32L0 48L-4 32Z', '#b9a0ff', 3)
+                     + shape('M-2-88V29', w=2, ink='#fff')
+                     + shape('M-7 28H7L0 49Z', '#ffe579', 3), x, 0)
+    gate += (shape('M-59-54H59V-39H-59Z', '#ff84c7', 4)
+             + ''.join(ellipse(x, -46, 3, 3, '#ffe579', 2) for x in (-48,-22,22,48))
+             + shape('M0-60L13-46L0-33L-13-46Z', '#ffe579', 3))
+    return dict(tower=tower, gate=gate, moon=cast.moon())
+
+
 def build():
     data = {n: doll(n) for n in cast.CAST}
     from desktop import piece, side_ship, cloud
-    art = {**props(), **chifoumi()}
+    art = {**props(), **chifoumi(), **fortress()}
     for i, colors in enumerate([('#b9a0ff','#8065d0'), ('#ff9fd0','#e0609f'), ('#ffe579','#e0a545'), ('#92f5ff','#49bbda'), ('#fffaff','#b9a0ff')]):
         art['hull'+str(i)] = side_ship(*colors)
     art['mail'] = (shape('M-52-33H52V33H-52Z','#fffaff',7) + shape('M-51 32L0-10L51 32Z','#ffc7ea',5)
@@ -101,8 +119,6 @@ def build():
     art['foam'] = shape('M-114 0Q-63-4-95-82Q-54-78-43-48C-63-109-3-129-7-191Q35-157 16-97Q37-121 71-121Q43-84 47-46Q62-66 95-59Q76-19 116 0Z','#fffaff',6) + shape('M-74 0L-63-41L-32-14Q-31-80-9-112Q-11-46 6-41L27-68Q23-32 40-17L60-31L75 0Z','#92f5ff',0)
     for key in 'pnbrqkPNBRQK':
         art[key] = move(piece(key.upper(), key.isupper()), -50, -50)
-    art['gate'] = ''.join(shape(f'M{x-4}-134H{x+4}V32L{x} 47L{x-4} 32Z', '#8273ca', 3) for x in range(-36, 37, 18))
-    art['gate'] += shape('M-47-39H47V-28H-47Z', '#ff84c7', 4) + ''.join(ellipse(x, -34, 3, 3, '#ffe579', 2) for x in range(-36, 37, 18))
     data['props'] = {k: paths(v) for k, v in art.items()}
     text = ',\n'.join(f'  {k}: ' + json.dumps(v, separators=(',', ':')) for k, v in data.items())
     (PUBLIC / 'sprites/traits.js').write_text('// Généré par design/theatre.py\nconst Traits = {\n' + text + '\n};\n')
