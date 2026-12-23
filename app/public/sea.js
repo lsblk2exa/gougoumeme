@@ -32,7 +32,7 @@
   }
   // Les deux tronçons pivotent autour de la déchirure et passent sous la vague avant.
   function hull(g, id, u, broken) {
-    const split = broken ? ease(u,.12,.64) : 0;
+    const split = broken ? ease(u,.27,.68) : 0;
     const sink = broken ? ease(u,.51,1.66) : 0;
     const bob = 6 * Math.sin(u * 10) - 25 * arc(u, .02, .38);
     for (const s of [-1, 1]) {
@@ -49,7 +49,7 @@
     }
     for (const i of [-1,1,0]) {
       const a = u - Math.abs(i)*.095;
-      sprite(g, 'flame', i * (46 + 68*split), 28 + sink*210, arc(a, 0, .75) * (i ? .75 : 1.24), .12 * Math.sin(a*32+i));
+      sprite(g, 'flame', i * (46 + 68*split), 28 + sink*210, arc(a, .12, .75) * (i ? .57 : .97), .12 * Math.sin(a*32+i));
     }
   }
   Show.play.naval = async (c) => {
@@ -70,6 +70,9 @@
     const x = r.x + r.w/2 - f.x, y = r.y + r.h/2 - f.y;
     const outside = y < 0 || y > f.h;
     const broken = sunk !== null, duration = broken ? (fin ? 2.53 : 2.32) : hit ? 1.24 : 1.11;
+    // Un touché ne renseigne que le propriétaire de la coque. Même au
+    // ralenti, l'attaquant ne voit le profil réel qu'en cas de naufrage.
+    const target = !mine && hit ? c.s.mine.fleet.findIndex((ship,i) => DuelRules.cells(ship, FLEET[i].n).includes(cell)) : 'Unknown';
     const zoom = Math.min(f.w/660, f.h/410);
     const seed = cell * 17 % 97;
     let exposed = false;
@@ -100,7 +103,7 @@
         sprite(g, 'shell',425*a,39-244*(1-p*p),1.3, Math.atan2(488*p,-dir*425));
       } else if (!hit) spray(g,u,0,1.13);
       else {
-        hull(g, sunk ?? 'Unknown', Math.max(0,u-.065), broken);
+        hull(g, sunk ?? target, Math.max(0,u-.065), broken);
         for (const s of [-1,1]) {
           spray(g,u-.02,s*130,.44);
           if (broken) spray(g, u-.81, s*155,.83);

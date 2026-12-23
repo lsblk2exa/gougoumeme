@@ -5,6 +5,7 @@ import json
 from xml.etree import ElementTree as ET
 
 import casting as cast
+from flotte import profiles
 from trait import PUBLIC, INK, ellipse, heart, move, shape, spark, star
 
 
@@ -103,9 +104,7 @@ def fortress():
 def build():
     data = {n: doll(n) for n in cast.CAST}
     from desktop import piece, side_ship, cloud
-    art = {**props(), **chifoumi(), **fortress()}
-    for i, colors in enumerate([('#b9a0ff','#8065d0'), ('#ff9fd0','#e0609f'), ('#ffe579','#e0a545'), ('#92f5ff','#49bbda'), ('#fffaff','#b9a0ff')]):
-        art['hull'+str(i)] = side_ship(*colors)
+    art = {**props(), **chifoumi(), **fortress(), **profiles()}
     art['mail'] = (shape('M-52-33H52V33H-52Z','#fffaff',7) + shape('M-51 32L0-10L51 32Z','#ffc7ea',5)
                    + shape('M-52-33L0 8L52-33Z','#92f5ff',6) + move(heart(.45),0,3))
     art['flag'] = shape('M-38 39V-42M-36-38Q-17-52 2-36Q21-24 41-40V4Q21 20 2 6Q-17-9-36 4Z','#ffe579',7)
