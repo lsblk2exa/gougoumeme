@@ -38,9 +38,33 @@ const Show = (() => {
     g.translate(w / 2, h / 2); g.scale(k, k);
     return [w / k / 2, h / k / 2];
   }
+  // La caméra peut réduire le décor, pas la consigne. Mesurer une fois et
+  // passer à la ligne plutôt que de comprimer les pseudos sur téléphone.
+  function caption(text, size, edge) {
+    let lines;
+    return (g, x, y, w) => {
+      const k = w / (2 * x), font = Math.max(size, 17 / k), max = 2 * x - 28;
+      if (!lines) {
+        g.font = `900 ${font}px "M PLUS Black", sans-serif`;
+        lines = [text];
+        if (g.measureText(text).width > max) {
+          const words = text.split(' ');
+          let best = Infinity;
+          for (let i = 1; i < words.length; i++) {
+            const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+            const width = Math.max(...pair.map((s) => g.measureText(s).width));
+            if (width <= max && pair[0].endsWith(',')) { lines = pair; break; }
+            if (width < best) { best = width; lines = pair; }
+          }
+        }
+      }
+      lines.forEach((s, i) => label(g, s, 0, y - (lines.length - 1 - i) * font * 1.24, font, '#fff', max, font > size ? 3 / k : edge));
+    };
+  }
   function intro(c) {
     const { scene } = c;
     const box = frame();
+    const line = caption(c.line, 23, 7);
     const reverse = Math.random() < .5;
     let opening;
     return film(scene, box, 2.48, (g, t, w, h) => {
@@ -93,13 +117,14 @@ const Show = (() => {
         if (rise > .79) label(g, 'VS', 0, 2, 114, '#fff', 161, 17);
         g.restore();
       }
-      if (t > .54 && t < 2.2) label(g, c.line, 0, y - 26 + 70 * (1 - ease(t, .54, .82) + exit), 23, '#fff', 2 * x - 24, 7);
+      if (t > .54 && t < 2.2) line(g, x, y - 27 + 70 * (1 - ease(t, .54, .82) + exit), w);
     });
   }
 
   function finale(c) {
     const draw = c.s.winner === null, won = c.s.winner === c.you;
     const sky = draw ? cyan : won ? '#ffacd9' : '#8175d3';
+    const line = caption(c.line, 25, 8);
     const offset = Math.random() * 4;
     return film(c.scene, frame(), 3.42, (g, t, w, h) => {
       const [x, y] = camera(g, w, h);
@@ -164,7 +189,7 @@ const Show = (() => {
       }
       g.save(); g.translate(0, -y - 66 + (won ? 116 : 134) * title); g.rotate((rain ? .08 : -.045) * title);
       label(g, sign, 0, 0, won ? 71 : 78, draw ? '#fff' : won ? gold : lilac, 530, 15); g.restore();
-      label(g, c.line, 0, y - 33, 25, '#fff', x * 2 - 28, 8);
+      line(g, x, y - 33, w);
     });
   }
   return { CAST, castFor, mine, perso, setPose, intro, finale, play, enter };
