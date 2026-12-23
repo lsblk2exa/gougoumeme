@@ -1100,14 +1100,19 @@ function renderResults(r) {
   if (!fresh) FX.skip(); // une arrivée ou un départ remplace les marches
   $('#gr-title').textContent = end ? 'Fin de la partie' : `Résultats de la manche ${r.round}`;
   const sorted = [...r.players].sort((a, b) => b.score - a.score);
-  $('#gr-scores').replaceChildren(...sorted.map((p) => el('li', { className: p.id === myId ? 'me' : '' }, el('span', { textContent: p.name }), el('b', { textContent: `${p.score} pts` }))));
+  const rank = (p) => sorted.findIndex((q) => q.score === p.score) + 1;
+  $('#gr-scores').replaceChildren(...sorted.map((p) => el('li', { value: rank(p), className: p.id === myId ? 'me' : '' }, el('span', { textContent: p.name }), el('b', { textContent: `${p.score} pts` }))));
   const podium = $('#gr-podium');
   podium.replaceChildren();
   podium.classList.toggle('hidden', !end);
   if (end) {
-    sorted.slice(0, 3).forEach((p, i) =>
-      podium.append(el('div', { className: `step step-${i + 1}` }, el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pts` }), Show.perso(Show.castFor(p.name, p.id === myId ? Show.mine() : ''), p.score === sorted[0].score ? 'joie' : 'pret'), el('div', { className: 'pplace', textContent: `${sorted.findIndex((q) => q.score === p.score) + 1}` })))
-    );
+    sorted.slice(0, 3).forEach((p, i) => {
+      const place = rank(p);
+      const name = Show.castFor(p.name, p.id === myId ? Show.mine() : '');
+      podium.append(el('div', { className: `step step-${i + 1}` },
+        el('div', { className: 'pname', textContent: p.name }), el('div', { className: 'pscore', textContent: `${p.score} pts` }),
+        Show.perso(name, place === 1 ? 'joie' : 'pret'), el('div', { className: `pplace rank-${place}`, textContent: `${place}` })));
+    });
   }
   const list = end && r.best ? [{ ...r.best, best: true }] : r.results || [];
   $('#gr-memes').replaceChildren(

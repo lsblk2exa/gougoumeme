@@ -72,7 +72,7 @@ input, textarea { cursor: var(--cur-text, text); }
 [aria-busy=true], [aria-busy=true] #canvas { cursor: var(--cur-progress, progress) !important; }
 #auth-form[aria-busy=true] button, #save[aria-busy=true], .wait { cursor: var(--cur-wait, wait) !important; }
 #canvas-wrap[aria-busy=true]::before { content: 'Chargement…'; }
-#canvas-wrap[aria-busy=true] canvas { opacity: .4; }
+#canvas-wrap[aria-busy=true] #canvas { opacity: .4; }
 
 /* Chrome commun : le nom de fichier sert aussi de titre aux fenêtres dynamiques. */
 [data-title] {
@@ -368,8 +368,8 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .outcome:has(.podium:not(.hidden)) { grid-template-columns: 1.2fr 1fr 1fr; }
 .outcome > * { min-width: 0; }
 .ranking { text-align: left; }
-.scores { counter-reset: rank; overflow: auto; max-height: 31dvh; }
-.scores li::before { counter-increment: rank; content: counter(rank); background: none; color: var(--edge); font-family: var(--mono); text-align: center; }
+.scores { overflow: auto; max-height: 31dvh; }
+.scores li::before { content: attr(value); background: none; color: var(--edge); font-family: var(--mono); text-align: center; }
 .result-memes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr)); gap: 14px; overflow: auto; max-height: 34dvh; padding: 5px; }
 .rmeme { margin: 0; }
 .rmeme img { object-fit: contain; height: clamp(90px, 20dvh, 220px); background: var(--black); }
@@ -378,9 +378,9 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pscore { margin-bottom: 7px; font-size: 14px; }
 .pplace { font: 34px var(--mono); display: grid; place-items: center; border: 3px solid var(--edge); box-shadow: var(--bevel); text-shadow: 2px 2px white; }
-.step-1 { order: 2; } .step-1 .pplace { height: 118px; background: #ffe487; }
-.step-2 { order: 1; } .step-2 .pplace { height: 80px; background: var(--cyan); }
-.step-3 { order: 3; } .step-3 .pplace { height: 54px; background: var(--pink); }
+.step-1 { order: 2; } .rank-1 { height: 118px; background: #ffe487; }
+.step-2 { order: 1; } .rank-2 { height: 80px; background: var(--cyan); }
+.step-3 { order: 3; } .rank-3 { height: 54px; background: var(--pink); }
 .award { width: 100%; margin-top: 10px; }
 @media (min-width: 1001px) and (min-height: 560px) {
   body[data-tab=jeu] #app-view { height: 100dvh; }

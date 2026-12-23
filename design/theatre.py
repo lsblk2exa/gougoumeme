@@ -101,10 +101,24 @@ def fortress():
     return dict(tower=tower, gate=gate, moon=cast.moon())
 
 
+def curtains():
+    def panel(color, shade, light):
+        cloth = shape('M-3-4H303V305H-3Z', color, 5)
+        for x in range(0,300,60):
+            cloth += move(shape('M3 0L23 293H0ZM41 0L54 295H36Z', shade, 0)
+                          + shape('M25 0L33 218L39 0Z', light, 0)
+                          + shape('M0 279Q30 303 60 279V295Q30 318 0 295Z', '#ffe579', 3), x, 0)
+        return cloth + shape('M0 0H300V28Q225 95 150 35Q75 95 0 28Z', shade, 5)
+    return dict(velvet=panel('#a887f7','#7954ca','#d6c6ff'), satin=panel('#ff84c7','#c53978','#ffbee4'),
+                cup=shape('M-42-34H-68Q-68 15-24 13M42-34H68Q68 15 24 13', 'none', 10)
+                + shape('M-47-46H47Q45 13 9 23V39H31V53H-31V39H-9V23Q-45 13-47-46Z', '#ffe579', 7)
+                + shape('M-32-37L-17-37L-20-4Z', '#fff', 0) + move(heart(.38),0,-14))
+
+
 def build():
     data = {n: doll(n) for n in cast.CAST}
     from desktop import piece, side_ship, cloud
-    art = {**props(), **chifoumi(), **fortress(), **profiles()}
+    art = {**props(), **chifoumi(), **fortress(), **profiles(), **curtains()}
     art['mail'] = (shape('M-52-33H52V33H-52Z','#fffaff',7) + shape('M-51 32L0-10L51 32Z','#ffc7ea',5)
                    + shape('M-52-33L0 8L52-33Z','#92f5ff',6) + move(heart(.45),0,3))
     art['flag'] = shape('M-38 39V-42M-36-38Q-17-52 2-36Q21-24 41-40V4Q21 20 2 6Q-17-9-36 4Z','#ffe579',7)

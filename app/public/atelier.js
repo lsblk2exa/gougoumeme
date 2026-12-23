@@ -19,18 +19,29 @@ const Atelier = (() => {
     return { x: r.x + 4, y: top, w: r.w - 8, h: Math.max(0, Math.min(innerHeight, r.y + r.h - 4) - top) };
   }
   function film(scene, box, seconds, draw) {
-    const { x, y, w, h } = box;
+    const host = box instanceof HTMLElement ? box : null;
+    let { x, y, w, h } = host ? rect(host) : box;
     if (w < 1 || h < 1 || scene.stopped) return;
     const canvas = document.createElement('canvas');
     canvas.className = 'shot';
-    canvas.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    canvas.style.cssText = host ? 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1'
+      : `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     const d = Math.min(devicePixelRatio, 2);
     canvas.width = Math.ceil(w * d);
     canvas.height = Math.ceil(h * d);
-    document.querySelector('#fx').append(canvas);
+    (host || document.querySelector('#fx')).append(canvas);
     const g = canvas.getContext('2d');
     g.scale(canvas.width / w, canvas.height / h);
     g.lineJoin = g.lineCap = 'round';
+    // Un modèle qui arrive peut redimensionner sa fenêtre en plein lever de rideau.
+    if (host) {
+      const observer = new ResizeObserver(() => {
+        ({ w, h } = rect(host));
+        if (w && h) g.setTransform(canvas.width/w, 0, 0, canvas.height/h, 0, 0);
+      });
+      observer.observe(host);
+      scene.defer(() => observer.disconnect());
+    }
     let id;
     const start = performance.now();
     return new Promise((resolve, reject) => {
