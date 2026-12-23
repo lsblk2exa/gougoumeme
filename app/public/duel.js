@@ -260,9 +260,9 @@ function setupDuel() {
       paint();
       await run(Show.intro, null, { line: opener() });
     } else if (live && old && played(s) === played(old) + 1) {
-      if (await run(Show.play[kind], old)) return;
+      await run(Show.play[kind], old);
     } else paint();
-    if (skippedMove && skippedMove === s?.fen) { skippedMove = null; return; }
+    // Couper le dernier coup avance jusqu'à la finale, sans la couper elle aussi.
     if (view === next && live && visible() && !queue.length && old && old.phase !== 'end' && s.phase === 'end') run(Show.finale, old, { line: status() });
   }
   async function run(number, old, extra) {
@@ -301,7 +301,6 @@ function setupDuel() {
     if (view !== shown) return;
     if (!seen || (interrupted && old && number !== Show.finale)) paintStage();
     if (!told) paintInfo();
-    return interrupted;
   }
   function opener() {
     const { kind, state: s, you, goal } = view;
@@ -441,7 +440,7 @@ function setupDuel() {
   const LETTERS = ' pnbrqk';
   let selected = null;
   let drag = null;
-  let skippedMove;
+
   function chessPiece(letter) {
     const i = el('i', { className: 'chess-piece' });
     const kind = letter.toLowerCase();
@@ -492,7 +491,7 @@ function setupDuel() {
     busy = true;
     submit({ move: uci });
     try {
-      if (visible()) skippedMove = (await run(Show.play.echecs, old, { dropped })) ? pos.fen() : null;
+      if (visible()) await run(Show.play.echecs, old, { dropped });
       else paint();
     } finally {
       busy = false;
