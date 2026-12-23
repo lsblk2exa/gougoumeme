@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-from trait import PUBLIC, ellipse, heart, limb, mirror, move, render, save, shape, spark, star
+from trait import PUBLIC, ellipse, heart, limb, mirror, move, render, save, shape, star
 
 OUT = PUBLIC / 'cursors'
 SKIN, SHADE, BLUSH = '#ffeadb', '#f7c3b4', '#ffa9b0'
@@ -158,22 +158,25 @@ def cat(pal, look, mouth, bob, parts=False):
     return out + eyes('#8255b4', look, 0, 214, 52) + move(MOUTHS[mouth], 0, 6) + collar
 
 
-def portrait(name, frame=0, mood='normal'):
+def portrait(name, frame=0, mood='normal', *, gaze=0, lean=0):
     """Personnage dans un cadre de 340 × 360."""
     pal = palette(name)
     bob = (0, 0, -8, -10, -6, 0)[frame]
     jump = (0, -10, -26, -18, 0, 0)[frame] if mood == 'link' else 0
-    shake = (0, -9, 0, 9, 0, 0)[frame] if mood == 'not-allowed' else 0
     look = 'open'
-    if mood == 'not-allowed':
-        look = 'cross'
+    if mood == 'not-allowed' and frame in (1, 2, 3):
+        look = 'cross' if frame == 2 else 'wide'
     elif mood in ('link', 'grab') and frame in (1, 2, 3):
         look = 'happy'
     elif frame == 4 or (mood == 'wait' and frame in (2, 3)):
         look = 'shut'
+    elif mood == 'grabbing' and frame in (1, 2):
+        look = 'wide'
     mouth = 'sad' if mood == 'not-allowed' else 'open' if mood in ('grabbing', 'link') else 'smile'
+    def turn(art):
+        return move(move(art, -170, -256), 170, 256, angle=lean) if lean else art
     if name == 'gougou':
-        return move(cat(pal, look, mouth, bob), shake, jump + bob)
+        return move(turn(cat(pal, look, mouth, bob)), 0, jump + bob)
 
     def both(art):
         return art + mirror(art, 340)
@@ -193,17 +196,17 @@ def portrait(name, frame=0, mood='normal'):
              'miel': beret(pal) + move(star(26), 238, 104, angle=12), 'prune': move(star(26), 98, 110, angle=-14),
              'cacao': move(heart(.72), 100, 116, angle=-14), 'lune': move(moon(), 236, 108),
              'menthe': both(move(bow(pal['a'], pal['x'], .62), 66, 134, angle=70))}[name]
-    wave = (mood in ('link', 'grab', 'grabbing'), mood == 'grab')
-    steps = [10 if mood in ('move', 'progress') and frame // 3 == i else 0 for i in (0, 1)]
+    wave = (mood in ('link', 'grab', 'grabbing') or (mood == 'text' and frame in (2, 3)), mood == 'grab')
+    steps = [16 if mood in ('move', 'progress') and frame in (1 + 3*i, 2 + 3*i) else 0 for i in (0, 1)]
     top = back + front if name == 'menthe' else back
     under = '' if name == 'menthe' else front
     arms = [[arm(pal, side, up, frame % 2) for side, up in zip((-1, 1), wave) if up == raised] for raised in (False, True)]
     dress = body(pal, steps)
-    face = head(pal, list(CAST).index(name) % 3, look, mouth)
+    face = head(pal, list(CAST).index(name) % 3, look, mouth, gaze)
     assert isinstance(dress, str) and isinstance(face, str)
-    art = move(top + under, 0, bob) + ''.join(arms[0]) + dress
-    art += move(face + extra, 0, bob) + ''.join(arms[1])
-    return move(art, shake, jump)
+    art = move(turn(top + under), 0, bob) + ''.join(arms[0]) + dress
+    art += move(turn(face + extra), 0, bob) + ''.join(arms[1])
+    return move(art, 0, jump)
 
 
 # Pointeurs, dans un carré de 480 : le point actif suit HOT.
@@ -232,16 +235,44 @@ def sand(f):
             + shape(f'M36 126Q69 {126-down*2} 102 126Z', '#f7a03c', 0) + (shape('M69 86V120', w=5, ink='#f7a03c') if f < 5 else ''))
 
 
+def gesture(name, role, f):
+    # Le personnage tire ou pousse dans l'axe du geste ; jamais l'outil lui-même.
+    x = y = 0
+    tilt = (0, -4, -6, 0, 3, 0)[f]
+    gaze = (0, -5, -8, -3, 0, 0)[f]
+    if role.endswith('-resize'):
+        # Pas entiers à l'export 2× : WebP partage les mêmes silhouettes entre axes.
+        a = (0, -10, -20, 0, 15, 5)[f]
+        x = 0 if role == 'ns-resize' else a
+        y = 0 if role == 'ew-resize' else -a if role == 'nesw-resize' else a
+    elif role in ('move', 'progress'):
+        x, y = (0, -12, -9, 0, 12, 9)[f], (0, -8, -20, 0, -8, -20)[f]
+        tilt = x // 2
+    elif role in ('grab', 'grabbing'):
+        a = (0, 10, 23, 18, 5, 0)[f] * (-1 if role == 'grab' else 1)
+        x, y, tilt = a, min(0, -a), a // 2
+    elif role == 'not-allowed':
+        x = (0, -12, 19, -10, 5, 0)[f]
+        tilt = -x // 2
+    elif role == 'link':
+        y, tilt = (0, 10, -14, -4, 9, 0)[f], (0, 4, -10, 4, -3, 0)[f]
+    elif role == 'wait':
+        tilt = (0, -4, -9, -13, 5, 0)[f]
+    elif role == 'text':
+        gaze, tilt = (-8, -4, 1, 8, 4, -8)[f], (0, 0, 4, 6, 4, 0)[f]
+    return move(move(portrait(name, f, role, gaze=gaze, lean=tilt), -170, -350), x + 170, y + 350, .9)
+
+
 def cursor(name, role, f):
-    art = move(portrait(name, f, role), 130, 120)
+    art = move(gesture(name, role, f), 123, 108)
     if role in ('normal', 'progress'):
         art += ARROW
         if role == 'progress':
             art += move(BUSY + sand(f), 150, 6, .74)
     elif role == 'link':
         art += HAND
-        if f in (1, 2, 3):
-            art += move(spark(30, '#ffe579', 7), 140, 48 - 8 * f)
+        if f in (2, 3, 4):
+            art += move(heart(.72, '#ff84c7', 7), 102 + 15 * f, 119 - 22 * f)
     elif role in ('ew-resize', 'ns-resize', 'nwse-resize', 'nesw-resize'):
         art += move(RESIZE, 104, 104, angle={'ew': 0, 'ns': 90, 'nwse': 45, 'nesw': -45}[role.split('-')[0]])
     else:
@@ -252,7 +283,7 @@ def cursor(name, role, f):
 def sticker(im, px=2):
     """Liseré blanc lissé, pour rester lisible sur toutes les fenêtres."""
     halo = im.getchannel('A').resize((im.width * 2, im.height * 2), Image.Resampling.LANCZOS)
-    halo = halo.filter(ImageFilter.MaxFilter(4 * px + 1)).filter(ImageFilter.GaussianBlur(1)).resize(im.size, Image.Resampling.LANCZOS)
+    halo = halo.filter(ImageFilter.MaxFilter(4 * px + 1)).resize(im.size, Image.Resampling.LANCZOS)
     out = Image.new('RGBA', im.size, '#ffffff')
     out.putalpha(halo)
     out.alpha_composite(im)
@@ -269,16 +300,18 @@ def build(dest):
     OUT.mkdir(exist_ok=True)
     roles = {}
     for row, (role, (x, y)) in enumerate(HOT.items()):
-        delays = [650, 200, 300, 240, 110, 340] if role in ('normal', 'text') else [160, 130, 170, 140, 110, 160]
+        delays = {'normal': [1100, 190, 245, 220, 92, 580], 'text': [420, 160, 165, 240, 105, 290],
+                  'link': [520, 98, 155, 128, 90, 300], 'wait': [185, 185, 185, 185, 185, 230],
+                  'not-allowed': [570, 92, 152, 100, 88, 245]}.get(role, [230, 120, 155, 120, 100, 165])
         roles[role] = dict(row=row, hx=x, hy=y, d=delays)
     manifest = dict(size=SIZE, density=DENSITY, names=list(CAST), roles=roles)
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     side = SIZE * DENSITY
-    catalog = Image.new('RGBA', (34 * 4 * len(CAST), 36 * 4 * 6))
+    catalog = Image.new('RGBA', (68 * len(CAST), 72 * 6))
     for j, name in enumerate(CAST):
         atlas = Image.new('RGBA', (side * 6, side * len(HOT)))
         for f in range(6):
-            catalog.alpha_composite(render(portrait(name, f, 'link'), 136, 144, '-19 -30 378 400'), (j * 136, f * 144))
+            catalog.alpha_composite(render(gesture(name, 'link', f), 68, 72, '-19 -30 378 400'), (j * 68, f * 72))
             for i, role in enumerate(HOT):
                 tile = render(cursor(name, role, f), side, side, '0 0 480 480')
                 atlas.alpha_composite(sticker(tile), (f * side, i * side))
