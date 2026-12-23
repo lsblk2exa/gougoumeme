@@ -5,6 +5,18 @@
 const Atelier = (() => {
   const { clamp } = FX;
   const ink = '#2a1b47', pink = '#ff84c7', cyan = '#92f5ff', gold = '#ffe579', lilac = '#b9a0ff';
+  // La même palette reste en main pendant le plan. Pas de lecture du DOM
+  // par image, ni de nouvelle horloge si on éteint en pleine animation.
+  const paint = {};
+  function palette() {
+    const style = getComputedStyle(document.documentElement);
+    const keys = 'duo rival duoline rivalline victory defeat tie ray winfloor losefloor tiefloor leftwing rightwing ' +
+      'square square-alt water port starboard cloudtop cloudbase swell surf foam inshore deep ' +
+      'velvet fold silk satin pleat ribbon spotlight mystery gold cyan pink';
+    for (const key of keys.split(' ')) paint[key] = style.getPropertyValue('--' + key).trim();
+  }
+  palette();
+  window.addEventListener('gougou:theme', palette);
   const range = (t, a, b) => clamp((t - a) / (b - a));
   const ease = (t, a, b) => { const p = range(t, a, b); return p * p * (3 - 2 * p); };
   const arc = (t, a, b) => { const p = range(t, a, b); return 4 * p * (1 - p); };
@@ -63,18 +75,25 @@ const Atelier = (() => {
   }
 
   // Les groupes SVG de design/theatre.py sont compilés une fois, pas à chaque pose.
-  function compile(layers) {
+  // Seuls les tissus et les bancs de nuages de theatre.py changent d’aplat.
+  const fabrics = {
+    bank: { '#fff8e6': 'cloudtop', '#ffc9e6': 'cloudbase' },
+    velvet: { '#a887f7': 'velvet', '#7954ca': 'fold', '#d6c6ff': 'silk' },
+    satin: { '#ff84c7': 'satin', '#c53978': 'pleat', '#ffbee4': 'ribbon' },
+  };
+  function compile(layers, colors) {
     return layers.map(([d, fill, width, stroke]) => {
       if (Array.isArray(fill)) {
         const m = new DOMMatrix();
         for (const [, op, args] of d.matchAll(/(\w+)\(([^)]+)\)/g)) m[op + 'Self'](...args.split(' ').map(Number));
-        const group = compile(fill);
+        const group = compile(fill, colors);
         return (g) => { g.save(); g.transform(m.a, m.b, m.c, m.d, m.e, m.f); group.forEach((f) => f(g)); g.restore(); };
       }
       const p = new Path2D(typeof d === 'string' ? d : '');
+      const tone = colors?.[fill];
       if (Array.isArray(d)) p.ellipse(...d, 0, 0, 2 * Math.PI);
       return (g) => {
-        if (fill !== 'none') { g.fillStyle = fill; g.fill(p); }
+        if (fill !== 'none') { g.fillStyle = tone ? paint[tone] : fill; g.fill(p); }
         if (width) { g.lineWidth = width; g.strokeStyle = stroke; g.stroke(p); }
       };
     });
@@ -83,7 +102,7 @@ const Atelier = (() => {
   function sprite(g, key, x = 0, y = 0, k = 1, angle = 0, set = Traits.props) {
     const layers = set[key];
     if (!layers || !k) return;
-    if (!cache.has(layers)) cache.set(layers, compile(layers));
+    if (!cache.has(layers)) cache.set(layers, compile(layers, fabrics[key]));
     g.save(); g.translate(x, y); g.rotate(angle); g.scale(k, k);
     for (const paint of cache.get(layers)) paint(g);
     g.restore();
@@ -153,5 +172,5 @@ const Atelier = (() => {
     });
     g.restore();
   }
-  return { range, ease, mix, arc, rect, frame, film, sprite, actor, oval, poly, label, ink, pink, gold, cyan, lilac };
+  return { range, ease, mix, arc, rect, frame, film, sprite, actor, oval, poly, label, ink, pink, gold, cyan, lilac, paint };
 })();

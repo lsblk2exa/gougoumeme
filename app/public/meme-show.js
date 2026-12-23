@@ -160,11 +160,12 @@ const MemeShow = (() => {
           const u = t - (won ? 1.14 : rank===2 ? .4 : 0);
           const land = ease(u,0,.54), hit = arc(u,.47,.77), jump = arc(u,.75,1.22) + arc(u,1.58,2.13);
           const top = bottom-height*land, size = Math.min(93,width*.8);
-          const color = [ink,gold,cyan,pink][rank];
+          const { paint } = Atelier;
+          const color = [ink,paint.gold,paint.cyan,paint.pink][rank];
           if (won && !reveal) {
             const dx = 40*Math.sin(t*7);
-            poly(g,'#ffe57999',mid+dx,stage.y,mid-width*.46,bottom,mid+width*.46,bottom);
-            label(g,'?',mid,bottom-76-11*Math.sin(t*10),76,ink,width-12,7);
+            poly(g,paint.spotlight,mid+dx,stage.y,mid-width*.46,bottom,mid+width*.46,bottom);
+            label(g,'?',mid,bottom-76-11*Math.sin(t*10),76,paint.mystery,width-12,7);
           }
           g.fillStyle=ink; g.fillRect(x,top,width,height);
           g.fillStyle=color; g.fillRect(x+3,top+3,width-6,height-6);

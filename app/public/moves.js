@@ -180,7 +180,7 @@
       if (i & 8) continue;
       const [a,b] = point(i);
       if (a < left-.6 || a > right+.6 || b < top-.6 || b > bottom+.6) continue;
-      g.fillStyle = i === king ? pink : ((i + (i>>4)) & 1) ? '#c5a4ec' : '#ffeaf7';
+      g.fillStyle = i === king ? pink : ((i + (i>>4)) & 1) ? Atelier.paint['square-alt'] : Atelier.paint.square;
       g.fillRect(a-.503,b-.503,1.006,1.006);
       if (i !== king && pos.b[i]) sprite(g, letter(pos.b[i]), a, b, .009);
     }

@@ -72,7 +72,7 @@
       g.save(); g.scale(dir,1);
       const edge = x - (203 + 22*hit) * focus;
       poly(g,ink, x,y, edge-34,y, edge+34,-y, x,-y);
-      poly(g,dir<0?'#eb64a7':'#8261db', x,y, edge-25,y, edge+43,-y, x,-y);
+      poly(g,dir<0?Atelier.paint.leftwing:Atelier.paint.rightwing, x,y, edge-25,y, edge+43,-y, x,-y);
       for (let j=0;j<11;j++) {
         const a = (j/5-1)*y;
         poly(g,'#ffffff6b',x,a,x,a+16,edge+59,a*.55);

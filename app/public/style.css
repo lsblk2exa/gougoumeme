@@ -55,6 +55,9 @@
   --neon-high: #eaffca;
   --credits: #e6d5f8;
   --sky: #bfb9ff;
+  --sky-art: url('/sprites/ciel.svg?cea8f2');
+  --arcade-art: url('/sprites/arcade.svg?e85a0c');
+  --sticker: none;
   --film: #000;
   --blurb: #544073;
   --rule: #c5a5dd;
@@ -191,6 +194,9 @@
   --neon-high: #c4ffde;
   --credits: #443665;
   --sky: #25224f;
+  --sky-art: url('/sprites/ciel-nuit.svg?4098d7');
+  --arcade-art: url('/sprites/arcade-nuit.svg?5737a8');
+  --sticker: drop-shadow(1px 0 0 #e1ccff) drop-shadow(-1px 0 0 #e1ccff);
   --blurb: #e1d7f7;
   --rule: #796399;
   --join: #82def6;
@@ -390,6 +396,8 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-
 .coin { background-position: -260px 0; } .robot { background-position: -280px 0; }
 .flag { background-position: -300px 0; } .knight { background-position: -320px 0; }
 .hand { background-position: -340px 0; } .ball { background-position: -360px 0; }
+/* Filet net autour de l’encre, comme sur les curseurs de casting.py. */
+.icon, .companion::before, .cast span, .perso { filter: var(--sticker); }
 
 /* Le ciel glisse d’un cran. Aucune capture de page ni couche devant le lecteur. */
 .theme { flex: none; padding: 7px; background: var(--nav); border-color: var(--nav-rim); box-shadow: inset 2px 2px var(--nav-high), inset -2px -2px var(--nav-low); }
@@ -450,7 +458,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 #auth-view { min-height: 100dvh; padding: 20px 14px 40px; grid-template-columns: minmax(0, 1fr); }
 .auth-card { width: min(474px, 100%); padding: 46px 10px 10px; text-align: center; }
 .brand, .skyline, .scene {
-  position: relative; overflow: hidden; background: var(--sky) url('/sprites/ciel.svg?cea8f2') center / cover;
+  position: relative; overflow: hidden; background: var(--sky) var(--sky-art) center / cover;
   border: 2px solid var(--rim); box-shadow: 2px 2px var(--shine);
 }
 /* La signature ou le numéro 404 tient sous le menton, à gauche du col. */
@@ -483,7 +491,7 @@ body:has(#app-view:not(.hidden)):not([data-step=play-home][data-tab=jeu]) .credi
 #play-home, #watch-home, #play-lobby, #play-results { flex: 1; grid-template-columns: minmax(0, 1fr); padding-bottom: 4vh; }
 .play-hero { display: grid; grid-template-columns: minmax(0, 484px) minmax(330px, 1fr); width: min(944px, 100%); padding: 48px 12px 12px; align-items: center; }
 .scene { width: 100%; aspect-ratio: 4 / 3; }
-.arcade { background-image: url('/sprites/arcade.svg?e85a0c'); }
+.arcade { background-image: var(--arcade-art); }
 .cinema { background-image: url('/sprites/cinema.svg?6740a4'); }
 .launch { display: grid; gap: 15px; padding: 18px clamp(18px, 2.4vw, 38px); }
 .eyebrow { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; color: var(--edge); }

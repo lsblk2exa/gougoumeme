@@ -76,8 +76,8 @@ const Show = (() => {
       for (const dir of [1, -1]) {
         g.save(); g.scale(dir, dir); g.translate(-gap, 0);
         g.beginPath(); g.moveTo(-x - 3, -y); g.lineTo(72, -y); g.lineTo(-26, 19); g.lineTo(26, -19); g.lineTo(-72, y); g.lineTo(-x - 3, y); g.clip();
-        g.fillStyle = dir > 0 ? pink : '#8875e6'; g.fillRect(-x - 3, -y, x + 120, y * 2);
-        g.fillStyle = dir > 0 ? '#e456a0' : '#6553ba';
+        g.fillStyle = dir > 0 ? Atelier.paint.duo : Atelier.paint.rival; g.fillRect(-x - 3, -y, x + 120, y * 2);
+        g.fillStyle = dir > 0 ? Atelier.paint.duoline : Atelier.paint.rivalline;
         for (let i = 0; i < 10; i++) g.fillRect(-x, y - 16 * i, x + 100, i + 2);
         for (let i = 0; i < 17; i++) {
           const a = -x - 220 + ((i * 331 + t * (360 + 36 * i)) % (x + 320));
@@ -123,20 +123,20 @@ const Show = (() => {
 
   function finale(c) {
     const draw = c.s.winner === null, won = c.s.winner === c.you;
-    const sky = draw ? cyan : won ? '#ffacd9' : '#8175d3';
+    const { paint } = Atelier;
     const line = caption(c.line, 25, 8);
     const offset = Math.random() * 4;
     return film(c.scene, frame(), 3.42, (g, t, w, h) => {
       const [x, y] = camera(g, w, h);
       const open = ease(t, 0, .31) - ease(t, 3.04, 3.41);
       g.beginPath(); g.rect(-x, -y * open, x * 2, y * 2 * open); g.clip();
-      g.fillStyle = sky; g.fillRect(-x, -y, 2 * x, 2 * y);
+      g.fillStyle = draw ? paint.tie : won ? paint.victory : paint.defeat; g.fillRect(-x, -y, 2 * x, 2 * y);
       for (let i = -10; i <= 10; i++) {
         const a = i * 95 + (t * 27 % 95);
-        poly(g, '#ffffff38', a, -y, a + 33, -y, a - 175, y, a - 208, y);
+        poly(g, paint.ray, a, -y, a + 33, -y, a - 175, y, a - 208, y);
       }
       g.fillStyle = ink; g.fillRect(-x, 135, 2 * x, y);
-      g.fillStyle = draw ? '#71d4e5' : won ? pink : '#6454a7'; g.fillRect(-x, 142, 2 * x, y);
+      g.fillStyle = draw ? paint.tiefloor : won ? paint.winfloor : paint.losefloor; g.fillRect(-x, 142, 2 * x, y);
       const beat = arc(t, 1.23, 1.73), end = ease(t, 1.83, 2.45);
       const meet = ease(t, .59, 1.29) - ease(t, 1.53, 2.18);
       const push = ease(t, .2, .74);

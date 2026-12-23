@@ -35,6 +35,28 @@ Les premiers commits de la refonte sont `feb3393` (graphismes et générateurs) 
 - Trois mots par commande, cinq par statut hors pseudo, seize caractères par titre de fenêtre.
 - Propose une action par erreur (dix mots) ; réserve « … » aux opérations en cours.
 
+## Thèmes
+
+`theme.js` s’exécute dans le `head`, avant les feuilles de style. Sans choix, le site
+suit l’appareil en direct. Le bouton indique le thème de destination. Il conserve `clair`
+ou `sombre` sous `theme` et les autres onglets écoutent `storage`. Effacer cette clé
+rend la main à l’appareil. Si le stockage est bloqué, le choix reste valable sur la page.
+Sur PokéClicker, `data-gougou` ne vise que notre étiquette et nos fenêtres.
+
+- Couleur : nommer son rôle dans `:root`, donner sa valeur de nuit dans
+  `:root[data-theme=sombre]`, puis utiliser `var(--nom)` dans la règle commune.
+  Distinguer le texte sur un aplat vif (`--on-color`) du texte sur une fenêtre (`--ink`).
+  Vérifier aussi les contrôles au clavier, les messages d’erreur et les SVG intégrés.
+- Dessin : garder le cadrage de jour dans `design/desktop.py`. Pour une scène de `SCENES`,
+  accepter `night=False` et placer la lune avec `sky(..., moon=(x, y, échelle))` en mode nuit.
+  Déclarer les deux URL (`nom.svg`, `nom-nuit.svg`) dans une même variable CSS : seule la
+  version affichée est chargée. Exécuter `python3 design/desktop.py` pour produire les SVG
+  et mettre à jour les URL. Ajouter les icônes en fin de planche, par pas de 20 px.
+- Spectacle : déclarer les couleurs de décor dans `show.css` et leurs noms dans `palette()`
+  de `atelier.js`. Lire `Atelier.paint` au dessin, pas avant le début du plan. L’événement
+  `gougou:theme` renouvelle les aplats sans rejouer la scène. Les personnages, le logo,
+  les illustrations du joueur et le canevas d’export gardent leurs propres couleurs.
+
 ## Jeux à deux
 
 L’accueil de Jeu propose les memes, les échecs, la bataille navale, pierre-papier-ciseaux et

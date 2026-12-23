@@ -1,9 +1,27 @@
 /* Jeux à deux : choix du jeu, bandeau, échiquier, mers, mains et pièce. */
+:root {
+  --naval-art: url('/sprites/naval-decor.svg?63360a');
+  --hands-art: url('/sprites/chifoumi-decor.svg?6d1d8f');
+  --coin-art: url('/sprites/piece-decor.svg?46f56b');
+  --poke-art: url('/sprites/poke-decor.svg?66a916');
+  --space-art: url('/sprites/espace.svg?9a2a4c');
+  --chess-art: url('/sprites/echecs.svg?c49e56');
+  --sunk-mark: var(--drawing);
+}
+:root[data-theme=sombre] {
+  --naval-art: url('/sprites/naval-decor-nuit.svg?c24ce4');
+  --hands-art: url('/sprites/chifoumi-decor-nuit.svg?3a6ce9');
+  --coin-art: url('/sprites/piece-decor-nuit.svg?a05db0');
+  --poke-art: url('/sprites/poke-decor-nuit.svg?3bdac1');
+  --space-art: url('/sprites/espace-nuit.svg?859770');
+  --chess-art: url('/sprites/echecs-nuit.svg?8b2357');
+  --sunk-mark: var(--gold);
+}
 .echecs { background-image: url('/sprites/echecs-decor.svg?75a870'); }
-.naval.scene { background-image: url('/sprites/naval-decor.svg?63360a'); }
-.chifoumi { background-image: url('/sprites/chifoumi-decor.svg?6d1d8f'); }
-.piece { background-image: url('/sprites/piece-decor.svg?46f56b'); }
-.poke { background-image: url('/sprites/poke-decor.svg?66a916'); }
+.naval.scene { background-image: var(--naval-art); }
+.chifoumi { background-image: var(--hands-art); }
+.piece { background-image: var(--coin-art); }
+.poke { background-image: var(--poke-art); }
 
 #play-home { gap: 22px; }
 .games { width: min(944px, 100%); padding-inline: 14px; }
@@ -52,7 +70,7 @@
 .duel-wait .scene { width: min(380px, 100%); }
 
 /* ---------- échecs ---------- */
-.chess-piece { flex: none; display: block; width: 26px; height: 26px; background: url('/sprites/echecs.svg?c49e56') var(--x) var(--y) / 600% 200%; }
+.chess-piece { flex: none; display: block; width: 26px; height: 26px; background: var(--chess-art) var(--x) var(--y) / 600% 200%; }
 .chess { width: var(--board); aspect-ratio: 1; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); border: 3px solid var(--rim); }
 .sq, .cell { position: relative; min-width: 0; padding: 0; border: 0; box-shadow: none; display: grid; place-items: center; background: none; }
 :is(.sq, .cell):not(:disabled):is(:hover, :active) { translate: none; filter: none; box-shadow: none; }
@@ -112,7 +130,7 @@ button.ship.held { z-index: 3; cursor: var(--cur-grabbing, grabbing); filter: dr
 
 /* ---------- pierre-papier-ciseaux ---------- */
 .fist { display: block; aspect-ratio: 1; background: url('/sprites/mains.svg?e104c1') var(--x) 0 / 300% 200%; }
-.fists { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; width: 100%; padding: 8px 0; background: var(--sky) url('/sprites/ciel.svg?cea8f2') center / cover; border: 2px solid var(--rim); overflow: hidden; }
+.fists { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; width: 100%; padding: 8px 0; background: var(--sky) var(--sky-art) center / cover; border: 2px solid var(--rim); overflow: hidden; }
 .fists strong { max-width: 190px; text-align: center; font-size: clamp(17px, 3.4cqw, 25px); line-height: 1.15; padding: 8px 14px; background: var(--win-2); border: 2px solid var(--rim); }
 .fist-side { display: grid; justify-items: center; gap: 4px; transform-origin: 0 60%; }
 .fist-side.right { transform-origin: 100% 60%; }

@@ -748,7 +748,7 @@ function setupDuel() {
       b.addEventListener('click', () => act({ call }));
       return b;
     });
-    const world = el('div', { className: 'coin-world' }, el('img', { src: '/sprites/espace.svg' + version, alt: '' }), ...fans(last?.winner));
+    const world = el('div', { className: 'coin-world' }, ...fans(last?.winner));
     return [el('div', { className: `coin-sky${last ? ' done' : ''}` }, el('div', { className: 'coin-view' }, world), el('div', { className: 'coin-air' }, coin)), el('p', { className: 'coin-said', textContent: said || 'Face : l’elfe · Pile : le 1' }), el('div', { className: 'row' }, ...buttons)];
   }
   const PAINT = { echecs: paintChess, naval: paintNaval, chifoumi: paintHands, piece: paintCoin };
