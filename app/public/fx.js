@@ -12,6 +12,8 @@ const FX = (() => {
     const clean = [];
     let leave;
     const self = {
+      started: performance.now(),
+      scroll: window.scrollY,
       gone: new Promise((ok) => (leave = ok)),
       get stopped() { return !active.has(self); },
       defer(fn) { if (self.stopped) fn(); else clean.push(fn); },
@@ -33,7 +35,12 @@ const FX = (() => {
   function skip() {
     for (const s of active) s.end();
   }
-  document.addEventListener('pointerdown', skip, true);
+  // Le deuxième appui d'un double-clic ne doit pas avaler la scène qui vient
+  // de démarrer. Chaque riposte a son propre délai ; Échap reste immédiat.
+  document.addEventListener('pointerdown', () => {
+    const now = performance.now();
+    for (const s of active) if (now - s.started >= 240) s.end();
+  }, true);
   document.addEventListener('keydown', (e) => e.key === 'Escape' && skip());
   document.addEventListener('visibilitychange', () => {
     document.documentElement.classList.toggle('sleep', document.hidden);
@@ -41,7 +48,11 @@ const FX = (() => {
   });
   calm.addEventListener('change', skip);
   window.addEventListener('resize', skip);
-  window.addEventListener('scroll', skip);
+  // Sur téléphone, l'accueil plus haut que le plateau a déjà défilé lors
+  // de la mesure du cadre ; son événement arrive seulement à l'image suivante.
+  window.addEventListener('scroll', () => {
+    for (const s of active) if (s.scroll !== window.scrollY) s.end();
+  });
   window.addEventListener('pagehide', skip);
   return { calm, scene, skip, clamp: (t) => Math.max(0, Math.min(1, t)) };
 })();

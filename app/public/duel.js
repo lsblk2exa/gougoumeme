@@ -213,7 +213,7 @@ function setupDuel() {
   let press;
   addEventListener('pointerdown', (e) => {
     const button = e.target.closest?.('[data-k]');
-    press = !e.button && busy && button && stage.contains(button) && !button.classList.contains('sq')
+    press = !e.button && busy && button && stage.contains(button) && !button.matches('.sq, .ship')
       ? { button, x: e.clientX, y: e.clientY } : null;
   }, true);
   addEventListener('pointercancel', () => { press = null; });
@@ -630,19 +630,22 @@ function setupDuel() {
       b.addEventListener('click', (e) => e.detail === 0 && turn());
       b.addEventListener('pointerdown', (e) => {
         if (e.button) return;
-        const step = b.parentElement.clientWidth / SIZE;
+        // La fin du VS peut avoir remplacé la flotte pendant la capture de l'appui.
+        const handle = stage.querySelector(`button[data-k="${b.dataset.k}"]`);
+        if (!handle || busy) return;
+        const step = handle.parentElement.clientWidth / SIZE;
         const shift = (ev) => [Math.round((ev.clientX - e.clientX) / step), Math.round((ev.clientY - e.clientY) / step)];
         let moved = false;
-        b.setPointerCapture(e.pointerId);
-        b.classList.add('held');
-        b.onpointermove = (ev) => {
+        handle.setPointerCapture(e.pointerId);
+        handle.classList.add('held');
+        handle.onpointermove = (ev) => {
           const [dx, dy] = shift(ev);
           if (dx || dy) moved = true;
-          b.style.setProperty('--x', ship.x + dx);
-          b.style.setProperty('--y', ship.y + dy);
+          handle.style.setProperty('--x', ship.x + dx);
+          handle.style.setProperty('--y', ship.y + dy);
         };
-        b.onpointerup = b.onpointercancel = (ev) => {
-          b.onpointermove = b.onpointerup = b.onpointercancel = null;
+        handle.onpointerup = handle.onpointercancel = (ev) => {
+          handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
           if (!view || view.state?.phase !== 'setup') return;
           const [dx, dy] = shift(ev);
           if (!moved && ev.type === 'pointerup') return turn();
