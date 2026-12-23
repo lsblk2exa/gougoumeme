@@ -56,7 +56,9 @@
 .chess { width: var(--board); aspect-ratio: 1; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); border: 3px solid var(--ink); }
 .sq, .cell { position: relative; min-width: 0; padding: 0; border: 0; box-shadow: none; display: grid; place-items: center; background: none; }
 :is(.sq, .cell):not(:disabled):is(:hover, :active) { translate: none; filter: none; box-shadow: none; }
-.sq { --tint: transparent; background: #ffeaf7; box-shadow: inset 0 0 0 100px var(--tint) !important; touch-action: manipulation; }
+.sq { background: #ffeaf7; touch-action: manipulation; }
+/* Sous la pièce et ses repères, sans dépendre de l'ombre du bouton enfoncé. */
+.sq:is(.last, .on, .check)::before { content: ''; position: absolute; inset: 0; background: var(--tint); pointer-events: none; }
 .sq.dark { background-color: #c5a4ec; }
 .sq.own { cursor: var(--cur-grab, grab); touch-action: none; }
 .sq.last { --tint: #fff27a88; }
