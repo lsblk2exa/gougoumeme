@@ -60,18 +60,19 @@ const Show = (() => {
           const b = (i * 117) % (2 * y) - y;
           poly(g, i % 3 ? '#ffffff54' : '#ffffffa0', a, b, a + 300, b - 54, a, b + (i % 5) * 5 + 2);
         }
-        g.strokeStyle = ink; g.lineWidth = 13; g.stroke(); g.restore();
+        g.beginPath(); g.moveTo(72, -y); g.lineTo(-26, 19); g.lineTo(26, -19); g.lineTo(-72, y);
+        g.strokeStyle = ink; g.lineWidth = 10; g.stroke(); g.restore();
       }
       seats(c).forEach((seat, i) => {
         const name = c.persos[seat], [jump, roll, arm, rate] = styles[name];
         const dir = i ? -1 : 1;
         const u = t - (i === +reverse ? .06 : .26);
         const run = ease(u, 0, .5), land = arc(u, .49, .72), coil = arc(t, .84, 1.18);
-        const near = arc(u, .22, .82), lean = .16 * clash - coil * .21 - .12 * bounce;
-        const px = -dir * (191 + (1 - run) * (x + 40) - land * 22 + coil * 25 - 57 * clash + 48 * bounce + exit * (x + 190));
-        const py = 142 - jump * arc(u, .04, .51) - 53 * arc(t, 1.06, 1.53) + 32 * near;
+        const near = arc(u, .22, .82), lean = .075 * clash - coil * .21 - .15 * bounce;
+        const px = -dir * (191 + (1 - run) * (x + 40) - land * 22 + coil * 25 - 46 * clash + 36 * bounce + 33 * ease(t,1.34,1.78) + exit * (x + 190));
+        const py = 142 - jump * arc(u, .04, .51) - 33 * arc(t, 1.06, 1.53) + 32 * near;
         oval(g, px, 145, 84 + 23 * land, 12, '#31204e60');
-        actor(g, name, px, py, 305 + near * 94 + clash * 32, t, {
+        actor(g, name, px, py, 305 + near * 94 - clash * 27, t, {
           dir, lean: lean + roll * (run - 1), squash: land * .19 + coil * .16 - .1 * arc(t, 1.11, 1.3),
           left: arm * (1 - coil), right: .15 + .35 * near + .48 * clash, legs: Math.sin(u * rate) * (1 - run) + bounce * .65,
           tilt: -.13 * near + .09 * Math.sin(rate * t), look: run, wave: .43 * Math.sin(rate * u) * (1 - run + land + bounce) - .22 * coil,
@@ -83,11 +84,14 @@ const Show = (() => {
         label(g, c.names[seat], 4, 0, 30, '#fff', 208); g.restore();
       });
       if (t >= 1.23 && t < 2.1) {
-        const size = (1 + arc(t, 1.24, 1.53) * .32 + .09 * Math.sin(t * 11)) * (1 - ease(t, 1.82, 2.09));
-        g.save(); g.translate(0, -101 - 51 * ease(t, 1.31, 1.82)); g.rotate(-.16); g.scale(size * .83, size * .83);
+        // L'éclair jaillit entre les poings. Les lettres ne s'ouvrent qu'au-dessus des têtes.
+        const rise = ease(t, 1.23, 1.45);
+        const size = (.18 + .52 * rise + .09 * arc(t, 1.45, 1.71)) * (1 - ease(t, 1.82, 2.09));
+        g.save(); g.translate(0, 25 - 174 * rise); g.rotate(-.12); g.scale(size, size);
         poly(g, ink, -12,-123,67,-123,14,-24,67,-27,-51,136,-21,31,-68,37);
         poly(g, gold, -4,-113,51,-113,-3,-12,47,-16,-31,97,-10,20,-54,26);
-        label(g, 'VS', 0, 2, 114, '#fff', 161, 17); g.restore();
+        if (rise > .79) label(g, 'VS', 0, 2, 114, '#fff', 161, 17);
+        g.restore();
       }
       if (t > .54 && t < 2.2) label(g, c.line, 0, y - 26 + 70 * (1 - ease(t, .54, .82) + exit), 23, '#fff', 2 * x - 24, 7);
     });
